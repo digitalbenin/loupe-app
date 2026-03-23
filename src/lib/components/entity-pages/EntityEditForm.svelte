@@ -1,24 +1,11 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import BaseInput from '$lib/components/base/BaseInput.svelte';
-	import BaseSelect from '$lib/components/base/BaseSelect.svelte';
-	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
-	import BaseKeyValueEditor from '$lib/components/base/BaseKeyValueEditor.svelte';
-	import AssetViewer from '$lib/components/assets/AssetViewer.svelte';
 	import { updateEntityRecord } from '$lib/entities/actions.js';
+	import EntityFormField from './EntityFormField.svelte';
+	import { jsonValueToEntries } from './form-utils.js';
 
 	let { record, config, entity, selectOptions, projectId } = $props();
-
-	function jsonValueToEntries(value) {
-		if (Array.isArray(value)) return value;
-		if (!value || typeof value !== 'object') return [];
-		return Object.entries(value).map(([key, nextValue]) => ({
-			id: crypto.randomUUID(),
-			key,
-			value: String(nextValue ?? '')
-		}));
-	}
 
 	function getInitialState() {
 		return Object.fromEntries(
@@ -41,8 +28,7 @@
 	}
 
 	let originalState = $state(getInitialState());
-	// svelte-ignore state_referenced_locally
-	let formState = $state(JSON.parse(JSON.stringify(originalState)));
+	let formState = $state(getInitialState());
 	let filesByField = $state({});
 
 	let isDirty = $derived(
@@ -55,10 +41,17 @@
 		const newFiles = Array.from(fileList ?? []);
 		if (newFiles.length) {
 			filesByField[name] = [...(filesByField[name] || []), ...newFiles];
-			// Clear the input so selecting the same file again triggers change event
 			const input = document.getElementById(name);
 			if (input) input.value = '';
 		}
+	}
+
+	function removeExistingFile(name, index) {
+		formState[name] = (formState[name] || []).filter((_, itemIndex) => itemIndex !== index);
+	}
+
+	function removeQueuedFile(name, index) {
+		filesByField[name] = (filesByField[name] || []).filter((_, itemIndex) => itemIndex !== index);
 	}
 
 	$effect(() => {
@@ -111,77 +104,15 @@
 
 			{#each config.fields as field (field.name)}
 				{#if field.name !== 'id'}
-					<div>
-						<label class="form-label fw-semibold mb-1" for={field.name}>{field.label}</label>
-						{#if field.type === 'textarea'}
-							<BaseTextArea
-								id={field.name}
-								rows={3}
-								bind:value={formState[field.name]}
-								customClass="w-100"
-							/>
-						{:else if field.type === 'json'}
-							<BaseKeyValueEditor
-								bind:entries={formState[field.name]}
-								keyLabel={field.keyLabel ?? 'Key'}
-								valueLabel={field.valueLabel ?? 'Value'}
-								valueType={field.valueType ?? 'text'}
-							/>
-						{:else if field.type === 'entity-select'}
-							<BaseSelect
-								id={field.name}
-								bind:value={formState[field.name]}
-								options={selectOptions[field.entity] ?? []}
-								placeholder={`Select ${field.label}...`}
-								customClass="w-100"
-							/>
-						{:else if field.type === 'files'}
-							<div class="vstack gap-3">
-								{#if formState[field.name]?.length || filesByField[field.name]?.length}
-									<div class="d-flex flex-wrap gap-2 align-items-center">
-										{#each formState[field.name] || [] as assetUrl (assetUrl)}
-											<div class="position-relative d-inline-block">
-												<AssetViewer url={assetUrl} />
-												<button
-													type="button"
-													class="btn btn-sm btn-danger position-absolute top-0 end-0 rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm"
-													style="width: 24px; height: 24px; transform: translate(30%, -30%); z-index: 10;"
-													onclick={() => {
-														formState[field.name] = formState[field.name].filter(url => url !== assetUrl);
-													}}
-													aria-label="Remove existing asset"
-												><i class="bi bi-x fs-6"></i></button>
-											</div>
-										{/each}
-										{#each filesByField[field.name] || [] as file (file.name + file.lastModified)}
-											<div class="position-relative d-inline-block">
-												<AssetViewer file={file} />
-												<button
-													type="button"
-													class="btn btn-sm btn-danger position-absolute top-0 end-0 rounded-circle p-0 d-flex align-items-center justify-content-center shadow-sm"
-													style="width: 24px; height: 24px; transform: translate(30%, -30%); z-index: 10;"
-													onclick={() => {
-														filesByField[field.name] = filesByField[field.name].filter(f => f !== file);
-													}}
-													aria-label="Remove newly selected asset"
-												><i class="bi bi-x fs-6"></i></button>
-											</div>
-										{/each}
-									</div>
-								{/if}
-								<input
-									id={field.name}
-									class="form-control"
-									type="file"
-									accept="image/*,video/*,audio/*"
-									multiple
-									onchange={(event) => updateFiles(field.name, event.currentTarget.files)}
-								/>
-							</div>
-						{:else}
-							<BaseInput id={field.name} bind:value={formState[field.name]} customClass="w-100" />
-						{/if}
-					</div>
+					<EntityFormField
+						{field}
+						bind:value={formState[field.name]}
+						selectItems={selectOptions[field.entity] ?? []}
+						files={filesByField[field.name] ?? []}
+						onFilesSelected={updateFiles}
+						onRemoveExisting={removeExistingFile}
+						onRemoveFile={removeQueuedFile}
+					/>
 				{/if}
 			{/each}
 			<div class="d-flex justify-content-end mt-2">

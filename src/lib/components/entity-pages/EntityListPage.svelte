@@ -3,7 +3,9 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
+	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
+	import EntityListTable from './EntityListTable.svelte';
+	import EntityPageHeader from './EntityPageHeader.svelte';
 	import { deleteEntityRecord } from '$lib/entities/actions.js';
 
 	let { data } = $props();
@@ -58,8 +60,19 @@
 	}
 
 	function promptDelete(record) {
+		deleteError = '';
 		recordToDelete = record;
 		showDeleteDialog = true;
+	}
+
+	function handleOpen(record) {
+		goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`));
+	}
+
+	function handleCancelDelete() {
+		deleteError = '';
+		recordToDelete = null;
+		showDeleteDialog = false;
 	}
 </script>
 
@@ -67,27 +80,16 @@
 	<title>{data.config.label}</title>
 </svelte:head>
 
-<section
-	class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-3"
->
-	<div class="d-flex flex-column gap-2">
-		<p class="mb-0 text-uppercase small fw-semibold text-body-secondary">{data.config.label}</p>
-		<h1 class="mb-0 d-inline-flex align-items-center gap-2 fs-2 fw-bold">
-			<span
-				class="rounded-circle bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center p-3 lh-1"
-			>
-				<i class={`bi bi-${data.config.icon}`}></i>
-			</span>
-			{data.config.label}
-		</h1>
-	</div>
-	<BaseButton
-		class="btn btn-sm btn-primary"
-		icon="plus-circle"
-		text={`Create ${data.config.singular}`}
-		onClick={() => goto(resolve(`/projects/${data.projectId}/${data.entity}/create`))}
-	/>
-</section>
+<EntityPageHeader eyebrow={data.config.label} title={data.config.label} icon={data.config.icon}>
+	{#snippet actions()}
+		<BaseButton
+			class="btn btn-sm btn-primary"
+			icon="plus-circle"
+			text={`Create ${data.config.singular}`}
+			onClick={() => goto(resolve(`/projects/${data.projectId}/${data.entity}/create`))}
+		/>
+	{/snippet}
+</EntityPageHeader>
 
 {#if data.listError}
 	<div class="alert alert-danger">{data.listError}</div>
@@ -99,74 +101,21 @@
 		</div>
 	</div>
 {:else}
-	<div class="card border-secondary-subtle">
-		<div class="card-body table-responsive">
-			<table class="table align-middle mb-0">
-				<thead>
-					<tr>
-						{#each data.config.listColumns as column (column)}
-							<th>{labelFor(column)}</th>
-						{/each}
-						<th class="">Actions</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.records as record (record.id)}
-						<tr>
-							{#each data.config.listColumns as column (column)}
-								<td>{formatValue(record[column])}</td>
-							{/each}
-							<td class="text-nowrap d-flex flex-row gap-2">
-								<BaseButton
-									class="btn btn-sm btn-outline-primary"
-									icon="box-arrow-up-right"
-									text="Open"
-									onClick={() =>
-										goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`))}
-								/>
-								<BaseButton
-									class="btn btn-sm btn-danger ms-2"
-									icon="trash"
-									text="Delete"
-									onClick={() => promptDelete(record)}
-								/>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</div>
+	<EntityListTable
+		records={data.records}
+		listColumns={data.config.listColumns}
+		{labelFor}
+		{formatValue}
+		onOpen={handleOpen}
+		onDelete={promptDelete}
+	/>
 {/if}
 
-<BaseAlertDialog bind:open={showDeleteDialog}>
-	{#snippet title()}
-		Delete {data.config.singular}?
-	{/snippet}
-	{#snippet description()}
-		Are you sure you want to delete this {data.config.singular.toLowerCase()}? This action cannot be undone.
-	{/snippet}
-	<div class="mt-3">
-		{#if deleteError}
-			<div class="alert alert-danger py-2">{deleteError}</div>
-		{/if}
-	</div>
-	{#snippet footer()}
-		<BaseButton
-			text="Cancel"
-			class="btn btn-secondary"
-			disabled={isDeleting}
-			onClick={() => {
-				showDeleteDialog = false;
-				recordToDelete = null;
-			}}
-		/>
-		<BaseButton
-			text="Delete"
-			icon="trash"
-			class="btn btn-danger"
-			loading={isDeleting}
-			onClick={handleDelete}
-		/>
-	{/snippet}
-</BaseAlertDialog>
+<DeleteEntityDialog
+	bind:open={showDeleteDialog}
+	singular={data.config.singular}
+	loading={isDeleting}
+	error={deleteError}
+	onConfirm={handleDelete}
+	onCancel={handleCancelDelete}
+/>

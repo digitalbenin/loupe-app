@@ -6,6 +6,7 @@
 
 <button
 	type="button"
+    title="view"
 	class="btn p-0 border overflow-hidden rounded position-relative d-block group-btn"
 	style="width: 100px; height: 100px; background: #000; cursor: pointer;"
 	onclick={(e) => {
