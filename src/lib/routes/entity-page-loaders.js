@@ -61,9 +61,11 @@ export function createEntityDetailLoad(entity) {
 		const operations = getEntityOperations(entity);
 		const context = await getEntityLoadContext(entity, projectId);
 
-		const [recordResult, relationsResult] = await Promise.all([
+		const [recordResult, linkedResult] = await Promise.all([
 			operations.get(params.id, projectId),
-			operations.relations(params.id, projectId)
+			operations.linked
+				? operations.linked(params.id, projectId)
+				: Promise.resolve({ data: null, error: null })
 		]);
 
 		if (!recordResult.data) {
@@ -76,8 +78,8 @@ export function createEntityDetailLoad(entity) {
 			config,
 			record: recordResult.data,
 			recordError: recordResult.error,
-			relations: relationsResult.data,
-			relationsError: relationsResult.error,
+			linkedData: linkedResult.data,
+			linkedDataError: linkedResult.error,
 			...context
 		};
 	};

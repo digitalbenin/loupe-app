@@ -14,6 +14,8 @@ export function createObject(values) {
 	return wrapDbCall(async () => createRecord('objects', values));
 }
 
-export function getObjectRelations(id, projectId) {
-	return wrapDbCall(async () => getRelatedRecords('objects', id, projectId));
+export function getObjectLinkedData(id, projectId) {
+	return wrapDbCall(async () => ({
+		linkedEvents: await getRelatedRecords('objects', id, projectId)
+	}));
 }

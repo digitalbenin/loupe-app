@@ -108,6 +108,48 @@ export async function createEntityRecord(entity, values, files = []) {
 import { updateRecord, deleteRecord } from '$lib/db/queries.js';
 import { wrapDbCall } from '$lib/utils/db-utils.js';
 
+export async function createObjectEventLink(values) {
+	const timestamp = now();
+	const payload = {
+		id: crypto.randomUUID(),
+		projectId: values.projectId,
+		objectId: values.objectId,
+		eventId: values.eventId,
+		actorId: normalizeOptionalValue(values.actorId),
+		referenceId: normalizeOptionalValue(values.referenceId),
+		notes: normalizeOptionalValue(values.notes),
+		createdAt: timestamp,
+		updatedAt: timestamp
+	};
+
+	const result = await createObjectEvent(payload);
+
+	if (result.error) {
+		throw new Error(result.error);
+	}
+
+	return result.data;
+}
+
+export async function updateObjectEventLink(id, values) {
+	const payload = {
+		objectId: values.objectId,
+		eventId: values.eventId,
+		actorId: normalizeOptionalValue(values.actorId),
+		referenceId: normalizeOptionalValue(values.referenceId),
+		notes: normalizeOptionalValue(values.notes),
+		updatedAt: now()
+	};
+
+	const result = await wrapDbCall(async () => updateRecord('object-events', id, payload));
+
+	if (result.error) {
+		throw new Error(result.error);
+	}
+
+	return result.data;
+}
+
 export async function updateEntityRecord(entity, id, values, files = []) {
 	const config = getEntityConfig(entity);
 
@@ -165,4 +207,8 @@ export async function deleteEntityRecord(entity, id) {
 		throw new Error(result.error);
 	}
 	return result.data;
+}
+
+export async function deleteObjectEventLink(id) {
+	return deleteEntityRecord('object-events', id);
 }

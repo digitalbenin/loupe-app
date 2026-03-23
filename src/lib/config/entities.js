@@ -123,49 +123,10 @@ export const ENTITY_CONFIG = {
 			{ name: 'media', label: 'Media', type: 'files' }
 		],
 		detailFields: ['title', 'link', 'description', 'media', 'createdAt', 'updatedAt']
-	},
-	'object-events': {
-		key: 'object-events',
-		label: 'Object Events',
-		singular: 'Object Event',
-		icon: 'diagram-3',
-		projectScoped: true,
-		titleField: 'id',
-		createTitle: 'Create Object Event',
-		listColumns: ['objectId', 'eventId', 'actorId', 'referenceId', 'updatedAt'],
-		fields: [
-			{
-				name: 'objectId',
-				label: 'Object',
-				type: 'entity-select',
-				entity: 'objects',
-				required: true
-			},
-			{ name: 'eventId', label: 'Event', type: 'entity-select', entity: 'events', required: true },
-			{ name: 'actorId', label: 'Actor', type: 'entity-select', entity: 'actors' },
-			{ name: 'referenceId', label: 'Reference', type: 'entity-select', entity: 'references' },
-			{ name: 'notes', label: 'Notes', type: 'textarea' }
-		],
-		detailFields: [
-			'objectId',
-			'eventId',
-			'actorId',
-			'referenceId',
-			'notes',
-			'createdAt',
-			'updatedAt'
-		]
 	}
 };
 
-export const ENTITY_ORDER = [
-	'projects',
-	'objects',
-	'actors',
-	'events',
-	'references',
-	'object-events'
-];
+export const ENTITY_ORDER = ['projects', 'objects', 'actors', 'events', 'references'];
 
 export function getEntityConfig(entity) {
 	return ENTITY_CONFIG[entity] ?? null;

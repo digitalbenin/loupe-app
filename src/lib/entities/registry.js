@@ -3,7 +3,6 @@ import { ENTITY_CONFIG, getEntityConfig, isValidEntity } from '$lib/config/entit
 
 import * as actorsUtils from '$lib/utils/actors.js';
 import * as eventsUtils from '$lib/utils/events.js';
-import * as objectEventsUtils from '$lib/utils/object-events.js';
 import * as objectsUtils from '$lib/utils/objects.js';
 import * as projectsUtils from '$lib/utils/projects.js';
 import * as referencesUtils from '$lib/utils/references.js';
@@ -13,8 +12,7 @@ const entityUtils = {
 	objects: objectsUtils,
 	actors: actorsUtils,
 	events: eventsUtils,
-	references: referencesUtils,
-	'object-events': objectEventsUtils
+	references: referencesUtils
 };
 
 const entityOperations = {
@@ -26,27 +24,20 @@ const entityOperations = {
 	objects: {
 		list: objectsUtils.listObjects,
 		get: objectsUtils.getObject,
-		relations: objectsUtils.getObjectRelations
+		linked: objectsUtils.getObjectLinkedData
 	},
 	actors: {
 		list: actorsUtils.listActors,
-		get: actorsUtils.getActor,
-		relations: actorsUtils.getActorRelations
+		get: actorsUtils.getActor
 	},
 	events: {
 		list: eventsUtils.listEvents,
 		get: eventsUtils.getEvent,
-		relations: eventsUtils.getEventRelations
+		linked: eventsUtils.getEventLinkedData
 	},
 	references: {
 		list: referencesUtils.listReferences,
-		get: referencesUtils.getReference,
-		relations: referencesUtils.getReferenceRelations
-	},
-	'object-events': {
-		list: objectEventsUtils.listObjectEvents,
-		get: objectEventsUtils.getObjectEvent,
-		relations: objectEventsUtils.getObjectEventRelations
+		get: referencesUtils.getReference
 	}
 };
 

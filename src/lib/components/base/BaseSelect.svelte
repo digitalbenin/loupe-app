@@ -87,8 +87,8 @@
 					<div {...wrapperProps}>
 						<div
 							{...props}
-							class="mt-1 bg-white border rounded-2 z-1 p-1 overflow-auto"
-							style={`max-height: var(--bits-floating-available-height);${contentProps.width === 'anchor' ? ' width: var(--bits-floating-anchor-width);' : ''}`}
+							class="mt-1 bg-white border rounded-2 p-1 overflow-auto shadow"
+							style={`z-index: 1080; max-height: var(--bits-floating-available-height);${contentProps.width === 'anchor' ? ' width: var(--bits-floating-anchor-width);' : ''}`}
 						>
 							<Select.ScrollUpButton class="border-bottom d-flex justify-content-center"
 								><i class="bi bi-caret-up-fill"></i></Select.ScrollUpButton

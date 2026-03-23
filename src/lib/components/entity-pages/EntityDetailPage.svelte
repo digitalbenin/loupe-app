@@ -5,7 +5,9 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityEditForm from './EntityEditForm.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
-	import EntityRelations from './EntityRelations.svelte';
+	import LinkedActorsSection from './LinkedActorsSection.svelte';
+	import LinkedEventsSection from './LinkedEventsSection.svelte';
+	import LinkedObjectsSection from './LinkedObjectsSection.svelte';
 
 	let { data } = $props();
 </script>
@@ -41,14 +43,28 @@
 	</div>
 
 	<div class="col-12">
-		<EntityRelations
-			relations={data.relations}
-			relationsError={data.relationsError}
-			record={data.record}
-			entity={data.entity}
-			selectOptions={data.selectOptions}
-			config={data.config}
-			projectId={data.projectId}
-		/>
+		{#if data.entity === 'objects'}
+			<LinkedEventsSection
+				linkedEvents={data.linkedData?.linkedEvents ?? []}
+				linkedDataError={data.linkedDataError}
+				objectId={data.record.id}
+				projectId={data.projectId}
+				selectOptions={data.selectOptions}
+			/>
+		{:else if data.entity === 'events'}
+			<div class="row g-3">
+				<div class="col-12">
+					<LinkedObjectsSection
+						linkedObjects={data.linkedData?.linkedObjects ?? []}
+						linkedDataError={data.linkedDataError}
+						eventId={data.record.id}
+						projectId={data.projectId}
+						selectOptions={data.selectOptions}
+					/>
+				</div>
+
+				
+			</div>
+		{/if}
 	</div>
 </section>
