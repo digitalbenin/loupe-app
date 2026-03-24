@@ -11,6 +11,8 @@
 		selectOptions = {},
 		fixedObjectId = null,
 		fixedEventId = null,
+		fixedActorId = null,
+		fixedReferenceId = null,
 		link = null,
 		onSaved = () => {}
 	} = $props();
@@ -18,37 +20,39 @@
 	let saving = $state(false);
 	let submitError = $state('');
 	let formState = $state({
-		objectId: '',
+		objectIds: [],
 		eventId: '',
-		actorId: '',
-		referenceId: '',
+		actorIds: [],
+		referenceIds: [],
 		notes: '',
 		projectId: ''
 	});
 
-	function resetForm() {
+	function mergeFixedValue(list, fixedValue) {
+		return fixedValue ? Array.from(new Set([fixedValue, ...(Array.isArray(list) ? list : [])])) : list;
+	}
+
+	$effect(() => {
+		if (!open) {
+			return;
+		}
+
 		formState = {
-			objectId: fixedObjectId ?? link?.objectId ?? '',
+			objectIds: mergeFixedValue(link?.objectIds ?? [], fixedObjectId) ?? [],
 			eventId: fixedEventId ?? link?.eventId ?? '',
-			actorId: link?.actorId ?? '',
-			referenceId: link?.referenceId ?? '',
+			actorIds: mergeFixedValue(link?.actorIds ?? [], fixedActorId) ?? [],
+			referenceIds: mergeFixedValue(link?.referenceIds ?? [], fixedReferenceId) ?? [],
 			notes: link?.notes ?? '',
 			projectId
 		};
 		submitError = '';
-	}
-
-	$effect(() => {
-		if (open) {
-			resetForm();
-		}
 	});
 
 	async function handleSubmit() {
 		submitError = '';
 
-		if (!formState.objectId || !formState.eventId) {
-			submitError = 'Object and event are required.';
+		if (!formState.objectIds.length || !formState.eventId) {
+			submitError = 'At least one object and one event are required.';
 			return;
 		}
 
@@ -87,13 +91,14 @@
 		{/if}
 
 		<div>
-			<label class="form-label fw-semibold mb-1" for="link-object">Object</label>
+			<label class="form-label fw-semibold mb-1" for="link-object">Objects</label>
 			<BaseSelect
 				id="link-object"
-				bind:value={formState.objectId}
+				bind:value={formState.objectIds}
 				items={selectOptions.objects ?? []}
-				placeholder="Select Object..."
+				placeholder="Select Objects..."
 				inputClass="w-100"
+				type="multiple"
 				disabled={Boolean(fixedObjectId)}
 			/>
 		</div>
@@ -111,24 +116,28 @@
 		</div>
 
 		<div>
-			<label class="form-label fw-semibold mb-1" for="link-actor">Actor</label>
+			<label class="form-label fw-semibold mb-1" for="link-actor">Actors</label>
 			<BaseSelect
 				id="link-actor"
-				bind:value={formState.actorId}
+				bind:value={formState.actorIds}
 				items={selectOptions.actors ?? []}
-				placeholder="Select Actor..."
+				placeholder="Select Actors..."
 				inputClass="w-100"
+				type="multiple"
+				disabled={Boolean(fixedActorId)}
 			/>
 		</div>
 
 		<div>
-			<label class="form-label fw-semibold mb-1" for="link-reference">Reference</label>
+			<label class="form-label fw-semibold mb-1" for="link-reference">References</label>
 			<BaseSelect
 				id="link-reference"
-				bind:value={formState.referenceId}
+				bind:value={formState.referenceIds}
 				items={selectOptions.references ?? []}
-				placeholder="Select Reference..."
+				placeholder="Select References..."
 				inputClass="w-100"
+				type="multiple"
+				disabled={Boolean(fixedReferenceId)}
 			/>
 		</div>
 

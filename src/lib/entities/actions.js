@@ -1,11 +1,11 @@
 import { getEntityConfig } from '$lib/config/entities.js';
 
-import { processAndStoreImages } from '$lib/utils/assets.js';
+import { processAndStoreImages, removeProjectAssets } from '$lib/utils/assets.js';
 import { createActor } from '$lib/utils/actors.js';
 import { createEvent } from '$lib/utils/events.js';
 import { createObjectEvent } from '$lib/utils/object-events.js';
-import { createObject } from '$lib/utils/objects.js';
-import { createProject } from '$lib/utils/projects.js';
+import { createObject, createObjects } from '$lib/utils/objects.js';
+import { createProject, deleteProject } from '$lib/utils/projects.js';
 import { createReference } from '$lib/utils/references.js';
 
 const createHandlers = {
@@ -44,6 +44,14 @@ function parseJsonField(value, fallback) {
 
 function normalizeOptionalValue(value) {
 	return value ? value : null;
+}
+
+function normalizeIdArray(value) {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return Array.from(new Set(value.filter(Boolean)));
 }
 
 export async function createEntityRecord(entity, values, files = []) {
@@ -105,6 +113,114 @@ export async function createEntityRecord(entity, values, files = []) {
 
 	return result.data;
 }
+
+export async function importObjectRecords(projectId, records) {
+	if (!projectId) {
+		throw new Error('A project is required to import objects.');
+	}
+
+	if (!Array.isArray(records) || records.length === 0) {
+		throw new Error('No objects were provided for import.');
+	}
+
+	const timestamp = now();
+	const payload = records.map((record) => ({
+		id: crypto.randomUUID(),
+		projectId,
+		title: record.title,
+		inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
+		link: normalizeOptionalValue(record.link),
+		metadata: record.metadata ?? {},
+		media: [],
+		importMedia: Array.isArray(record.importMedia) ? record.importMedia : [],
+		createdAt: timestamp,
+		updatedAt: timestamp
+	}));
+
+	const result = await createObjects(payload);
+
+	if (result.error) {
+		throw new Error(result.error);
+	}
+
+	return result.data;
+}
+
+export async function importObjectMediaRecords(projectId, assignments, options = {}) {
+	if (!projectId) {
+		throw new Error('A project is required to import media.');
+	}
+
+	if (!Array.isArray(assignments) || assignments.length === 0) {
+		throw new Error('No media assignments were provided for import.');
+	}
+
+	const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+	const totalFiles = assignments.reduce((sum, assignment) => sum + (assignment.files?.length ?? 0), 0);
+	let completedFiles = 0;
+
+	const imported = [];
+
+	for (const assignment of assignments) {
+		onProgress?.({
+			phase: 'object-start',
+			objectId: assignment.objectId,
+			objectTitle: assignment.objectTitle,
+			completedFiles,
+			totalFiles,
+			currentFileName: null
+		});
+
+		const storedPaths = await processAndStoreImages(assignment.files, {
+			projectId,
+			entity: 'objects',
+			recordId: assignment.objectId,
+			startIndex: Array.isArray(assignment.currentMedia) ? assignment.currentMedia.length : 0,
+			onFileStored: ({ file }) => {
+				completedFiles += 1;
+				onProgress?.({
+					phase: 'file-stored',
+					objectId: assignment.objectId,
+					objectTitle: assignment.objectTitle,
+					completedFiles,
+					totalFiles,
+					currentFileName: file.name
+				});
+			}
+		});
+
+		const nextMedia = Array.from(new Set([...(assignment.currentMedia ?? []), ...storedPaths]));
+		const result = await wrapDbCall(async () =>
+			updateRecord('objects', assignment.objectId, {
+				media: nextMedia,
+				updatedAt: now()
+			})
+		);
+
+		if (result.error) {
+			throw new Error(result.error);
+		}
+
+		imported.push({
+			objectId: assignment.objectId,
+			objectTitle: assignment.objectTitle,
+			count: storedPaths.length,
+			storedPaths
+		});
+	}
+
+	onProgress?.({
+		phase: 'complete',
+		completedFiles,
+		totalFiles,
+		currentFileName: null,
+		objectId: null,
+		objectTitle: null
+	});
+
+	return imported;
+}
+
 import { updateRecord, deleteRecord } from '$lib/db/queries.js';
 import { wrapDbCall } from '$lib/utils/db-utils.js';
 
@@ -113,14 +229,18 @@ export async function createObjectEventLink(values) {
 	const payload = {
 		id: crypto.randomUUID(),
 		projectId: values.projectId,
-		objectId: values.objectId,
+		objectIds: normalizeIdArray(values.objectIds),
 		eventId: values.eventId,
-		actorId: normalizeOptionalValue(values.actorId),
-		referenceId: normalizeOptionalValue(values.referenceId),
+		actorIds: normalizeIdArray(values.actorIds),
+		referenceIds: normalizeIdArray(values.referenceIds),
 		notes: normalizeOptionalValue(values.notes),
 		createdAt: timestamp,
 		updatedAt: timestamp
 	};
+
+	if (!payload.objectIds.length) {
+		throw new Error('At least one object is required.');
+	}
 
 	const result = await createObjectEvent(payload);
 
@@ -133,13 +253,17 @@ export async function createObjectEventLink(values) {
 
 export async function updateObjectEventLink(id, values) {
 	const payload = {
-		objectId: values.objectId,
+		objectIds: normalizeIdArray(values.objectIds),
 		eventId: values.eventId,
-		actorId: normalizeOptionalValue(values.actorId),
-		referenceId: normalizeOptionalValue(values.referenceId),
+		actorIds: normalizeIdArray(values.actorIds),
+		referenceIds: normalizeIdArray(values.referenceIds),
 		notes: normalizeOptionalValue(values.notes),
 		updatedAt: now()
 	};
+
+	if (!payload.objectIds.length) {
+		throw new Error('At least one object is required.');
+	}
 
 	const result = await wrapDbCall(async () => updateRecord('object-events', id, payload));
 
@@ -184,7 +308,8 @@ export async function updateEntityRecord(entity, id, values, files = []) {
 		const storedPaths = await processAndStoreImages(files, {
 			projectId,
 			entity,
-			recordId: id
+			recordId: id,
+			startIndex: Array.isArray(payload.media) ? payload.media.length : 0
 		});
 
 		if ('media' in payload || config.fields.some((field) => field.name === 'media')) {
@@ -206,6 +331,18 @@ export async function deleteEntityRecord(entity, id) {
 	if (result.error) {
 		throw new Error(result.error);
 	}
+	return result.data;
+}
+
+export async function deleteProjectRecord(id) {
+	await removeProjectAssets(id);
+
+	const result = await deleteProject(id);
+
+	if (result.error) {
+		throw new Error(result.error);
+	}
+
 	return result.data;
 }
 

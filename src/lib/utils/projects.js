@@ -3,6 +3,8 @@ import {
 	getProjectById,
 	listRecords,
 	createRecord,
+	updateRecord,
+	deleteRecord,
 	getRelatedRecords
 } from '$lib/db/queries.js';
 
@@ -18,6 +20,14 @@ export function getProject(id) {
 
 export function createProject(values) {
 	return wrapDbCall(async () => createRecord('projects', values));
+}
+
+export function updateProject(id, values) {
+	return wrapDbCall(async () => updateRecord('projects', id, values));
+}
+
+export function deleteProject(id) {
+	return wrapDbCall(async () => deleteRecord('projects', id));
 }
 
 export function getProjectSummary(projectId) {

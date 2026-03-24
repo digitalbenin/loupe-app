@@ -3,7 +3,7 @@
 	import OpenSeadragon from 'openseadragon';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 
-	let { url, alt = '' } = $props();
+	let { url, previewUrl = url, alt = '' } = $props();
 	let isModalOpen = $state(false);
 
 	let viewer;
@@ -51,7 +51,7 @@
 	onmouseenter={(e) => (e.currentTarget.querySelector('.overlay').style.opacity = '1')}
 	onmouseleave={(e) => (e.currentTarget.querySelector('.overlay').style.opacity = '0')}
 >
-	<img src={url} {alt} class="w-100 h-100 object-fit-cover" />
+	<img src={previewUrl} {alt} class="w-100 h-100 object-fit-cover" />
 	<div
 		class="overlay position-absolute top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center"
 		style="transition: opacity 0.2s; opacity: 0; pointer-events: none;"

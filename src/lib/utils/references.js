@@ -17,3 +17,9 @@ export function createReference(values) {
 export function getReferenceRelations(id, projectId) {
 	return wrapDbCall(async () => getRelatedRecords('references', id, projectId));
 }
+
+export function getReferenceLinkedData(id, projectId) {
+	return wrapDbCall(async () => ({
+		linkedEvents: await getRelatedRecords('references', id, projectId)
+	}));
+}

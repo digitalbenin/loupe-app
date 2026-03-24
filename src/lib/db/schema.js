@@ -18,6 +18,7 @@ export const objects = pgTable('objects', {
 	link: text('link'),
 	metadata: jsonb('metadata'),
 	media: jsonb('media'),
+	importMedia: jsonb('import_media'),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()
 });
@@ -73,16 +74,12 @@ export const objectEvents = pgTable('object_events', {
 	projectId: uuid('project_id')
 		.notNull()
 		.references(() => projects.id, { onDelete: 'cascade' }),
-	objectId: uuid('object_id')
-		.notNull()
-		.references(() => objects.id, { onDelete: 'cascade' }),
+	objectIds: jsonb('object_ids').notNull(),
 	eventId: uuid('event_id')
 		.notNull()
 		.references(() => events.id, { onDelete: 'cascade' }),
-	actorId: uuid('actor_id').references(() => actors.id, { onDelete: 'set null' }),
-	referenceId: uuid('reference_id').references(() => references.id, {
-		onDelete: 'set null'
-	}),
+	actorIds: jsonb('actor_ids'),
+	referenceIds: jsonb('reference_ids'),
 	notes: text('notes'),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()

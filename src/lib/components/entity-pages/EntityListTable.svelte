@@ -1,7 +1,8 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import EntityListMediaPreview from './EntityListMediaPreview.svelte';
 
-	let { records = [], listColumns = [], labelFor, formatValue, onOpen, onDelete } = $props();
+	let { records = [], listColumns = [], labelFor, formatValue, titleField, showMediaPreview = false, onOpen, onDelete } = $props();
 </script>
 
 <div class="card border-secondary-subtle">
@@ -10,7 +11,7 @@
 			<thead>
 				<tr>
 					{#each listColumns as column (column)}
-						<th>{labelFor(column)}</th>
+						<th style={column === titleField ? 'width: 40%; max-width: 40%' : ''}>{labelFor(column)}</th>
 					{/each}
 					<th class="text-end">Actions</th>
 				</tr>
@@ -19,18 +20,25 @@
 				{#each records as record (record.id)}
 					<tr>
 						{#each listColumns as column (column)}
-							<td>{formatValue(record[column])}</td>
+							<td style={column === titleField ? 'width: 40%; max-width: 40%' : ''}>
+								{#if column === titleField}
+									<div class="d-flex align-items-center gap-2">
+										{#if showMediaPreview}
+											{#key record.media?.[0] ?? ''}
+												<EntityListMediaPreview media={record.media ?? []} />
+											{/key}
+										{/if}
+										<button onclick={(e) => { e.preventDefault(); onOpen(record); }} class="text-start btn btn-link text-dark">{formatValue(record[column])}</button>
+									</div>
+								{:else}
+									{formatValue(record[column])}
+								{/if}
+							</td>
 						{/each}
 						<td class="text-end text-nowrap">
 							<div class="d-inline-flex gap-2">
 								<BaseButton
-									class="btn btn-sm btn-outline-primary"
-									icon="box-arrow-up-right"
-									text="Open"
-									onClick={() => onOpen(record)}
-								/>
-								<BaseButton
-									class="btn btn-sm btn-danger"
+									class="btn btn-sm btn-outline-danger"
 									icon="trash"
 									text="Delete"
 									onClick={() => onDelete(record)}

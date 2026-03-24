@@ -9,7 +9,8 @@
 		class: customClass = '', // Add class prop with default empty string
 		style: customStyle = '', // Add style prop with default empty string
 		type = 'button', // Add type prop with default button
-		title = ''
+		title = '',
+		...restProps
 	} = $props();
 </script>
 
@@ -20,6 +21,7 @@
 	{disabled}
 	title={title || undefined}
 	onclick={onClick}
+	{...restProps}
 >
 	{#if loading}
 		<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>

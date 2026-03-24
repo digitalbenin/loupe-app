@@ -17,3 +17,9 @@ export function createActor(values) {
 export function getActorRelations(id, projectId) {
 	return wrapDbCall(async () => getRelatedRecords('actors', id, projectId));
 }
+
+export function getActorLinkedData(id, projectId) {
+	return wrapDbCall(async () => ({
+		linkedEvents: await getRelatedRecords('actors', id, projectId)
+	}));
+}

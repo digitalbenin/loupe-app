@@ -36,6 +36,72 @@ function getScopeFilter(entity, projectId) {
 	return eq(getTable(entity).projectId, projectId);
 }
 
+function normalizeIdList(value) {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return value.filter(Boolean);
+}
+
+function buildLabelMap(rows, labelField) {
+	return new Map(rows.map((row) => [row.id, row[labelField] || row.id]));
+}
+
+function enrichRelationRow(row, maps) {
+	const objectIds = normalizeIdList(row.objectIds);
+	const actorIds = normalizeIdList(row.actorIds);
+	const referenceIds = normalizeIdList(row.referenceIds);
+
+	return {
+		id: row.id,
+		eventId: row.eventId,
+		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
+		objectIds,
+		objects: objectIds.map((entryId) => ({
+			id: entryId,
+			title: maps.objects.get(entryId) ?? entryId
+		})),
+		actorIds,
+		actors: actorIds.map((entryId) => ({
+			id: entryId,
+			name: maps.actors.get(entryId) ?? entryId
+		})),
+		referenceIds,
+		references: referenceIds.map((entryId) => ({
+			id: entryId,
+			title: maps.references.get(entryId) ?? entryId
+		})),
+		notes: row.notes,
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt
+	};
+}
+
+async function getEnrichedObjectEventRows(projectId) {
+	const db = await getDb();
+	const [relationRows, objectRows, eventRows, actorRows, referenceRows] = await Promise.all([
+		db
+			.select()
+			.from(objectEvents)
+			.where(eq(objectEvents.projectId, projectId))
+			.orderBy(desc(objectEvents.updatedAt)),
+		listRecords('objects', projectId),
+		listRecords('events', projectId),
+		listRecords('actors', projectId),
+		listRecords('references', projectId)
+	]);
+
+	const maps = {
+		objects: buildLabelMap(objectRows, 'title'),
+		events: buildLabelMap(eventRows, 'title'),
+		actors: buildLabelMap(actorRows, 'name'),
+		references: buildLabelMap(referenceRows, 'title')
+	};
+
+	return relationRows.map((row) => enrichRelationRow(row, maps));
+}
+
 export async function listRecords(entity, projectId) {
 	const db = await getDb();
 	const table = getTable(entity);
@@ -82,6 +148,12 @@ export async function createRecord(entity, values) {
 	const table = getTable(entity);
 	const [record] = await db.insert(table).values(values).returning();
 	return record;
+}
+
+export async function createRecords(entity, values) {
+	const db = await getDb();
+	const table = getTable(entity);
+	return db.insert(table).values(values).returning();
 }
 
 export async function getDashboardSummary(projectId) {
@@ -149,109 +221,26 @@ export async function getRelatedRecords(entity, id, projectId) {
 		return { counts };
 	}
 
+	const relationRows = await getEnrichedObjectEventRows(projectId);
+
 	if (entity === 'objects') {
-		return db
-			.select({
-				id: objectEvents.id,
-				notes: objectEvents.notes,
-				eventId: events.id,
-				eventTitle: events.title,
-				actorId: actors.id,
-				actorName: actors.name,
-				referenceId: references.id,
-				referenceTitle: references.title
-			})
-			.from(objectEvents)
-			.leftJoin(events, eq(objectEvents.eventId, events.id))
-			.leftJoin(actors, eq(objectEvents.actorId, actors.id))
-			.leftJoin(references, eq(objectEvents.referenceId, references.id))
-			.where(and(eq(objectEvents.objectId, id), eq(objectEvents.projectId, projectId)))
-			.orderBy(desc(objectEvents.updatedAt));
+		return relationRows.filter((row) => row.objectIds.includes(id));
 	}
 
 	if (entity === 'actors') {
-		return db
-			.select({
-				id: objectEvents.id,
-				notes: objectEvents.notes,
-				objectId: objects.id,
-				objectTitle: objects.title,
-				eventId: events.id,
-				eventTitle: events.title,
-				referenceId: references.id,
-				referenceTitle: references.title
-			})
-			.from(objectEvents)
-			.leftJoin(objects, eq(objectEvents.objectId, objects.id))
-			.leftJoin(events, eq(objectEvents.eventId, events.id))
-			.leftJoin(references, eq(objectEvents.referenceId, references.id))
-			.where(and(eq(objectEvents.actorId, id), eq(objectEvents.projectId, projectId)))
-			.orderBy(desc(objectEvents.updatedAt));
+		return relationRows.filter((row) => row.actorIds.includes(id));
 	}
 
 	if (entity === 'events') {
-		return db
-			.select({
-				id: objectEvents.id,
-				notes: objectEvents.notes,
-				objectId: objects.id,
-				objectTitle: objects.title,
-				actorId: actors.id,
-				actorName: actors.name,
-				referenceId: references.id,
-				referenceTitle: references.title
-			})
-			.from(objectEvents)
-			.leftJoin(objects, eq(objectEvents.objectId, objects.id))
-			.leftJoin(actors, eq(objectEvents.actorId, actors.id))
-			.leftJoin(references, eq(objectEvents.referenceId, references.id))
-			.where(and(eq(objectEvents.eventId, id), eq(objectEvents.projectId, projectId)))
-			.orderBy(desc(objectEvents.updatedAt));
+		return relationRows.filter((row) => row.eventId === id);
 	}
 
 	if (entity === 'references') {
-		return db
-			.select({
-				id: objectEvents.id,
-				notes: objectEvents.notes,
-				objectId: objects.id,
-				objectTitle: objects.title,
-				eventId: events.id,
-				eventTitle: events.title,
-				actorId: actors.id,
-				actorName: actors.name
-			})
-			.from(objectEvents)
-			.leftJoin(objects, eq(objectEvents.objectId, objects.id))
-			.leftJoin(events, eq(objectEvents.eventId, events.id))
-			.leftJoin(actors, eq(objectEvents.actorId, actors.id))
-			.where(and(eq(objectEvents.referenceId, id), eq(objectEvents.projectId, projectId)))
-			.orderBy(desc(objectEvents.updatedAt));
+		return relationRows.filter((row) => row.referenceIds.includes(id));
 	}
 
 	if (entity === 'object-events') {
-		const [relation] = await db
-			.select({
-				id: objectEvents.id,
-				notes: objectEvents.notes,
-				objectId: objects.id,
-				objectTitle: objects.title,
-				eventId: events.id,
-				eventTitle: events.title,
-				actorId: actors.id,
-				actorName: actors.name,
-				referenceId: references.id,
-				referenceTitle: references.title
-			})
-			.from(objectEvents)
-			.leftJoin(objects, eq(objectEvents.objectId, objects.id))
-			.leftJoin(events, eq(objectEvents.eventId, events.id))
-			.leftJoin(actors, eq(objectEvents.actorId, actors.id))
-			.leftJoin(references, eq(objectEvents.referenceId, references.id))
-			.where(and(eq(objectEvents.id, id), eq(objectEvents.projectId, projectId)))
-			.limit(1);
-
-		return relation ?? null;
+		return relationRows.find((row) => row.id === id) ?? null;
 	}
 
 	return [];

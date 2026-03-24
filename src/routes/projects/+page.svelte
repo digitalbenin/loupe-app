@@ -3,8 +3,52 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import BaseInput from '$lib/components/base/BaseInput.svelte';
+	import BaseModal from '$lib/components/base/BaseModal.svelte';
+	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import { createEntityRecord } from '$lib/entities/actions.js';
 
 	let { data } = $props();
+
+	let createModalOpen = $state(false);
+	let formState = $state({
+		title: '',
+		description: ''
+	});
+	let saving = $state(false);
+	let submitError = $state('');
+
+	function openCreateModal() {
+		createModalOpen = true;
+		submitError = '';
+	}
+
+	function closeCreateModal() {
+		if (saving) {
+			return;
+		}
+
+		createModalOpen = false;
+		submitError = '';
+		formState.title = '';
+		formState.description = '';
+	}
+
+	async function submitForm(event) {
+		event.preventDefault();
+		submitError = '';
+		saving = true;
+
+		try {
+			const record = await createEntityRecord('projects', formState);
+			closeCreateModal();
+			await goto(resolve(`/projects/${record.id}`));
+		} catch (error) {
+			submitError = error instanceof Error ? error.message : String(error);
+		} finally {
+			saving = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -22,14 +66,14 @@
 		class="btn btn-sm btn-primary"
 		icon="plus-circle"
 		text="Create project"
-		onClick={() => goto(resolve('/projects/create'))}
+		onClick={openCreateModal}
 	/>
 </section>
 
 {#if data.projectsError}
 	<div class="alert alert-danger">{data.projectsError}</div>
 {:else if data.projects.length === 0}
-	<section class="card border-secondary-subtle">
+	<section class="card border-secondary-subtle m-4">
 		<div class="card-body d-flex flex-column gap-3 align-items-start">
 			<h2 class="h4 mb-0">No projects yet.</h2>
 			<p class="mb-0 text-body-secondary">
@@ -39,7 +83,7 @@
 				class="btn btn-sm btn-primary"
 				icon="plus-circle"
 				text="Create project"
-				onClick={() => goto(resolve('/projects/create'))}
+				onClick={openCreateModal}
 			/>
 		</div>
 	</section>
@@ -73,3 +117,54 @@
 		{/each}
 	</section>
 {/if}
+
+<BaseModal bind:isOpen={createModalOpen} size="lg">
+	{#snippet header()}
+		Create Project
+	{/snippet}
+
+	{#snippet body()}
+		<form id="create-project-form" class="d-flex flex-column gap-3" onsubmit={submitForm}>
+			{#if submitError}
+				<div class="alert alert-danger mb-0">{submitError}</div>
+			{/if}
+
+			<div>
+				<label class="form-label fw-semibold" for="project-title">Title</label>
+				<BaseInput
+					id="project-title"
+					bind:value={formState.title}
+					required
+					customClass="w-100"
+				/>
+			</div>
+
+			<div>
+				<BaseTextArea
+					id="project-description"
+					bind:value={formState.description}
+					label="Description"
+					rows={4}
+				/>
+			</div>
+		</form>
+	{/snippet}
+
+	{#snippet actions()}
+		<BaseButton
+			class="btn btn-sm btn-outline-secondary"
+			text="Cancel"
+			onClick={closeCreateModal}
+			disabled={saving}
+		/>
+		<BaseButton
+			class="btn btn-sm btn-primary"
+			icon="floppy"
+			text={saving ? 'Saving...' : 'Create project'}
+			type="submit"
+			form="create-project-form"
+			disabled={saving}
+			loading={saving}
+		/>
+	{/snippet}
+</BaseModal>

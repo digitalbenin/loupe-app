@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS objects (
   link text,
   metadata jsonb,
   media jsonb,
+  import_media jsonb,
   created_at text NOT NULL,
   updated_at text NOT NULL
 );
@@ -72,14 +73,23 @@ CREATE TABLE IF NOT EXISTS "references" (
 CREATE TABLE IF NOT EXISTS object_events (
   id uuid PRIMARY KEY,
   project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  object_id uuid NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+  object_ids jsonb NOT NULL,
   event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  actor_id uuid REFERENCES actors(id) ON DELETE SET NULL,
-  reference_id uuid REFERENCES "references"(id) ON DELETE SET NULL,
+  actor_ids jsonb,
+  reference_ids jsonb,
   notes text,
   created_at text NOT NULL,
   updated_at text NOT NULL
 );
+`;
+
+const resetSql = `
+DROP TABLE IF EXISTS object_events CASCADE;
+DROP TABLE IF EXISTS "references" CASCADE;
+DROP TABLE IF EXISTS events CASCADE;
+DROP TABLE IF EXISTS actors CASCADE;
+DROP TABLE IF EXISTS objects CASCADE;
+DROP TABLE IF EXISTS projects CASCADE;
 `;
 
 async function createClient() {
@@ -99,6 +109,66 @@ async function createClient() {
 		// Ignore if column doesn't exist or already renamed
 	}
 
+  try {
+    await client.exec('ALTER TABLE objects ADD COLUMN import_media jsonb;');
+  } catch (e) {
+    // Ignore if column already exists
+  }
+
+  try {
+    await client.exec('ALTER TABLE object_events ADD COLUMN object_ids jsonb;');
+  } catch (e) {
+    // Ignore if column already exists
+  }
+
+  try {
+    await client.exec('ALTER TABLE object_events ADD COLUMN actor_ids jsonb;');
+  } catch (e) {
+    // Ignore if column already exists
+  }
+
+  try {
+    await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
+  } catch (e) {
+    // Ignore if column already exists
+  }
+
+  try {
+    await client.exec(`
+      UPDATE object_events
+      SET object_ids = jsonb_build_array(object_id)
+      WHERE object_ids IS NULL AND object_id IS NOT NULL;
+    `);
+  } catch (e) {
+    // Ignore if legacy object_id column doesn't exist
+  }
+
+  try {
+    await client.exec(`
+      UPDATE object_events
+      SET actor_ids = CASE
+        WHEN actor_id IS NOT NULL THEN jsonb_build_array(actor_id)
+        ELSE '[]'::jsonb
+      END
+      WHERE actor_ids IS NULL;
+    `);
+  } catch (e) {
+    // Ignore if legacy actor_id column doesn't exist
+  }
+
+  try {
+    await client.exec(`
+      UPDATE object_events
+      SET reference_ids = CASE
+        WHEN reference_id IS NOT NULL THEN jsonb_build_array(reference_id)
+        ELSE '[]'::jsonb
+      END
+      WHERE reference_ids IS NULL;
+    `);
+  } catch (e) {
+    // Ignore if legacy reference_id column doesn't exist
+  }
+
 	return client;
 }
 
@@ -116,4 +186,20 @@ export async function getDb() {
 	}
 
 	return dbPromise;
+}
+
+export async function resetDatabase() {
+  const client = new PGlite(DATABASE_URL);
+
+  try {
+    await client.exec(resetSql);
+    await client.exec(bootstrapSql);
+  } finally {
+    if (typeof client.close === 'function') {
+      await client.close();
+    }
+
+    clientPromise = undefined;
+    dbPromise = undefined;
+  }
 }

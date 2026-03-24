@@ -28,7 +28,8 @@ const entityOperations = {
 	},
 	actors: {
 		list: actorsUtils.listActors,
-		get: actorsUtils.getActor
+		get: actorsUtils.getActor,
+		linked: actorsUtils.getActorLinkedData
 	},
 	events: {
 		list: eventsUtils.listEvents,
@@ -37,7 +38,8 @@ const entityOperations = {
 	},
 	references: {
 		list: referencesUtils.listReferences,
-		get: referencesUtils.getReference
+		get: referencesUtils.getReference,
+		linked: referencesUtils.getReferenceLinkedData
 	}
 };
 

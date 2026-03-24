@@ -31,6 +31,7 @@
 	{/snippet}
 	{#snippet body()}
 		<div class="d-flex justify-content-center align-items-center w-100 h-100 bg-black rounded">
+			<!-- svelte-ignore a11y_media_has_caption -->
 			<video src={url} controls class="w-100 h-100 object-fit-contain"></video>
 		</div>
 	{/snippet}

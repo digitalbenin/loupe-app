@@ -13,6 +13,10 @@
 	function handleFilesChanged(event) {
 		onFilesSelected(id, event.currentTarget.files);
 	}
+
+	function openPicker() {
+		document.getElementById(id)?.click();
+	}
 </script>
 
 <div class="vstack gap-3">
@@ -47,12 +51,32 @@
 					</button>
 				</div>
 			{/each}
+
+			<button
+				type="button"
+				class="btn d-flex flex-column align-items-center justify-content-center text-body-secondary bg-white border border-2 border-secondary-subtle rounded"
+				style="width: 100px; height: 100px; border-style: dashed !important;"
+				onclick={openPicker}
+				aria-label="Add assets"
+			>
+				<i class="bi bi-plus-lg fs-3"></i>
+			</button>
 		</div>
+	{:else}
+		<button
+			type="button"
+			class="btn d-flex flex-column align-items-center justify-content-center text-body-secondary bg-white border border-2 border-secondary-subtle rounded"
+			style="width: 100px; height: 100px; border-style: dashed !important;"
+			onclick={openPicker}
+			aria-label="Add assets"
+		>
+			<i class="bi bi-plus-lg fs-3"></i>
+		</button>
 	{/if}
 
 	<input
 		{id}
-		class="form-control"
+		class="d-none"
 		type="file"
 		accept="image/*,video/*,audio/*"
 		multiple

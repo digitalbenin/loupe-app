@@ -8,6 +8,7 @@
 	import LinkedActorsSection from './LinkedActorsSection.svelte';
 	import LinkedEventsSection from './LinkedEventsSection.svelte';
 	import LinkedObjectsSection from './LinkedObjectsSection.svelte';
+	import LinkedReferencesSection from './LinkedReferencesSection.svelte';
 
 	let { data } = $props();
 </script>
@@ -45,9 +46,28 @@
 	<div class="col-12">
 		{#if data.entity === 'objects'}
 			<LinkedEventsSection
+				entityType="objects"
 				linkedEvents={data.linkedData?.linkedEvents ?? []}
 				linkedDataError={data.linkedDataError}
-				objectId={data.record.id}
+				sourceId={data.record.id}
+				projectId={data.projectId}
+				selectOptions={data.selectOptions}
+			/>
+		{:else if data.entity === 'actors'}
+			<LinkedEventsSection
+				entityType="actors"
+				linkedEvents={data.linkedData?.linkedEvents ?? []}
+				linkedDataError={data.linkedDataError}
+				sourceId={data.record.id}
+				projectId={data.projectId}
+				selectOptions={data.selectOptions}
+			/>
+		{:else if data.entity === 'references'}
+			<LinkedEventsSection
+				entityType="references"
+				linkedEvents={data.linkedData?.linkedEvents ?? []}
+				linkedDataError={data.linkedDataError}
+				sourceId={data.record.id}
 				projectId={data.projectId}
 				selectOptions={data.selectOptions}
 			/>

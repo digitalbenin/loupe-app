@@ -1,4 +1,10 @@
-import { createRecord, getRecordById, getRelatedRecords, listRecords } from '$lib/db/queries.js';
+import {
+	createRecord,
+	createRecords,
+	getRecordById,
+	getRelatedRecords,
+	listRecords
+} from '$lib/db/queries.js';
 
 import { wrapDbCall } from './db-utils.js';
 
@@ -12,6 +18,10 @@ export function getObject(id, projectId) {
 
 export function createObject(values) {
 	return wrapDbCall(async () => createRecord('objects', values));
+}
+
+export function createObjects(values) {
+	return wrapDbCall(async () => createRecords('objects', values));
 }
 
 export function getObjectLinkedData(id, projectId) {

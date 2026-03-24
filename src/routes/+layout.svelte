@@ -1,9 +1,18 @@
 <script>
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import favicon from '$lib/assets/favicon.svg';
+	import { subscribeToStorageReset } from '$lib/utils/reset-sync.js';
 
 	import '../app.scss';
 
 	let { children } = $props();
+
+	onMount(() => {
+		return subscribeToStorageReset(() => {
+			window.location.assign(resolve('/projects'));
+		});
+	});
 </script>
 
 <svelte:head>

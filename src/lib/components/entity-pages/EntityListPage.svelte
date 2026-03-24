@@ -31,6 +31,15 @@
 			return '—';
 		}
 
+		if (value instanceof Date) {
+			return value.toLocaleString();
+		}
+
+		// Handle ISO date strings
+		if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+			return new Date(value).toLocaleString();
+		}
+
 		if (Array.isArray(value)) {
 			return value.join(', ');
 		}
@@ -106,6 +115,8 @@
 		listColumns={data.config.listColumns}
 		{labelFor}
 		{formatValue}
+		titleField={data.config.titleField}
+		showMediaPreview={data.config.fields.some((field) => field.name === 'media')}
 		onOpen={handleOpen}
 		onDelete={promptDelete}
 	/>

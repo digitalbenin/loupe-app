@@ -48,46 +48,70 @@
 	<div
 		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
 	>
-		<h2 class="h4 mb-0"><i class="bi bi-box-seam me-2"></i>Linked Objects</h2>
-		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Link" onClick={() => (showAddDialog = true)} />
+		<h2 class="h4 mb-0"><i class="bi bi-diagram-3 me-2"></i>Linked Relations</h2>
+		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Relation" onClick={() => (showAddDialog = true)} />
 	</div>
 
 	<div class="card-body">
 		{#if linkedDataError}
 			<div class="alert alert-danger">{linkedDataError}</div>
 		{:else if linkedObjects.length === 0}
-			<p class="mb-0 text-body-secondary">No linked objects found.</p>
+			<p class="mb-0 text-body-secondary">No linked relations found.</p>
 		{:else}
 			<div class="list-group list-group-flush">
 				{#each linkedObjects as link (link.id)}
 					<div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-start gap-3">
 						<div class="d-flex flex-column gap-2">
 							<div>
-								<span class="fw-semibold">Object:</span>
-								<EntityMentionLink
-									projectId={projectId}
-									entity="objects"
-									id={link.objectId}
-									label={link.objectTitle ?? '—'}
-								/>
+								<span class="fw-semibold">Objects:</span>
+								<div class="d-flex flex-wrap gap-2 mt-1">
+									{#if link.objects?.length}
+										{#each link.objects as object (`${link.id}-${object.id}`)}
+											<EntityMentionLink
+												projectId={projectId}
+												entity="objects"
+												id={object.id}
+												label={object.title}
+											/>
+										{/each}
+									{:else}
+										<span>—</span>
+									{/if}
+								</div>
 							</div>
 							<div>
-								<span class="fw-semibold">Actor:</span>
-								<EntityMentionLink
-									projectId={projectId}
-									entity="actors"
-									id={link.actorId}
-									label={link.actorName ?? '—'}
-								/>
+								<span class="fw-semibold">Actors:</span>
+								<div class="d-flex flex-wrap gap-2 mt-1">
+									{#if link.actors?.length}
+										{#each link.actors as actor (`${link.id}-${actor.id}`)}
+											<EntityMentionLink
+												projectId={projectId}
+												entity="actors"
+												id={actor.id}
+												label={actor.name}
+											/>
+										{/each}
+									{:else}
+										<span>—</span>
+									{/if}
+								</div>
 							</div>
 							<div>
-								<span class="fw-semibold">Reference:</span>
-								<EntityMentionLink
-									projectId={projectId}
-									entity="references"
-									id={link.referenceId}
-									label={link.referenceTitle ?? '—'}
-								/>
+								<span class="fw-semibold">References:</span>
+								<div class="d-flex flex-wrap gap-2 mt-1">
+									{#if link.references?.length}
+										{#each link.references as reference (`${link.id}-${reference.id}`)}
+											<EntityMentionLink
+												projectId={projectId}
+												entity="references"
+												id={reference.id}
+												label={reference.title}
+											/>
+										{/each}
+									{:else}
+										<span>—</span>
+									{/if}
+								</div>
 							</div>
 							<div><span class="fw-semibold">Notes:</span> {link.notes ?? '—'}</div>
 						</div>
