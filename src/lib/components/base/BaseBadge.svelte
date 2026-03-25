@@ -2,11 +2,14 @@
 	let {
 		text,
 		value,
-		class: customClass = 'badge bg-primary', // Default to Bootstrap primary badge class
+		customClass = null,
+		class: className = null,
 		style: customStyle = ''
 	} = $props();
+
+	const badgeClass = $derived(className ?? customClass ?? 'badge bg-primary');
 </script>
 
-<span class={`badge rounded-pill px-3 ${customClass}`} style={customStyle}>
+<span class={`badge rounded-pill px-3 ${badgeClass}`} style={customStyle}>
 	{text || value}
 </span>

@@ -75,6 +75,12 @@ function matchesCandidate(fileName, candidate) {
 	return pattern.test(normalizedFileName);
 }
 
+function fileMatchesCandidate(file, candidate) {
+	const matchableNames = [file?.name, file?.webkitRelativePath].filter(Boolean);
+
+	return matchableNames.some((fileName) => matchesCandidate(fileName, candidate));
+}
+
 function buildObjectCandidates(object) {
 	const candidates = [];
 
@@ -135,7 +141,7 @@ export function analyzeObjectMediaImport(files, objects) {
 
 		for (const entry of objectIndex) {
 			const matchedCandidates = entry.candidates.filter((candidate) =>
-				matchesCandidate(file.name, candidate.value)
+				fileMatchesCandidate(file, candidate.value)
 			);
 
 			if (matchedCandidates.length) {
@@ -150,14 +156,6 @@ export function analyzeObjectMediaImport(files, objects) {
 			droppedFiles.push({
 				file,
 				reason: 'No exact match in inventory number or importMedia'
-			});
-			continue;
-		}
-
-		if (matches.length > 1) {
-			droppedFiles.push({
-				file,
-				reason: `Ambiguous match: ${matches.map((entry) => entry.object.title).join(', ')}`
 			});
 			continue;
 		}
@@ -186,8 +184,4 @@ export function analyzeObjectMediaImport(files, objects) {
 		readyFileCount: readyObjects.reduce((sum, entry) => sum + entry.files.length, 0),
 		droppedFileCount: droppedFiles.length
 	};
-}
-
-export function getFileLabel(file) {
-	return file.webkitRelativePath || file.name;
 }

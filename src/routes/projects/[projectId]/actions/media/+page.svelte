@@ -8,7 +8,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
 	import { importObjectMediaRecords } from '$lib/entities/actions.js';
-	import { analyzeObjectMediaImport, getFileLabel } from '$lib/utils/media-import.js';
+	import { analyzeObjectMediaImport } from '$lib/utils/media-import.js';
 
 	let { data } = $props();
 
@@ -174,7 +174,7 @@
 
 <section class="card border-secondary-subtle mb-3">
 	<div class="card-body d-flex flex-column gap-3">
-		<div class="d-flex flex-wrap gap-2">
+		<div class="d-flex flex-wrap gap-2 mb-3">
 			{#each stepLabels as label, index (label)}
 				<div class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}>
 					{index + 1}. {label}
@@ -188,12 +188,10 @@
 					<h2 class="h4 mb-2">Select local assets</h2>
 					<p class="mb-2 text-body-secondary">
 						Choose multiple files or an entire folder. Each asset is matched against the object
-						inventory Number or media values attached on the origin CSV, if imported. Non-matching files are dropped.
+						inventory Number or media values attached on the origin CSV, if imported. Non-matching files are dropped. 
 					</p>
-					<ul class="mb-0 text-body-secondary ps-3">
-						<li>Supported files: images, videos, and audio.</li>
-						<li>Matching is exact, case-insensitive, and based on substrings in the asset filename.</li>
-					</ul>
+					<p>Supported files: images, videos, and audio.</p>
+					
 				</div>
 
 				{#if data.objectsError}
@@ -284,8 +282,8 @@
 					<div class="alert alert-danger mb-0">{analyzeError}</div>
 				{:else if analysis}
 					<div class="d-flex flex-wrap gap-2">
-						<BaseBadge customClass="badge bg-secondary-subtle text-secondary" text={`${analysis.readyObjects.length} objects matched`} />
-						<BaseBadge customClass="badge bg-danger-subtle text-danger" text={`${analysis.droppedFileCount} dropped`} />
+						<BaseBadge class="bg-primary" text={`${analysis.readyObjects.length} objects matched`} />
+						<BaseBadge class="bg-danger text-white" text={`${analysis.droppedFileCount} dropped`} />
 					</div>
 
 					{#if linkedAssets.length === 0}
@@ -305,8 +303,8 @@
 												<AssetViewer file={item.file} />
 											</div>
 											<div class="small d-flex flex-column gap-1 min-w-0">
-												<div class="fw-semibold text-truncate mb-2" title={getFileLabel(item.file)}>
-													{getFileLabel(item.file)}
+												<div class="fw-semibold text-truncate mb-2" title={item.file.name}>
+													{item.file.name}
 												</div>
 												<div class="d-flex align-items-center gap-1  small fw-semibold">
 													
@@ -340,8 +338,8 @@
 												<AssetViewer file={item.file} />
 											</div>
 											<div class="small d-flex flex-column gap-1 min-w-0">
-												<div class="fw-semibold text-truncate" title={getFileLabel(item.file)}>
-													{getFileLabel(item.file)}
+												<div class="fw-semibold text-truncate" title={item.file.name}>
+													{item.file.name}
 												</div>
 											</div>
 										</article>

@@ -9,7 +9,7 @@
 
 	let { data } = $props();
 
-	const stepLabels = ['Upload CSV', 'Review', 'Confirm import'];
+	const stepLabels = ['Upload CSV', 'Review'];
 
 	let currentStep = $state(0);
 	let selectedFile = $state(null);
@@ -20,7 +20,7 @@
 	let parsing = $state(false);
 	let importing = $state(false);
 
-	const canContinueToConfirmation = $derived(
+	const canImportObjects = $derived(
 		Boolean(parseResult?.records?.length) && !parseError
 	);
 
@@ -59,15 +59,16 @@
 	function goToUploadStep() {
 		currentStep = 0;
 		importError = '';
+		importSuccess = null;
 	}
 
-	function goToConfirmationStep() {
-		if (!canContinueToConfirmation) {
-			return;
-		}
-
+	function resetImportFlow() {
+		currentStep = 0;
+		selectedFile = null;
+		parseResult = null;
+		parseError = '';
 		importError = '';
-		currentStep = 2;
+		importSuccess = null;
 	}
 
 	async function handleImport() {
@@ -112,7 +113,7 @@
 
 <section class="card border-secondary-subtle mb-3">
 	<div class="card-body d-flex flex-column gap-3">
-		<div class="d-flex flex-wrap gap-2">
+		<div class="d-flex flex-wrap gap-2 mb-3">
 			{#each stepLabels as label, index (label)}
 				<div class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}>
 					{index + 1}. {label}
@@ -173,7 +174,7 @@
 				<div>
 					<h2 class="h4 mb-2">Review the parsed objects</h2>
 					<p class="mb-0 text-body-secondary">
-						Check the mapped fields before moving to the final confirmation step.
+						Check the mapped fields, then import the objects directly from this step.
 					</p>
 				</div>
 
@@ -230,6 +231,16 @@
 							</tbody>
 						</table>
 					</div>
+
+					{#if importError}
+						<div class="alert alert-danger mb-0">{importError}</div>
+					{/if}
+
+					{#if importSuccess}
+						<div class="alert alert-success mb-0">
+							Imported {importSuccess.count} objects successfully.
+						</div>
+					{/if}
 				{/if}
 
 				<div class="d-flex justify-content-between gap-2">
@@ -239,102 +250,13 @@
 						text="Back"
 						onClick={goToUploadStep}
 					/>
-					<BaseButton
-						class="btn btn-sm btn-primary"
-						icon="arrow-right"
-						iconPosition="right"
-						text="Continue to confirmation"
-						onClick={goToConfirmationStep}
-						disabled={!canContinueToConfirmation}
-					/>
-				</div>
-			</div>
-		{:else}
-			<div class="d-flex flex-column gap-3">
-				<div>
-					<h2 class="h4 mb-2">Confirm the import</h2>
-					<p class="mb-0 text-body-secondary">
-						This will create {parseResult?.records?.length ?? 0} new objects in the current project.
-					</p>
-				</div>
-
-				<div class="row g-3">
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">CSV file</p>
-							<p class="mb-0">{selectedFile?.name ?? '—'}</p>
-						</div>
-					</div>
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">Objects</p>
-							<p class="mb-0">{parseResult?.records?.length ?? 0}</p>
-						</div>
-					</div>
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">Custom fields</p>
-							<p class="mb-0">{parseResult?.customFields?.join(', ') || 'None'}</p>
-						</div>
-					</div>
-				</div>
-
-				<div class="table-responsive border border-secondary-subtle rounded">
-					<table class="table align-middle mb-0">
-						<thead>
-							<tr>
-								<th>Title</th>
-								<th>Import Media Count</th>
-								<th>Custom Data Count</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each parseResult.records as record (record.rowNumber)}
-								<tr>
-									<td>{record.title}</td>
-									<td>{record.importMedia.length}</td>
-									<td>{Object.keys(record.metadata).length}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-
-				{#if importError}
-					<div class="alert alert-danger mb-0">{importError}</div>
-				{/if}
-
-				{#if importSuccess}
-					<div class="alert alert-success mb-0">
-						Imported {importSuccess.count} objects successfully.
-					</div>
-				{/if}
-
-				<div class="d-flex justify-content-between gap-2 flex-wrap">
-					<BaseButton
-						class="btn btn-sm btn-outline-secondary"
-						icon="arrow-left"
-						text="Back to preview"
-						onClick={() => {
-							currentStep = 1;
-							importError = '';
-						}}
-						disabled={importing}
-					/>
-					<div class="d-flex gap-2 flex-wrap">
+					<div class="d-flex gap-2 flex-wrap justify-content-end">
 						{#if importSuccess}
 							<BaseButton
 								class="btn btn-sm btn-outline-secondary"
 								icon="arrow-counterclockwise"
-								text="Import another file"
-								onClick={() => {
-									currentStep = 0;
-									selectedFile = null;
-									parseResult = null;
-									parseError = '';
-									importError = '';
-									importSuccess = null;
-								}}
+								text="Process another file"
+								onClick={resetImportFlow}
 							/>
 							<BaseButton
 								class="btn btn-sm btn-primary"
@@ -346,9 +268,9 @@
 							<BaseButton
 								class="btn btn-sm btn-primary"
 								icon="database-add"
-								text={importing ? 'Importing...' : 'Confirm import'}
+								text={importing ? 'Importing...' : 'Import objects'}
 								onClick={handleImport}
-								disabled={importing}
+								disabled={!canImportObjects || importing}
 								loading={importing}
 							/>
 						{/if}

@@ -21,6 +21,10 @@
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.label]))
 	);
 
+	if (typeof window !== 'undefined') {
+		console.log(`${data.entity} list records`, data.records);
+	}
+
 	function buildPageHref(nextPage) {
 		const targetPage = Math.max(1, nextPage);
 		const nextUrl = new URL(page.url);
