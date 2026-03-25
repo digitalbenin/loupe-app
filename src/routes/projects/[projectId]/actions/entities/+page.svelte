@@ -9,7 +9,7 @@
 
 	let { data } = $props();
 
-	const stepLabels = ['Upload CSV', 'Review preview', 'Confirm import'];
+	const stepLabels = ['Upload CSV', 'Review', 'Confirm import'];
 
 	let currentStep = $state(0);
 	let selectedFile = $state(null);
@@ -112,8 +112,8 @@
 	<title>Import Objects</title>
 </svelte:head>
 
-<EntityPageHeader eyebrow="Actions" title="Import Objects" icon="boxes">
-	
+<EntityPageHeader title="Import Objects" icon="boxes">
+
 </EntityPageHeader>
 
 <section class="card border-secondary-subtle mb-3">
@@ -169,7 +169,7 @@
 						icon="file-earmark-arrow-up"
 						text={parsing ? 'Reading CSV...' : 'Preview objects'}
 						onClick={handlePreview}
-						disabled={parsing || !selectedFile}
+						disabled={parsing}
 						loading={parsing}
 					/>
 				</div>

@@ -11,7 +11,7 @@
 
 	let { data } = $props();
 
-	const stepLabels = ['Select assets', 'Review preview', 'Confirm import'];
+	const stepLabels = ['Select assets', 'Review', 'Confirm import'];
 
 	let currentStep = $state(0);
 	let selectedFiles = $state([]);
@@ -156,7 +156,7 @@
 	<title>Import Media</title>
 </svelte:head>
 
-<EntityPageHeader eyebrow="Actions" title="Import Media" icon="images">
+<EntityPageHeader title="Import Media" icon="images">
 	
 </EntityPageHeader>
 
@@ -201,7 +201,7 @@
 							/>
 							<button
 								type="button"
-								class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 py-3"
+								class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2"
 								onclick={() => openPicker('media-import-files')}
 							>
 								<i class="bi bi-images"></i>
@@ -222,7 +222,7 @@
 							/>
 							<button
 								type="button"
-								class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 py-3"
+								class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2"
 								onclick={() => openPicker('media-import-folder')}
 							>
 								<i class="bi bi-folder2-open"></i>

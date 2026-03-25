@@ -36,6 +36,23 @@ function getScopeFilter(entity, projectId) {
 	return eq(getTable(entity).projectId, projectId);
 }
 
+function normalizePaginationOptions(options = {}) {
+	const pageSize = Number.parseInt(String(options.pageSize ?? ''), 10);
+	const page = Number.parseInt(String(options.page ?? ''), 10);
+
+	if (!Number.isFinite(pageSize) || pageSize <= 0) {
+		return null;
+	}
+
+	const normalizedPage = Number.isFinite(page) && page > 0 ? page : 1;
+
+	return {
+		page: normalizedPage,
+		pageSize,
+		offset: (normalizedPage - 1) * pageSize
+	};
+}
+
 function normalizeIdList(value) {
 	if (!Array.isArray(value)) {
 		return [];
@@ -102,15 +119,30 @@ async function getEnrichedObjectEventRows(projectId) {
 	return relationRows.map((row) => enrichRelationRow(row, maps));
 }
 
-export async function listRecords(entity, projectId) {
+export async function listRecords(entity, projectId, options = {}) {
 	const db = await getDb();
 	const table = getTable(entity);
 	const scopeFilter = getScopeFilter(entity, projectId);
+	const pagination = normalizePaginationOptions(options);
 
 	const titleField = ENTITY_CONFIG[entity].titleField;
 	const orderField = table[titleField] ?? table.updatedAt;
 	const query = scopeFilter ? db.select().from(table).where(scopeFilter) : db.select().from(table);
-	return query.orderBy(asc(orderField));
+	let orderedQuery = query.orderBy(asc(orderField));
+
+	if (pagination) {
+		orderedQuery = orderedQuery.limit(pagination.pageSize).offset(pagination.offset);
+	}
+
+	return orderedQuery;
+}
+
+export async function listRecentRecords(entity, projectId, limit = 5) {
+	const db = await getDb();
+	const table = getTable(entity);
+	const scopeFilter = getScopeFilter(entity, projectId);
+	const query = scopeFilter ? db.select().from(table).where(scopeFilter) : db.select().from(table);
+	return query.orderBy(desc(table.updatedAt)).limit(limit);
 }
 
 export async function countRecords(entity, projectId) {
@@ -169,6 +201,14 @@ export async function getDashboardSummary(projectId) {
 	}
 
 	return counts;
+}
+
+export async function getRecentItemsPerEntity(projectId, limit = 5) {
+	const scopedEntities = getScopedEntities();
+	const results = await Promise.all(
+		scopedEntities.map((entity) => listRecentRecords(entity, projectId, limit))
+	);
+	return Object.fromEntries(scopedEntities.map((entity, i) => [entity, results[i]]));
 }
 
 export async function getProjectById(id) {

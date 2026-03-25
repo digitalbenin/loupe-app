@@ -2,8 +2,8 @@ import { createRecord, getRecordById, getRelatedRecords, listRecords } from '$li
 
 import { wrapDbCall } from './db-utils.js';
 
-export function listEvents(projectId) {
-	return wrapDbCall(async () => listRecords('events', projectId));
+export function listEvents(projectId, options = {}) {
+	return wrapDbCall(async () => listRecords('events', projectId, options));
 }
 
 export function getEvent(id, projectId) {

@@ -1,8 +1,10 @@
 <script>
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import BasePagination from '$lib/components/base/BasePagination.svelte';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityListTable from './EntityListTable.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
@@ -18,6 +20,19 @@
 	const fieldLabels = $derived(
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.label]))
 	);
+
+	function buildPageHref(nextPage) {
+		const targetPage = Math.max(1, nextPage);
+		const nextUrl = new URL(page.url);
+
+		if (targetPage <= 1) {
+			nextUrl.searchParams.delete('page');
+		} else {
+			nextUrl.searchParams.set('page', String(targetPage));
+		}
+
+		return `${resolve(nextUrl.pathname)}${nextUrl.search}${nextUrl.hash}`;
+	}
 
 	function labelFor(column) {
 		return (
@@ -89,7 +104,7 @@
 	<title>{data.config.label}</title>
 </svelte:head>
 
-<EntityPageHeader eyebrow={data.config.label} title={data.config.label} icon={data.config.icon}>
+<EntityPageHeader title={data.config.label} icon={data.config.icon}>
 	{#snippet actions()}
 		<BaseButton
 			class="btn btn-sm btn-primary"
@@ -120,6 +135,23 @@
 		onOpen={handleOpen}
 		onDelete={promptDelete}
 	/>
+
+	{#if (data.pagination?.totalPages ?? 1) > 1}
+		<div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mt-3">
+			<p class="mb-0 small text-body-secondary">
+				Showing {(data.pagination.currentPage - 1) * data.pagination.pageSize + 1}
+				to {Math.min(data.pagination.currentPage * data.pagination.pageSize, data.pagination.totalRecords)}
+				of {data.pagination.totalRecords}
+			</p>
+			<BasePagination
+				page={data.pagination.currentPage}
+				pageSize={data.pagination.pageSize}
+				count={data.pagination.totalRecords}
+				hrefBuilder={buildPageHref}
+				size="sm"
+			/>
+		</div>
+	{/if}
 {/if}
 
 <DeleteEntityDialog

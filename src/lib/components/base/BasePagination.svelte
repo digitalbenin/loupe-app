@@ -1,7 +1,12 @@
 <script>
+	import { resolve } from '$app/paths';
 	import { Pagination } from 'bits-ui';
 
-	let { page = $bindable(), pageSize, count, size } = $props();
+	let { page = $bindable(), pageSize, count, size, hrefBuilder = null } = $props();
+
+	function getHref(nextPage) {
+		return typeof hrefBuilder === 'function' ? hrefBuilder(nextPage) : undefined;
+	}
 </script>
 
 <Pagination.Root {count} perPage={pageSize} bind:page>
@@ -10,7 +15,11 @@
 			<Pagination.PrevButton forceMount>
 				{#snippet child({ props })}
 					<li class="page-item" class:disabled={props.disabled}>
-						<button class="page-link" {...props}>Prev</button>
+						{#if hrefBuilder && !props.disabled}
+							<a class="page-link" href={resolve(getHref(page - 1))} {...props}>Prev</a>
+						{:else}
+							<button class="page-link" {...props}>Prev</button>
+						{/if}
 					</li>
 				{/snippet}
 			</Pagination.PrevButton>
@@ -24,7 +33,13 @@
 					<Pagination.Page page={buttonPage} forceMount>
 						{#snippet child({ props })}
 							<li class="page-item" class:active={props['data-selected'] === ''}>
-								<button class="page-link" {...props}>{buttonPage.value}</button>
+								{#if hrefBuilder}
+									<a class="page-link" href={resolve(getHref(buttonPage.value))} {...props}>
+										{buttonPage.value}
+									</a>
+								{:else}
+									<button class="page-link" {...props}>{buttonPage.value}</button>
+								{/if}
 							</li>
 						{/snippet}
 					</Pagination.Page>
@@ -34,7 +49,11 @@
 			<Pagination.NextButton forceMount>
 				{#snippet child({ props })}
 					<li class="page-item" class:disabled={props.disabled}>
-						<button class="page-link" {...props}>Next</button>
+						{#if hrefBuilder && !props.disabled}
+							<a class="page-link" href={resolve(getHref(page + 1))} {...props}>Next</a>
+						{:else}
+							<button class="page-link" {...props}>Next</button>
+						{/if}
 					</li>
 				{/snippet}
 			</Pagination.NextButton>

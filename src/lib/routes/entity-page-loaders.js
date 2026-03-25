@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
 
+import { countRecords } from '$lib/db/queries.js';
+
 import {
 	getEntityConfig,
 	getEntityLoadContext,
@@ -21,12 +23,19 @@ function validateProjectEntity(entity) {
 }
 
 export function createEntityListLoad(entity) {
-	return async function load({ params }) {
+	return async function load({ params, url }) {
 		const projectId = params.projectId;
 		const config = validateProjectEntity(entity);
 		const operations = getEntityOperations(entity);
-		const context = await getEntityLoadContext(entity, projectId);
-		const result = await operations.list(projectId);
+		const pageSize = 20;
+		const requestedPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
+		const totalRecords = await countRecords(entity, projectId);
+		const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+		const currentPage =
+			Number.isFinite(requestedPage) && requestedPage > 0
+				? Math.min(requestedPage, totalPages)
+				: 1;
+		const result = await operations.list(projectId, { page: currentPage, pageSize });
 
 		return {
 			entity,
@@ -34,7 +43,12 @@ export function createEntityListLoad(entity) {
 			config,
 			records: result.data ?? [],
 			listError: result.error,
-			...context
+			pagination: {
+				currentPage,
+				pageSize,
+				totalRecords,
+				totalPages
+			}
 		};
 	};
 }

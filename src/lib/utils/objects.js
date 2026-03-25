@@ -8,8 +8,8 @@ import {
 
 import { wrapDbCall } from './db-utils.js';
 
-export function listObjects(projectId) {
-	return wrapDbCall(async () => listRecords('objects', projectId));
+export function listObjects(projectId, options = {}) {
+	return wrapDbCall(async () => listRecords('objects', projectId, options));
 }
 
 export function getObject(id, projectId) {

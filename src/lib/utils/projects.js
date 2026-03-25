@@ -5,7 +5,8 @@ import {
 	createRecord,
 	updateRecord,
 	deleteRecord,
-	getRelatedRecords
+	getRelatedRecords,
+	getRecentItemsPerEntity
 } from '$lib/db/queries.js';
 
 import { wrapDbCall } from './db-utils.js';
@@ -36,4 +37,8 @@ export function getProjectSummary(projectId) {
 
 export function getProjectRelations(projectId) {
 	return wrapDbCall(async () => getRelatedRecords('projects', projectId));
+}
+
+export function getProjectRecentItems(projectId, limit = 5) {
+	return wrapDbCall(async () => getRecentItemsPerEntity(projectId, limit));
 }

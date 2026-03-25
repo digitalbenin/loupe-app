@@ -16,13 +16,13 @@
 	const actionItems = $derived([
 		{
 			key: 'entities',
-			label: 'Import Objects',
+			label: 'Import objects',
 			icon: 'boxes',
 			path: `/projects/${data.projectId}/actions/entities`
 		},
 		{
 			key: 'media',
-			label: 'Import Media',
+			label: 'Import media',
 			icon: 'images',
 			path: `/projects/${data.projectId}/actions/media`
 		}
@@ -89,21 +89,18 @@
 		return page.url.pathname.startsWith(`/projects/${data.projectId}/${entity}`);
 	}
 
-	function openEntity(entity) {
-		goto(resolve(`/projects/${data.projectId}/${entity}`));
-	}
-
 	function isActiveAction(path) {
 		return page.url.pathname.startsWith(path);
 	}
 
-	function openProjectPath(path) {
-		goto(resolve(path));
+	function isProjectHome() {
+		return page.url.pathname === `/projects/${data.projectId}`;
 	}
+
 </script>
 
-<div class="d-flex flex-column gap-3">
-	<header class="bg-secondary px-3 border-bottom border-secondary-subtle mb-0">
+<div class="project-shell d-flex flex-column">
+	<header class="project-shell__header bg-secondary px-3 border-bottom border-secondary-subtle mb-0">
 		<div
 			class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 py-3"
 		>
@@ -118,39 +115,88 @@
 		</div>
 	</header>
 
-	<div class="row g-3 align-items-start">
-		<div class="col-12 col-xl-2 mt-0 ms-0">
-			<aside class="py-3 ps-3 bg-white border-end border-secondary-subtle min-h-100">
-				<div class="card-body d-flex flex-column gap-2">
+	<div class="project-shell__body row g-0 align-items-stretch flex-grow-1">
+		<div class="project-shell__sidebar-column col-12 col-xl-2 mt-0 ms-0 d-flex">
+			<aside class="project-shell__sidebar py-3 ps-3 bg-white border-end border-secondary-subtle w-100">
+				<nav class="card-body d-flex flex-column gap-2" data-sveltekit-preload-data="hover">
+					<a
+						href={resolve(`/projects/${data.projectId}`)}
+						class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isProjectHome() ? 'bg-secondary-subtle' : 'bg-white'}`}
+					>
+						<i class="bi bi-house"></i>
+						<span>Project Home</span>
+					</a>
+					<div class="border-top border-secondary-subtle my-1"></div>
 					<p class="mb-1 text-uppercase small fw-semibold text-body-secondary">Entities</p>
 					{#each navEntities as entity (entity)}
-						<BaseButton
-							class={`btn btn-link text-decoration-none text-start text-black justify-content-start ${isActiveEntity(entity) ? 'bg-secondary-subtle' : 'bg-white'}`}
-							icon={ENTITY_CONFIG[entity].icon}
-							text={ENTITY_CONFIG[entity].label}
-							onClick={() => openEntity(entity)}
-						/>
+						<a
+							href={resolve(`/projects/${data.projectId}/${entity}`)}
+							class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isActiveEntity(entity) ? 'bg-secondary-subtle' : 'bg-white'}`}
+						>
+							<i class={`bi bi-${ENTITY_CONFIG[entity].icon}`}></i>
+							<span>{ENTITY_CONFIG[entity].label}</span>
+						</a>
 					{/each}
 
 					<div class="border-top border-secondary-subtle my-2"></div>
 					<p class="mb-1 text-uppercase small fw-semibold text-body-secondary">Actions</p>
 					{#each actionItems as item (item.key)}
-						<BaseButton
-							class={`btn btn-link text-decoration-none text-start text-black justify-content-start ${isActiveAction(item.path) ? 'bg-secondary-subtle' : 'bg-white'}`}
-							icon={item.icon}
-							text={item.label}
-							onClick={() => openProjectPath(item.path)}
-						/>
+						<a
+							href={resolve(item.path)}
+							class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isActiveAction(item.path) ? 'bg-secondary-subtle' : 'bg-white'}`}
+						>
+							<i class={`bi bi-${item.icon}`}></i>
+							<span>{item.label}</span>
+						</a>
 					{/each}
-				</div>
+				</nav>
 			</aside>
 		</div>
 
-		<main class="col-12 col-xl-9 px-3 py-2">
+		<main class="project-shell__main col-12 col-xl-10 px-3 py-3">
 			{@render children()}
 		</main>
 	</div>
 </div>
+
+<style>
+	.project-shell {
+		min-height: 100vh;
+	}
+
+	.project-shell__header {
+		flex: 0 0 auto;
+	}
+
+	.project-shell__main {
+		min-width: 0;
+	}
+
+	.project-shell__sidebar {
+		min-height: 100%;
+	}
+
+	@media (min-width: 1200px) {
+		.project-shell__sidebar-column {
+			align-self: stretch;
+		}
+
+		.project-shell__sidebar {
+			position: sticky;
+			top: 0;
+			height: 100vh;
+			overflow-y: auto;
+			overflow-x: hidden;
+		}
+	}
+
+	@media (max-width: 1199.98px) {
+		.project-shell__sidebar {
+			height: auto;
+			overflow: visible;
+		}
+	}
+</style>
 
 <BaseAlertDialog bind:open={deleteDialogOpen}>
 	{#snippet title()}
