@@ -20,7 +20,7 @@
 </svelte:head>
 
 <div class="min-vh-100 bg-body-tertiary">
-	<div class="container-fluid">
+	<div class="container-fluid p-0">
 		{@render children()}
 	</div>
 </div>

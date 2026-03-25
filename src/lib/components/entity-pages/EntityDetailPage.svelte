@@ -5,10 +5,8 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityEditForm from './EntityEditForm.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
-	import LinkedActorsSection from './LinkedActorsSection.svelte';
 	import LinkedEventsSection from './LinkedEventsSection.svelte';
 	import LinkedObjectsSection from './LinkedObjectsSection.svelte';
-	import LinkedReferencesSection from './LinkedReferencesSection.svelte';
 
 	let { data } = $props();
 </script>
@@ -26,7 +24,7 @@
 		<BaseButton
 			class="btn btn-sm btn-outline-secondary"
 			icon="arrow-left"
-			text="Back to list"
+			text="Back"
 			onClick={() => goto(resolve(`/projects/${data.projectId}/${data.entity}`))}
 		/>
 	{/snippet}
@@ -53,24 +51,6 @@
 				projectId={data.projectId}
 				selectOptions={data.selectOptions}
 			/>
-		{:else if data.entity === 'actors'}
-			<LinkedEventsSection
-				entityType="actors"
-				linkedEvents={data.linkedData?.linkedEvents ?? []}
-				linkedDataError={data.linkedDataError}
-				sourceId={data.record.id}
-				projectId={data.projectId}
-				selectOptions={data.selectOptions}
-			/>
-		{:else if data.entity === 'references'}
-			<LinkedEventsSection
-				entityType="references"
-				linkedEvents={data.linkedData?.linkedEvents ?? []}
-				linkedDataError={data.linkedDataError}
-				sourceId={data.record.id}
-				projectId={data.projectId}
-				selectOptions={data.selectOptions}
-			/>
 		{:else if data.entity === 'events'}
 			<div class="row g-3">
 				<div class="col-12">
@@ -82,8 +62,6 @@
 						selectOptions={data.selectOptions}
 					/>
 				</div>
-
-				
 			</div>
 		{/if}
 	</div>
