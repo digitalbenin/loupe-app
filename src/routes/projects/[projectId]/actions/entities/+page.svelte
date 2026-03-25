@@ -93,14 +93,8 @@
 		}
 	}
 
-	function formatMetadata(metadata) {
-		const entries = Object.entries(metadata ?? {});
-
-		if (!entries.length) {
-			return '—';
-		}
-
-		return entries.map(([key, value]) => `${key}: ${value}`).join(', ');
+	function getMetadataEntries(metadata) {
+		return Object.entries(metadata ?? {});
 	}
 
 	function formatImportMedia(values) {
@@ -206,7 +200,7 @@
 						<table class="table align-middle mb-0">
 							<thead>
 								<tr>
-									<th>Row</th>
+									
 									<th>Title</th>
 									<th>Inventory Number</th>
 									<th>Link</th>
@@ -217,12 +211,20 @@
 							<tbody>
 								{#each parseResult.records as record (record.rowNumber)}
 									<tr>
-										<td>{record.rowNumber}</td>
+										
 										<td>{record.title}</td>
 										<td>{record.inventoryNumber || '—'}</td>
 										<td>{record.link || '—'}</td>
 										<td>{formatImportMedia(record.importMedia)}</td>
-										<td>{formatMetadata(record.metadata)}</td>
+										<td>
+											<div class="d-flex flex-column gap-1">
+												{#each getMetadataEntries(record.metadata) as [key, value] (`${record.rowNumber}-${key}`)}
+													<div><b>{key}:</b> {value}</div>
+												{:else}
+													<div>—</div>
+												{/each}
+											</div>
+										</td>
 									</tr>
 								{/each}
 							</tbody>
