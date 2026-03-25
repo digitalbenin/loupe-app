@@ -58,70 +58,64 @@
 		{:else if linkedObjects.length === 0}
 			<p class="mb-0 text-body-secondary">No linked relations found.</p>
 		{:else}
-			<div class="list-group list-group-flush">
-				{#each linkedObjects as link (link.id)}
-					<div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-start gap-3">
-						<div class="d-flex flex-column gap-2">
-							<div>
-								<span class="fw-semibold">Objects:</span>
-								<div class="d-flex flex-wrap gap-2 mt-1">
-									{#if link.objects?.length}
-										{#each link.objects as object (`${link.id}-${object.id}`)}
-											<EntityMentionLink
-												projectId={projectId}
-												entity="objects"
-												id={object.id}
-												label={object.title}
-											/>
-										{/each}
-									{:else}
-										<span>—</span>
-									{/if}
-								</div>
-							</div>
-							<div>
-								<span class="fw-semibold">Actors:</span>
-								<div class="d-flex flex-wrap gap-2 mt-1">
-									{#if link.actors?.length}
-										{#each link.actors as actor (`${link.id}-${actor.id}`)}
-											<EntityMentionLink
-												projectId={projectId}
-												entity="actors"
-												id={actor.id}
-												label={actor.name}
-											/>
-										{/each}
-									{:else}
-										<span>—</span>
-									{/if}
-								</div>
-							</div>
-							<div>
-								<span class="fw-semibold">References:</span>
-								<div class="d-flex flex-wrap gap-2 mt-1">
-									{#if link.references?.length}
-										{#each link.references as reference (`${link.id}-${reference.id}`)}
-											<EntityMentionLink
-												projectId={projectId}
-												entity="references"
-												id={reference.id}
-												label={reference.title}
-											/>
-										{/each}
-									{:else}
-										<span>—</span>
-									{/if}
-								</div>
-							</div>
-							<div><span class="fw-semibold">Notes:</span> {link.notes ?? '—'}</div>
-						</div>
-
-						<div class="d-inline-flex gap-2">
-							<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
-							<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
-						</div>
-					</div>
-				{/each}
+			<div class="table-responsive">
+				<table class="table align-middle mb-0">
+					<thead>
+						<tr>
+							<th style="width: 24%;">Objects</th>
+							<th style="width: 18%;">Actors</th>
+							<th style="width: 24%;">References</th>
+							<th>Notes</th>
+							<th class="text-end">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each linkedObjects as link (link.id)}
+							<tr>
+								<td>
+									<div class="d-flex flex-column align-items-start gap-1">
+										{#if link.objects?.length}
+											{#each link.objects as object (`${link.id}-${object.id}`)}
+												<EntityMentionLink projectId={projectId} entity="objects" id={object.id} label={object.title} media={object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
+											{/each}
+										{:else}
+											<span>—</span>
+										{/if}
+									</div>
+								</td>
+								<td>
+									<div class="d-flex flex-column align-items-start gap-1">
+										{#if link.actors?.length}
+											{#each link.actors as actor (`${link.id}-${actor.id}`)}
+												<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
+											{/each}
+										{:else}
+											<span>—</span>
+										{/if}
+									</div>
+								</td>
+								<td>
+									<div class="d-flex flex-column align-items-start gap-1">
+										{#if link.references?.length}
+											{#each link.references as reference (`${link.id}-${reference.id}`)}
+												<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} media={reference.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
+											{/each}
+										{:else}
+											<span>—</span>
+										{/if}
+									</div>
+								</td>
+								<td class="text-break">{link.notes ?? '—'}</td>
+								<td class="text-end text-nowrap">
+									<div class="d-inline-flex gap-2">
+										<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
+										<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
+									</div>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		{/if}
 	</div>

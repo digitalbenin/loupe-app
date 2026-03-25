@@ -2,7 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { getThumbnailAssetPath, readAssetIfExists } from '$lib/utils/assets.js';
 
-	let { media = [] } = $props();
+	let { media = [], size = 40 } = $props();
 
 	let previewUrl = $state(null);
 	let isImage = $state(false);
@@ -46,12 +46,12 @@
 		src={previewUrl}
 		alt="Asset preview"
 		class="rounded border object-fit-cover flex-shrink-0"
-		style="width: 40px; height: 40px;"
+		style={`width: ${size}px; height: ${size}px;`}
 	/>
 {:else}
 	<div
 		class="d-flex align-items-center justify-content-center rounded border bg-body-tertiary text-body-tertiary-emphasis flex-shrink-0"
-		style="width: 40px; height: 40px;"
+		style={`width: ${size}px; height: ${size}px;`}
 	>
 		<i class="bi bi-image"></i>
 	</div>

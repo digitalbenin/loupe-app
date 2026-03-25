@@ -65,6 +65,10 @@ function buildLabelMap(rows, labelField) {
 	return new Map(rows.map((row) => [row.id, row[labelField] || row.id]));
 }
 
+function buildRowMap(rows) {
+	return new Map(rows.map((row) => [row.id, row]));
+}
+
 function enrichRelationRow(row, maps) {
 	const objectIds = normalizeIdList(row.objectIds);
 	const actorIds = normalizeIdList(row.actorIds);
@@ -75,20 +79,30 @@ function enrichRelationRow(row, maps) {
 		eventId: row.eventId,
 		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
 		objectIds,
-		objects: objectIds.map((entryId) => ({
-			id: entryId,
-			title: maps.objects.get(entryId) ?? entryId
-		})),
+		objects: objectIds.map((entryId) => {
+			const objectRow = maps.objectRows.get(entryId);
+
+			return {
+				id: entryId,
+				title: maps.objects.get(entryId) ?? entryId,
+				media: objectRow?.media ?? []
+			};
+		}),
 		actorIds,
 		actors: actorIds.map((entryId) => ({
 			id: entryId,
 			name: maps.actors.get(entryId) ?? entryId
 		})),
 		referenceIds,
-		references: referenceIds.map((entryId) => ({
-			id: entryId,
-			title: maps.references.get(entryId) ?? entryId
-		})),
+		references: referenceIds.map((entryId) => {
+			const referenceRow = maps.referenceRows.get(entryId);
+
+			return {
+				id: entryId,
+				title: maps.references.get(entryId) ?? entryId,
+				media: referenceRow?.media ?? []
+			};
+		}),
 		notes: row.notes,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt
@@ -111,9 +125,11 @@ async function getEnrichedObjectEventRows(projectId) {
 
 	const maps = {
 		objects: buildLabelMap(objectRows, 'title'),
+		objectRows: buildRowMap(objectRows),
 		events: buildLabelMap(eventRows, 'title'),
 		actors: buildLabelMap(actorRows, 'name'),
-		references: buildLabelMap(referenceRows, 'title')
+		references: buildLabelMap(referenceRows, 'title'),
+		referenceRows: buildRowMap(referenceRows)
 	};
 
 	return relationRows.map((row) => enrichRelationRow(row, maps));

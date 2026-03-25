@@ -81,17 +81,6 @@
 			<div class="alert alert-danger">{submitError}</div>
 		{/if}
 
-		<div>
-			<label class="form-label fw-semibold" for="project-id">Project ID</label>
-			<BaseInput
-				id="project-id"
-				bind:value={formState.projectId}
-				readonly
-				disabled
-				customClass="bg-body-tertiary w-100"
-			/>
-		</div>
-
 		{#each data.config.fields.filter((field) => field.name !== 'id' && field.name !== 'projectId') as field (field.name)}
 			<EntityFormField
 				{field}

@@ -68,7 +68,7 @@
 			<div class="col-12 col-md-1 d-flex justify-content-md-end">
 				{#if row.id !== phantomEntry.id}
 					<BaseButton
-						class="btn btn-sm btn-outline-secondary"
+						class="btn btn-sm btn-outline-danger"
 						icon="trash"
 						text=""
 						title="Remove row"

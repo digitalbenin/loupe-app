@@ -27,7 +27,7 @@ export function createEntityListLoad(entity) {
 		const projectId = params.projectId;
 		const config = validateProjectEntity(entity);
 		const operations = getEntityOperations(entity);
-		const pageSize = 20;
+		const pageSize = 10;
 		const requestedPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
 		const totalRecords = await countRecords(entity, projectId);
 		const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));

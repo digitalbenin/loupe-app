@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
@@ -11,7 +12,7 @@
 
 	let { data } = $props();
 
-	const stepLabels = ['Select assets', 'Review', 'Confirm import'];
+	const stepLabels = ['Select assets', 'Review and import'];
 
 	let currentStep = $state(0);
 	let selectedFiles = $state([]);
@@ -27,6 +28,7 @@
 		currentFileName: null,
 		objectTitle: null
 	});
+	let importProgressContainer = $state(null);
 
 	const canContinueToConfirmation = $derived(Boolean(analysis?.readyFileCount) && !analyzeError);
 	const importProgressPercent = $derived(
@@ -34,6 +36,19 @@
 			? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100))
 			: 0
 	);
+	const linkedAssets = $derived(
+		analysis?.readyObjects?.flatMap((entry) =>
+			entry.files.map((item) => ({
+				key: `${entry.object.id}-${item.file.name}`,
+				file: item.file,
+				objectLabel: entry.object.title || entry.object.name || entry.object.id
+			}))
+		) ?? []
+	);
+
+	function getObjectLabel(objectLabel) {
+		return objectLabel || 'Untitled object';
+	}
 
 	function resetResults() {
 		analysis = null;
@@ -89,13 +104,9 @@
 		importError = '';
 	}
 
-	function goToConfirmationStep() {
-		if (!canContinueToConfirmation) {
-			return;
-		}
-
-		importError = '';
-		currentStep = 2;
+	async function scrollToImportProgress() {
+		await tick();
+		importProgressContainer?.scrollIntoView({ behavior: 'smooth', block: 'end' });
 	}
 
 	async function handleImport() {
@@ -122,6 +133,7 @@
 				currentFileName: null,
 				objectTitle: null
 			};
+			await scrollToImportProgress();
 
 			const result = await importObjectMediaRecords(data.projectId, assignments, {
 				onProgress: ({ completedFiles, totalFiles, currentFileName, objectTitle }) => {
@@ -264,7 +276,7 @@
 				<div>
 					<h2 class="h4 mb-2">Review the matched assets</h2>
 					<p class="mb-0 text-body-secondary">
-						Matched files are ready for import. Unmatched or ambiguous files are dropped.
+						Matched files are ready for import. Confirm here to save them and associate them with the linked objects.
 					</p>
 				</div>
 
@@ -272,187 +284,123 @@
 					<div class="alert alert-danger mb-0">{analyzeError}</div>
 				{:else if analysis}
 					<div class="d-flex flex-wrap gap-2">
-						<BaseBadge customClass="badge bg-primary-subtle text-primary" text={`${analysis.readyFileCount} ready`} />
 						<BaseBadge customClass="badge bg-secondary-subtle text-secondary" text={`${analysis.readyObjects.length} objects matched`} />
 						<BaseBadge customClass="badge bg-danger-subtle text-danger" text={`${analysis.droppedFileCount} dropped`} />
 					</div>
 
-					{#if analysis.readyObjects.length === 0}
+					{#if linkedAssets.length === 0}
 						<div class="alert alert-warning mb-0">No assets matched the current objects.</div>
 					{:else}
-						<div class="d-flex flex-column gap-3">
-							{#each analysis.readyObjects as entry (entry.object.id)}
-								<section class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-3">
-									<div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
-										<div>
-											<h3 class="h5 mb-1">{entry.object.title}</h3>
-											<p class="mb-0 text-body-secondary small">
-												Inventory: {entry.object.inventoryNumber || '—'}
-											</p>
-										</div>
-										<BaseBadge
-											customClass="badge bg-primary-subtle text-primary"
-											text={`${entry.files.length} assets`}
-										/>
-									</div>
+						<section class=" p-3 d-flex flex-column gap-3">
+							<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+								<h3 class="h5 mb-0">Linked assets</h3>
+								
+							</div>
 
-									<div class="d-flex flex-wrap gap-3">
-										{#each entry.files as item (`${entry.object.id}-${item.file.name}`)}
-											<div class="border rounded border-secondary-subtle p-2 d-flex flex-column gap-2" style="width: 140px;">
-												<div class="d-flex justify-content-center">
-													<AssetViewer file={item.file} />
+							<div class="row g-3">
+								{#each linkedAssets as item (item.key)}
+									<div class="col-12 col-sm-6 col-xl-3">
+										<article class="p-2 d-flex flex-column gap-2 h-100">
+											<div class="d-flex justify-content-start">
+												<AssetViewer file={item.file} />
+											</div>
+											<div class="small d-flex flex-column gap-1 min-w-0">
+												<div class="fw-semibold text-truncate mb-2" title={getFileLabel(item.file)}>
+													{getFileLabel(item.file)}
 												</div>
-												<div class="small">
-													<div class="fw-semibold text-break">{getFileLabel(item.file)}</div>
-													<div class="text-body-secondary text-break">
-														{item.matchedBy.map((match) => `${match.type}: ${match.value}`).join(' | ')}
-													</div>
+												<div class="d-flex align-items-center gap-1  small fw-semibold">
+													
+													<span>Linked to</span>
+												</div>
+												<div
+													class="text-dark py-0 text-truncate"
+													title={getObjectLabel(item.objectLabel)}
+												>
+													{getObjectLabel(item.objectLabel)}
 												</div>
 											</div>
-										{/each}
+										</article>
 									</div>
-								</section>
-							{/each}
-						</div>
-					{/if}
-
-					{#if analysis.droppedFiles.length}
-						<section class="border rounded border-danger-subtle p-3 d-flex flex-column gap-2">
-							<h3 class="h5 mb-0">Dropped files</h3>
-							<div class="table-responsive">
-								<table class="table align-middle mb-0">
-									<thead>
-										<tr>
-											<th>File</th>
-											<th>Reason</th>
-										</tr>
-									</thead>
-									<tbody>
-										{#each analysis.droppedFiles as item (`dropped-${item.file.name}`)}
-											<tr>
-												<td class="text-break">{getFileLabel(item.file)}</td>
-												<td>{item.reason}</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
+								{/each}
 							</div>
 						</section>
 					{/if}
-				{/if}
 
-				<div class="d-flex justify-content-between gap-2">
-					<BaseButton class="btn btn-sm btn-outline-secondary" icon="arrow-left" text="Back" onClick={goToSelectionStep} />
-					<BaseButton
-						class="btn btn-sm btn-primary"
-						icon="arrow-right"
-						iconPosition="right"
-						text="Continue to confirmation"
-						onClick={goToConfirmationStep}
-						disabled={!canContinueToConfirmation}
-					/>
-				</div>
-			</div>
-		{:else}
-			<div class="d-flex flex-column gap-3">
-				<div>
-					<h2 class="h4 mb-2">Confirm media import</h2>
-					<p class="mb-0 text-body-secondary">
-						This will copy matched assets into OPFS and append them to the corresponding object media fields.
-					</p>
-				</div>
-
-				<div class="row g-3">
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">Selected files</p>
-							<p class="mb-0">{selectedFiles.length}</p>
-						</div>
-					</div>
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">Ready to import</p>
-							<p class="mb-0">{analysis?.readyFileCount ?? 0}</p>
-						</div>
-					</div>
-					<div class="col-12 col-lg-4">
-						<div class="border rounded border-secondary-subtle p-3 h-100">
-							<p class="text-uppercase small fw-semibold text-body-secondary mb-2">Dropped</p>
-							<p class="mb-0">{analysis?.droppedFileCount ?? 0}</p>
-						</div>
-					</div>
-				</div>
-
-				{#if importing}
-					<div class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-2 bg-body-tertiary">
-						<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
-							<div>
-								<p class="mb-1 fw-semibold">Import progress</p>
-								<p class="mb-0 text-body-secondary small">
-									{importProgress.completedFiles} / {importProgress.totalFiles} files copied
-								</p>
+					{#if analysis.droppedFiles.length}
+						<section class="p-3 d-flex flex-column gap-3">
+							<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+								<h3 class="h5 mb-0">Dropped files</h3>
+								
 							</div>
-							<div class="fw-semibold">{importProgressPercent}%</div>
+							<div class="row g-3">
+								{#each analysis.droppedFiles as item (`dropped-${item.file.name}`)}
+									<div class="col-12 col-sm-6 col-xl-3">
+										<article class="p-2 d-flex flex-column gap-2 h-100">
+											<div class="d-flex justify-content-start">
+												<AssetViewer file={item.file} />
+											</div>
+											<div class="small d-flex flex-column gap-1 min-w-0">
+												<div class="fw-semibold text-truncate" title={getFileLabel(item.file)}>
+													{getFileLabel(item.file)}
+												</div>
+											</div>
+										</article>
+									</div>
+								{/each}
+							</div>
+						</section>
+					{/if}
+
+					{#if importing}
+						<div
+							bind:this={importProgressContainer}
+							class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-2 bg-body-tertiary"
+						>
+							<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
+								<div>
+									<p class="mb-1 fw-semibold">Import progress</p>
+									<p class="mb-0 text-body-secondary small">
+										{importProgress.completedFiles} / {importProgress.totalFiles} files copied
+									</p>
+								</div>
+								<div class="fw-semibold">{importProgressPercent}%</div>
+							</div>
+							<div class="progress" role="progressbar" aria-valuenow={importProgressPercent} aria-valuemin="0" aria-valuemax="100">
+								<div class="progress-bar progress-bar-striped progress-bar-animated" style={`width: ${importProgressPercent}%`}></div>
+							</div>
+							{#if importProgress.objectTitle || importProgress.currentFileName}
+								<p class="mb-0 small text-body-secondary">
+									{#if importProgress.objectTitle}
+										<span>Object: {importProgress.objectTitle}</span>
+									{/if}
+									{#if importProgress.objectTitle && importProgress.currentFileName}
+										<span> · </span>
+									{/if}
+									{#if importProgress.currentFileName}
+										<span>File: {importProgress.currentFileName}</span>
+									{/if}
+								</p>
+							{/if}
 						</div>
-						<div class="progress" role="progressbar" aria-valuenow={importProgressPercent} aria-valuemin="0" aria-valuemax="100">
-							<div class="progress-bar progress-bar-striped progress-bar-animated" style={`width: ${importProgressPercent}%`}></div>
+					{/if}
+
+					{#if importError}
+						<div class="alert alert-danger mb-0">{importError}</div>
+					{/if}
+
+					{#if importSuccess}
+						<div class="alert alert-success mb-0">
+							Imported {importSuccess.files} assets across {importSuccess.objects} objects.
 						</div>
-						{#if importProgress.objectTitle || importProgress.currentFileName}
-							<p class="mb-0 small text-body-secondary">
-								{#if importProgress.objectTitle}
-									<span>Object: {importProgress.objectTitle}</span>
-								{/if}
-								{#if importProgress.objectTitle && importProgress.currentFileName}
-									<span> · </span>
-								{/if}
-								{#if importProgress.currentFileName}
-									<span>File: {importProgress.currentFileName}</span>
-								{/if}
-							</p>
-						{/if}
-					</div>
-				{/if}
-
-				<div class="table-responsive border border-secondary-subtle rounded">
-					<table class="table align-middle mb-0">
-						<thead>
-							<tr>
-								<th>Object</th>
-								<th>Inventory Number</th>
-								<th>Assets</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each analysis?.readyObjects ?? [] as entry (entry.object.id)}
-								<tr>
-									<td>{entry.object.title}</td>
-									<td>{entry.object.inventoryNumber || '—'}</td>
-									<td>{entry.files.length}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-
-				{#if importError}
-					<div class="alert alert-danger mb-0">{importError}</div>
-				{/if}
-
-				{#if importSuccess}
-					<div class="alert alert-success mb-0">
-						Imported {importSuccess.files} assets across {importSuccess.objects} objects.
-					</div>
+					{/if}
 				{/if}
 
 				<div class="d-flex justify-content-between gap-2 flex-wrap">
 					<BaseButton
 						class="btn btn-sm btn-outline-secondary"
 						icon="arrow-left"
-						text="Back to preview"
-						onClick={() => {
-							currentStep = 1;
-							importError = '';
-						}}
+						text="Back"
+						onClick={goToSelectionStep}
 						disabled={importing}
 					/>
 					<div class="d-flex gap-2 flex-wrap">
@@ -475,7 +423,7 @@
 								icon="database-add"
 								text={importing ? 'Importing...' : 'Confirm import'}
 								onClick={handleImport}
-								disabled={importing}
+								disabled={importing || !canContinueToConfirmation}
 								loading={importing}
 							/>
 						{/if}

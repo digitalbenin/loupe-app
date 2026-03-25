@@ -153,7 +153,7 @@
 			</aside>
 		</div>
 
-		<main class="project-shell__main col-12 col-xl-10 px-3 py-3">
+		<main class="project-shell__main col-12 col-xl-8 px-3 py-4 mb-4">
 			{@render children()}
 		</main>
 	</div>

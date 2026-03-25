@@ -103,7 +103,7 @@
 			{/if}
 
 			{#each config.fields as field (field.name)}
-				{#if field.name !== 'id'}
+				{#if field.name !== 'id' && field.name !== 'projectId'}
 					<EntityFormField
 						{field}
 						bind:value={formState[field.name]}
