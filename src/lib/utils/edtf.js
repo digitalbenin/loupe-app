@@ -8,6 +8,13 @@ export const EDTF_INTERVAL_OPTIONS = {
 export const EDTF_INTERVAL_TIME_REASON = 'Time of day is excluded for EDTF intervals at level 1.';
 export const EDTF_SINGLE_TIME_REASON = 'Time is available only for exact single dates with day precision.';
 
+const EMPTY_VALUE_SUMMARY = 'No EDTF value set';
+const EMPTY_INTERVAL_SUMMARY = 'No EDTF period set';
+const INVALID_INTERVAL_ERROR =
+	'Enter a valid level 1 EDTF interval like 1985/1986, 1985-04/.., /1985-04, 201X/2020, or 1985-XX-XX/1986.';
+const INVALID_VALUE_ERROR =
+	'Enter a valid level 0 or level 1 EDTF value like 1985, 1985-04-12, 1985-04-12T23:20:30, 201X, 1985-04-XX, or 1985-04-12?.';
+
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const QUALIFIER_LABELS = {
@@ -18,21 +25,46 @@ const QUALIFIER_LABELS = {
 
 const CUSTOM_LEVEL1_ENDPOINT =
 	/^(?<year>Y-?\d{5,}|-?\d{4}|-?\d{3}X|-?\d{2}XX)(?:-(?<month>\d{2}|XX)(?:-(?<day>\d{2}|XX))?)?(?<qualifier>[?~%])?$/;
-
 const EXACT_DATETIME = /^(?<date>-?\d{4}-\d{2}-\d{2})T(?<time>\d{2}:\d{2}(?::\d{2})?)$/;
+const TIME_PART = /^\d{2}:\d{2}(?::\d{2})?$/;
 
-function toTrimmedString(value) {
-	return typeof value === 'string' ? value.trim() : '';
-}
-
-function splitInterval(value) {
+const toTrimmedString = (value) => (typeof value === 'string' ? value.trim() : '');
+const splitInterval = (value) => {
 	const slashIndex = value.indexOf('/');
-	if (slashIndex === -1) {
-		return [value, ''];
-	}
+	return slashIndex === -1 ? [value, ''] : [value.slice(0, slashIndex), value.slice(slashIndex + 1)];
+};
+const normalizeTime = (time) => (time.length === 5 ? `${time}:00` : time);
+const isPaddedInteger = (value) => /^\d{2}$/.test(value);
+const isFullySpecifiedFourDigitYear = (year) => /^-?\d{4}$/.test(year);
 
-	return [value.slice(0, slashIndex), value.slice(slashIndex + 1)];
-}
+const createKnownBound = () => ({
+	kind: 'known',
+	precision: 'day',
+	year: '',
+	month: '01',
+	day: '01',
+	qualifier: ''
+});
+
+const createEmptyModels = () => ({
+	period: createEmptyEdtfIntervalModel(),
+	single: createEmptyEdtfSingleModel()
+});
+
+const createValidationResult = ({ isValid, isEmpty, canonical, summary, error }) => ({
+	isValid,
+	isEmpty,
+	canonical,
+	summary,
+	error
+});
+
+const createParsedResult = (supported, kind, canonical, models) => ({
+	supported,
+	kind,
+	canonical,
+	models
+});
 
 function parseKnownBound(value) {
 	const match = value.match(CUSTOM_LEVEL1_ENDPOINT);
@@ -41,7 +73,6 @@ function parseKnownBound(value) {
 	}
 
 	const { year, month = '', day = '', qualifier = '' } = match.groups;
-
 	return {
 		kind: 'known',
 		year,
@@ -52,15 +83,13 @@ function parseKnownBound(value) {
 	};
 }
 
-function createKnownBound() {
-	return {
-		kind: 'known',
-		precision: 'day',
-		year: '',
-		month: '01',
-		day: '01',
-		qualifier: ''
-	};
+function normalizeBoundPart(value) {
+	const normalized = toTrimmedString(value).toUpperCase();
+	if (!normalized || normalized === '00') {
+		return null;
+	}
+
+	return normalized === 'XX' ? 'XX' : normalized.padStart(2, '0');
 }
 
 function serializeBound(bound, partial = false) {
@@ -78,26 +107,24 @@ function serializeBound(bound, partial = false) {
 	}
 
 	let result = year;
+	for (const partName of ['month', 'day']) {
+		if (bound.precision === 'year' || (bound.precision === 'month' && partName === 'day')) {
+			break;
+		}
 
-	if (bound.precision === 'month' || bound.precision === 'day') {
-		const monthValue = toTrimmedString(bound.month).toUpperCase();
-		const month = monthValue === 'XX' ? 'XX' : monthValue.padStart(2, '0');
-		if (!month || month === '00') {
+		const part = normalizeBoundPart(bound[partName]);
+		if (!part) {
 			return partial ? `${result}-` : null;
 		}
-		result += `-${month}`;
-	}
 
-	if (bound.precision === 'day') {
-		const dayValue = toTrimmedString(bound.day).toUpperCase();
-		const day = dayValue === 'XX' ? 'XX' : dayValue.padStart(2, '0');
-		if (!day || day === '00') {
-			return partial ? `${result}-` : null;
-		}
-		result += `-${day}`;
+		result += `-${part}`;
 	}
 
 	return `${result}${bound.qualifier ?? ''}`;
+}
+
+function monthLabel(month) {
+	return MONTH_LABELS[Number(month) - 1] ?? month;
 }
 
 function formatKnownBound(bound) {
@@ -106,14 +133,8 @@ function formatKnownBound(bound) {
 	}
 
 	let label = bound.year;
-
 	if (bound.precision === 'month') {
-		if (bound.month === 'XX') {
-			label = `${bound.year} (unknown month)`;
-		} else {
-			const monthIndex = Number(bound.month) - 1;
-			label = `${MONTH_LABELS[monthIndex] ?? bound.month} ${bound.year}`;
-		}
+		label = bound.month === 'XX' ? `${bound.year} (unknown month)` : `${monthLabel(bound.month)} ${bound.year}`;
 	}
 
 	if (bound.precision === 'day') {
@@ -122,19 +143,13 @@ function formatKnownBound(bound) {
 		} else if (bound.month === 'XX') {
 			label = `${bound.year} (unknown month)`;
 		} else if (bound.day === 'XX') {
-			const monthIndex = Number(bound.month) - 1;
-			label = `${MONTH_LABELS[monthIndex] ?? bound.month} ${bound.year} (unknown day)`;
+			label = `${monthLabel(bound.month)} ${bound.year} (unknown day)`;
 		} else {
-			const monthIndex = Number(bound.month) - 1;
-			label = `${MONTH_LABELS[monthIndex] ?? bound.month} ${Number(bound.day)}, ${bound.year}`;
+			label = `${monthLabel(bound.month)} ${Number(bound.day)}, ${bound.year}`;
 		}
 	}
 
-	if (bound.qualifier) {
-		label += ` (${QUALIFIER_LABELS[bound.qualifier] ?? bound.qualifier})`;
-	}
-
-	return label;
+	return bound.qualifier ? `${label} (${QUALIFIER_LABELS[bound.qualifier] ?? bound.qualifier})` : label;
 }
 
 function formatBoundary(rawValue, position) {
@@ -147,45 +162,31 @@ function formatBoundary(rawValue, position) {
 	}
 
 	const dateTime = parseExactDateTime(rawValue);
-	if (dateTime) {
-		return `${formatKnownBound(dateTime.date)} ${dateTime.timeValue}`;
-	}
-
-	return formatKnownBound(parseKnownBound(rawValue)) || rawValue;
-}
-
-function isPaddedInteger(value) {
-	return /^\d{2}$/.test(value);
+	return dateTime
+		? `${formatKnownBound(dateTime.date)} ${dateTime.timeValue}`
+		: formatKnownBound(parseKnownBound(rawValue)) || rawValue;
 }
 
 function isValidMonthValue(month) {
-	if (month === 'XX') {
-		return true;
-	}
-
-	if (!isPaddedInteger(month)) {
-		return false;
-	}
-
-	const numericMonth = Number(month);
-	return numericMonth >= 1 && numericMonth <= 12;
+	return month === 'XX' || (isPaddedInteger(month) && Number(month) >= 1 && Number(month) <= 12);
 }
 
 function isValidDayValue(day) {
-	if (day === 'XX') {
-		return true;
-	}
-
-	if (!isPaddedInteger(day)) {
-		return false;
-	}
-
-	const numericDay = Number(day);
-	return numericDay >= 1 && numericDay <= 31;
+	return day === 'XX' || (isPaddedInteger(day) && Number(day) >= 1 && Number(day) <= 31);
 }
 
-function isFullySpecifiedFourDigitYear(year) {
-	return /^-?\d{4}$/.test(year);
+export function canEdtfBoundHaveTime(bound) {
+	return Boolean(
+		bound &&
+			bound.kind === 'known' &&
+			bound.precision === 'day' &&
+			bound.qualifier === '' &&
+			bound.month &&
+			bound.month !== 'XX' &&
+			bound.day &&
+			bound.day !== 'XX' &&
+			isFullySpecifiedFourDigitYear(bound.year)
+	);
 }
 
 function parseExactDateTime(value) {
@@ -202,7 +203,7 @@ function parseExactDateTime(value) {
 	return {
 		date: bound,
 		timeEnabled: true,
-		timeValue: match.groups.time.length === 5 ? `${match.groups.time}:00` : match.groups.time
+		timeValue: normalizeTime(match.groups.time)
 	};
 }
 
@@ -244,8 +245,7 @@ function normalizeCustomLevel1Endpoint(endpoint) {
 }
 
 function normalizeDateTime(value) {
-	const trimmed = toTrimmedString(value);
-	const match = trimmed.match(EXACT_DATETIME);
+	const match = toTrimmedString(value).match(EXACT_DATETIME);
 	if (!match?.groups) {
 		return null;
 	}
@@ -255,9 +255,7 @@ function normalizeDateTime(value) {
 		throw new Error(EDTF_SINGLE_TIME_REASON);
 	}
 
-	const time = match.groups.time;
-	const normalizedTime = time.length === 5 ? `${time}:00` : time;
-	return `${match.groups.date}T${normalizedTime}`;
+	return `${match.groups.date}T${normalizeTime(match.groups.time)}`;
 }
 
 function normalizeSingleEdtf(value) {
@@ -279,39 +277,75 @@ function normalizeSingleEdtf(value) {
 	try {
 		return edtf(trimmed, { level: 1 }).edtf;
 	} catch {
-		throw new Error(
-			'Enter a valid level 0 or level 1 EDTF value like 1985, 1985-04-12, 1985-04-12T23:20:30, 201X, 1985-04-XX, or 1985-04-12?.'
-		);
+		throw new Error(INVALID_VALUE_ERROR);
 	}
 }
 
-export function canEdtfBoundHaveTime(bound) {
-	return Boolean(
-		bound &&
-			bound.kind === 'known' &&
-			bound.precision === 'day' &&
-			bound.qualifier === '' &&
-			bound.month &&
-			bound.month !== 'XX' &&
-			bound.day &&
-			bound.day !== 'XX' &&
-			isFullySpecifiedFourDigitYear(bound.year)
-	);
+function normalizeIntervalEndpoint(endpoint) {
+	if (endpoint === '' || endpoint === '..') {
+		return endpoint;
+	}
+
+	return normalizeCustomLevel1Endpoint(endpoint) ?? edtf(endpoint, { level: 1 }).edtf;
+}
+
+function emptyValidation(summary) {
+	return createValidationResult({
+		isValid: true,
+		isEmpty: true,
+		canonical: '',
+		summary,
+		error: ''
+	});
+}
+
+function invalidValidation(error) {
+	return createValidationResult({
+		isValid: false,
+		isEmpty: false,
+		canonical: null,
+		summary: '',
+		error: error instanceof Error ? error.message : String(error)
+	});
+}
+
+function parseIntervalBound(raw) {
+	return raw === '..' ? { kind: 'open' } : raw === '' ? { kind: 'unknown' } : parseKnownBound(raw);
+}
+
+function parseCanonicalPeriod(canonical) {
+	const [startRaw, endRaw] = splitInterval(canonical);
+	const start = parseIntervalBound(startRaw);
+	const end = parseIntervalBound(endRaw);
+	return start && end ? { start, end } : null;
+}
+
+function parseCanonicalSingle(canonical) {
+	const dateTime = parseExactDateTime(canonical);
+	if (dateTime) {
+		return dateTime;
+	}
+
+	const bound = parseKnownBound(canonical);
+	return bound ? { date: bound, timeEnabled: false, timeValue: '00:00:00' } : null;
+}
+
+function formatCanonicalValue(canonical) {
+	if (canonical.includes('/')) {
+		const [startRaw, endRaw] = splitInterval(canonical);
+		return `${formatBoundary(startRaw, 'start')} to ${formatBoundary(endRaw, 'end')}`;
+	}
+
+	const dateTime = parseExactDateTime(canonical);
+	return dateTime ? `${formatKnownBound(dateTime.date)} ${dateTime.timeValue}` : formatKnownBound(parseKnownBound(canonical)) || canonical;
 }
 
 export function createEmptyEdtfIntervalModel() {
-	return {
-		start: createKnownBound(),
-		end: createKnownBound()
-	};
+	return { start: createKnownBound(), end: createKnownBound() };
 }
 
 export function createEmptyEdtfSingleModel() {
-	return {
-		date: createKnownBound(),
-		timeEnabled: false,
-		timeValue: '00:00:00'
-	};
+	return { date: createKnownBound(), timeEnabled: false, timeValue: '00:00:00' };
 }
 
 export function normalizeEdtfInterval(value) {
@@ -331,31 +365,13 @@ export function normalizeEdtfInterval(value) {
 		}
 
 		const [startRaw, endRaw] = splitInterval(trimmed);
-		const normalizeEndpoint = (endpoint) => {
-			if (endpoint === '' || endpoint === '..') {
-				return endpoint;
-			}
-
-			const customNormalized = normalizeCustomLevel1Endpoint(endpoint);
-			if (customNormalized) {
-				return customNormalized;
-			}
-
-			return edtf(endpoint, { level: 1 }).edtf;
-		};
-
-		const start = normalizeEndpoint(startRaw);
-		const end = normalizeEndpoint(endRaw);
-
-		return `${start}/${end}`;
+		return `${normalizeIntervalEndpoint(startRaw)}/${normalizeIntervalEndpoint(endRaw)}`;
 	} catch (error) {
 		if (error instanceof Error && error.message === EDTF_INTERVAL_TIME_REASON) {
 			throw error;
 		}
 
-		throw new Error(
-			'Enter a valid level 1 EDTF interval like 1985/1986, 1985-04/.., /1985-04, 201X/2020, or 1985-XX-XX/1986.'
-		);
+		throw new Error(INVALID_INTERVAL_ERROR);
 	}
 }
 
@@ -365,206 +381,80 @@ export function normalizeEdtfValue(value) {
 		return null;
 	}
 
-	if (trimmed.includes('/')) {
-		return normalizeEdtfInterval(trimmed);
-	}
-
-	return normalizeSingleEdtf(trimmed);
+	return trimmed.includes('/') ? normalizeEdtfInterval(trimmed) : normalizeSingleEdtf(trimmed);
 }
 
 export function validateEdtfValue(value) {
 	const trimmed = toTrimmedString(value);
 	if (!trimmed) {
-		return {
-			isValid: true,
-			isEmpty: true,
-			canonical: '',
-			summary: 'No EDTF value set',
-			error: ''
-		};
+		return emptyValidation(EMPTY_VALUE_SUMMARY);
 	}
 
 	try {
 		const canonical = normalizeEdtfValue(trimmed);
-		return {
+		return createValidationResult({
 			isValid: true,
 			isEmpty: false,
 			canonical,
-			summary: formatEdtfValueForDisplay(canonical),
+			summary: formatCanonicalValue(canonical),
 			error: ''
-		};
+		});
 	} catch (error) {
-		return {
-			isValid: false,
-			isEmpty: false,
-			canonical: null,
-			summary: '',
-			error: error instanceof Error ? error.message : String(error)
-		};
+		return invalidValidation(error);
 	}
 }
 
 export function validateEdtfInterval(value) {
 	const validation = validateEdtfValue(value);
 	if (!validation.isValid || validation.isEmpty) {
-		return {
-			...validation,
-			summary: validation.isEmpty ? 'No EDTF period set' : validation.summary
-		};
+		return validation.isEmpty ? { ...validation, summary: EMPTY_INTERVAL_SUMMARY } : validation;
 	}
 
 	if (!validation.canonical?.includes('/')) {
-		return {
-			isValid: false,
-			isEmpty: false,
-			canonical: null,
-			summary: '',
-			error: 'Enter a valid level 1 EDTF interval.'
-		};
+		return invalidValidation('Enter a valid level 1 EDTF interval.');
 	}
 
-	return {
-		...validation,
-		summary: formatEdtfIntervalForDisplay(validation.canonical)
-	};
+	return { ...validation, summary: formatEdtfIntervalForDisplay(validation.canonical) };
 }
 
 export function parseEdtfIntervalToModel(value) {
 	const parsed = parseEdtfValueToModel(value);
-	if (!parsed.supported || parsed.kind !== 'period') {
-		return {
-			supported: false,
-			canonical: parsed.canonical,
-			model: createEmptyEdtfIntervalModel()
-		};
-	}
-
-	return {
-		supported: true,
-		canonical: parsed.canonical,
-		model: parsed.models.period
-	};
+	return !parsed.supported || parsed.kind !== 'period'
+		? { supported: false, canonical: parsed.canonical, model: createEmptyEdtfIntervalModel() }
+		: { supported: true, canonical: parsed.canonical, model: parsed.models.period };
 }
 
 export function parseEdtfValueToModel(value) {
 	const trimmed = toTrimmedString(value);
-	const emptyPeriod = createEmptyEdtfIntervalModel();
-	const emptySingle = createEmptyEdtfSingleModel();
-
+	const emptyModels = createEmptyModels();
 	if (!trimmed) {
-		return {
-			supported: true,
-			kind: 'period',
-			canonical: '',
-			models: {
-				period: emptyPeriod,
-				single: emptySingle
-			}
-		};
+		return createParsedResult(true, 'period', '', emptyModels);
 	}
 
 	try {
 		const canonical = normalizeEdtfValue(trimmed);
-
 		if (canonical.includes('/')) {
-			const [startRaw, endRaw] = splitInterval(canonical);
-			const start =
-				startRaw === '..'
-					? { kind: 'open' }
-					: startRaw === ''
-						? { kind: 'unknown' }
-						: parseKnownBound(startRaw);
-			const end =
-				endRaw === '..'
-					? { kind: 'open' }
-					: endRaw === ''
-						? { kind: 'unknown' }
-						: parseKnownBound(endRaw);
-
-			if (!start || !end) {
-				return {
-					supported: false,
-					kind: 'period',
-					canonical,
-					models: {
-						period: emptyPeriod,
-						single: emptySingle
-					}
-				};
-			}
-
-			return {
-				supported: true,
-				kind: 'period',
-				canonical,
-				models: {
-					period: { start, end },
-					single: emptySingle
-				}
-			};
+			const period = parseCanonicalPeriod(canonical);
+			return createParsedResult(Boolean(period), 'period', canonical, {
+				period: period ?? emptyModels.period,
+				single: emptyModels.single
+			});
 		}
 
-		const dateTime = parseExactDateTime(canonical);
-		if (dateTime) {
-			return {
-				supported: true,
-				kind: 'single',
-				canonical,
-				models: {
-					period: emptyPeriod,
-					single: dateTime
-				}
-			};
-		}
-
-		const bound = parseKnownBound(canonical);
-		if (!bound) {
-			return {
-				supported: false,
-				kind: 'single',
-				canonical,
-				models: {
-					period: emptyPeriod,
-					single: emptySingle
-				}
-			};
-		}
-
-		return {
-			supported: true,
-			kind: 'single',
-			canonical,
-			models: {
-				period: emptyPeriod,
-				single: {
-					date: bound,
-					timeEnabled: false,
-					timeValue: '00:00:00'
-				}
-			}
-		};
+		const single = parseCanonicalSingle(canonical);
+		return createParsedResult(Boolean(single), 'single', canonical, {
+			period: emptyModels.period,
+			single: single ?? emptyModels.single
+		});
 	} catch {
-		return {
-			supported: false,
-			kind: 'period',
-			canonical: trimmed,
-			models: {
-				period: emptyPeriod,
-				single: emptySingle
-			}
-		};
+		return createParsedResult(false, 'period', trimmed, emptyModels);
 	}
 }
 
 export function buildEdtfIntervalFromModel(model, options = {}) {
 	const start = serializeBound(model?.start, options.partial);
 	const end = serializeBound(model?.end, options.partial);
-
-	if (start === null || end === null) {
-		return '';
-	}
-
-	return `${start}/${end}`;
+	return start === null || end === null ? '' : `${start}/${end}`;
 }
 
 export function buildEdtfSingleFromModel(model, options = {}) {
@@ -573,26 +463,24 @@ export function buildEdtfSingleFromModel(model, options = {}) {
 		return '';
 	}
 
-	if (model?.timeEnabled) {
-		const bound = model.date;
-		if (!canEdtfBoundHaveTime(bound)) {
-			return options.partial ? date : '';
-		}
-
-		const normalizedTime = toTrimmedString(model.timeValue);
-		if (!normalizedTime) {
-			return options.partial ? `${date}T` : '';
-		}
-
-		const match = normalizedTime.match(/^\d{2}:\d{2}(?::\d{2})?$/);
-		if (!match) {
-			return options.partial ? `${date}T${normalizedTime}` : '';
-		}
-
-		return `${date}T${normalizedTime.length === 5 ? `${normalizedTime}:00` : normalizedTime}`;
+	if (!model?.timeEnabled) {
+		return date;
 	}
 
-	return date;
+	if (!canEdtfBoundHaveTime(model.date)) {
+		return options.partial ? date : '';
+	}
+
+	const time = toTrimmedString(model.timeValue);
+	if (!time) {
+		return options.partial ? `${date}T` : '';
+	}
+
+	if (!TIME_PART.test(time)) {
+		return options.partial ? `${date}T${time}` : '';
+	}
+
+	return `${date}T${normalizeTime(time)}`;
 }
 
 export function formatEdtfValueForDisplay(value) {
@@ -602,18 +490,7 @@ export function formatEdtfValueForDisplay(value) {
 	}
 
 	try {
-		const canonical = normalizeEdtfValue(trimmed);
-		if (canonical.includes('/')) {
-			const [startRaw, endRaw] = splitInterval(canonical);
-			return `${formatBoundary(startRaw, 'start')} to ${formatBoundary(endRaw, 'end')}`;
-		}
-
-		const dateTime = parseExactDateTime(canonical);
-		if (dateTime) {
-			return `${formatKnownBound(dateTime.date)} ${dateTime.timeValue}`;
-		}
-
-		return formatKnownBound(parseKnownBound(canonical)) || canonical;
+		return formatCanonicalValue(normalizeEdtfValue(trimmed));
 	} catch {
 		return trimmed;
 	}

@@ -472,14 +472,14 @@
 		</div>
 	{:else}
 		<div class="vstack gap-2">
-			<textarea
+			<input
 				{id}
+				type="text"
 				class="form-control font-monospace"
-				rows="3"
 				placeholder="1985/1986"
 				value={draftValue}
 				oninput={(event) => updateValue(event.currentTarget.value)}
-			></textarea>
+			/>
 
 			{#if unsupportedGuidedValue}
 				<div class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded-3 p-2">
@@ -487,9 +487,7 @@
 				</div>
 			{/if}
 
-			<div class="form-text">
-				Use raw mode to edit single EDTF dates, date-times, or periods directly.
-			</div>
+			
 		</div>
 	{/if}
 
