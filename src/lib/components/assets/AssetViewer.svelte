@@ -1,9 +1,10 @@
 <script>
 	import { onDestroy, onMount } from 'svelte';
-	import { getThumbnailAssetPath, readAssetIfExists } from '$lib/utils/assets.js';
+	import { getAssetDisplayName, getThumbnailAssetPath, readAssetIfExists } from '$lib/utils/assets.js';
 	import ImagePreview from './ImagePreview.svelte';
 	import VideoPreview from './VideoPreview.svelte';
 	import AudioPreview from './AudioPreview.svelte';
+	import BaseModal from '$lib/components/base/BaseModal.svelte';
 
 	let { url, file = null } = $props();
 
@@ -11,20 +12,47 @@
 	let previewObjectUrl = $state(null);
 	let assetType = $state('');
 	let loadFailed = $state(false);
+	let isPdfModalOpen = $state(false);
+	let displayName = $derived(file?.name ?? getAssetDisplayName(url));
+
+	function getAssetTypeFromFileName(name) {
+		const ext = String(name ?? '').split('.').pop()?.toLowerCase() ?? '';
+
+		if (['png', 'jpg', 'jpeg', 'avif', 'gif', 'webp'].includes(ext)) {
+			return { assetType: 'image', mime: `image/${ext === 'jpg' ? 'jpeg' : ext}` };
+		}
+
+		if (['mp4', 'webm', 'ogg', 'mov', 'm4v', 'avi'].includes(ext)) {
+			return { assetType: 'video', mime: `video/${ext === 'mov' ? 'quicktime' : ext}` };
+		}
+
+		if (['mp3', 'wav', 'aac', 'flac'].includes(ext)) {
+			return { assetType: 'audio', mime: `audio/${ext === 'mp3' ? 'mpeg' : ext}` };
+		}
+
+		if (ext === 'pdf') {
+			return { assetType: 'pdf', mime: 'application/pdf' };
+		}
+
+		return { assetType: 'file', mime: 'application/octet-stream' };
+	}
 
 	onMount(async () => {
 		if (file) {
 			objectUrl = URL.createObjectURL(file);
 			previewObjectUrl = objectUrl;
+			const typedAsset = file.type ? getAssetTypeFromFileName(`${file.name}`) : null;
 			const type = file.type.split('/')[0];
-			assetType = ['image', 'video', 'audio'].includes(type) ? type : 'image';
+			assetType = ['image', 'video', 'audio'].includes(type)
+				? type
+				: (typedAsset?.assetType ?? 'file');
 			return;
 		}
 
 		if (url && url.startsWith('blob:')) {
 			objectUrl = url;
 			previewObjectUrl = url;
-			assetType = 'image';
+			assetType = getAssetTypeFromFileName(url).assetType;
 			return;
 		}
 
@@ -39,24 +67,10 @@
 			return;
 		}
 
-		const ext = url.split('.').pop().toLowerCase();
-		let mime = 'application/octet-stream';
+		const resolvedType = getAssetTypeFromFileName(url);
+		assetType = resolvedType.assetType;
 
-		if (['png', 'jpg', 'jpeg', 'avif', 'gif', 'webp'].includes(ext)) {
-			assetType = 'image';
-			mime = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
-		} else if (['mp4', 'webm', 'ogg', 'mov', 'm4v', 'avi'].includes(ext)) {
-			assetType = 'video';
-			mime = `video/${ext === 'mov' ? 'quicktime' : ext}`;
-		} else if (['mp3', 'wav', 'aac', 'ogg', 'flac'].includes(ext)) {
-			assetType = 'audio';
-			mime = `audio/${ext === 'mp3' ? 'mpeg' : ext}`;
-		} else {
-			assetType = 'image';
-			mime = 'image/avif';
-		}
-
-		objectUrl = URL.createObjectURL(new Blob([buffer], { type: mime }));
+		objectUrl = URL.createObjectURL(new Blob([buffer], { type: resolvedType.mime }));
 
 		if (assetType === 'image') {
 			const thumbnailPath = getThumbnailAssetPath(url);
@@ -81,11 +95,40 @@
 
 {#if objectUrl}
 	{#if assetType === 'image'}
-		<ImagePreview url={objectUrl} previewUrl={previewObjectUrl || objectUrl} />
+		<ImagePreview url={objectUrl} previewUrl={previewObjectUrl || objectUrl} titleSuffix={displayName} />
 	{:else if assetType === 'video'}
-		<VideoPreview url={objectUrl} />
+		<VideoPreview url={objectUrl} titleSuffix={displayName} />
 	{:else if assetType === 'audio'}
-		<AudioPreview url={objectUrl} />
+		<AudioPreview url={objectUrl} titleSuffix={displayName} />
+	{:else if assetType === 'pdf'}
+		<button
+			type="button"
+			class="btn btn-light p-0 border overflow-hidden rounded d-flex flex-column align-items-center justify-content-center gap-1"
+			style="width: 100px; height: 100px;"
+			onclick={() => {
+				isPdfModalOpen = true;
+			}}
+		>
+			<i class="bi bi-file-earmark-pdf text-danger" style="font-size: 2.5rem;"></i>
+			<span class="small text-body-secondary">PDF</span>
+		</button>
+
+		<BaseModal bind:isOpen={isPdfModalOpen} size="xl" contentStyle="height: 85vh;">
+			{#snippet header()}
+				<span>{displayName ? `PDF Viewer - ${displayName}` : 'PDF Viewer'}</span>
+			{/snippet}
+			{#snippet body()}
+				<iframe title="PDF preview" src={objectUrl} class="w-100 h-100 rounded border-0"></iframe>
+			{/snippet}
+			{#snippet actions()}{/snippet}
+		</BaseModal>
+	{:else}
+		<div
+			class="d-flex flex-column align-items-center justify-content-center bg-body-tertiary text-body-tertiary-emphasis rounded border overflow-hidden"
+			style="width: 100px; height: 100px;"
+		>
+			<i class="bi bi-file-earmark"></i>
+		</div>
 	{/if}
 {:else if loadFailed}
 	<div

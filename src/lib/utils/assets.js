@@ -14,6 +14,22 @@ function getFileSystem() {
 	return fileSystemPromise;
 }
 
+function getBaseName(name) {
+	return String(name ?? '').split(/[\\/]/).pop() ?? '';
+}
+
+function encodeOriginalFileName(name) {
+	return encodeURIComponent(getBaseName(name)).replace(/%20/g, '+');
+}
+
+function decodeOriginalFileName(name) {
+	try {
+		return decodeURIComponent(String(name ?? '').replace(/\+/g, '%20'));
+	} catch {
+		return String(name ?? '');
+	}
+}
+
 async function decodeImage(file) {
 	const buffer = await file.arrayBuffer();
 
@@ -33,12 +49,33 @@ async function decodeImage(file) {
 	throw new Error(`Unsupported image type: ${file.type}`);
 }
 
-function buildAssetPath({ projectId, entity, recordId, index, extension }) {
-	return `/projects/${projectId}/${entity}/${recordId}/asset-${index + 1}.${extension}`;
+function buildAssetPath({ projectId, entity, recordId, index, extension, originalName }) {
+	const encodedOriginalName = encodeOriginalFileName(originalName);
+	return `/projects/${projectId}/${entity}/${recordId}/asset-${index + 1}__${encodedOriginalName}.${extension}`;
 }
 
 function buildThumbnailPath({ projectId, entity, recordId, index }) {
 	return `/projects/${projectId}/${entity}/${recordId}/thumb-${index + 1}.avif`;
+}
+
+function getStoredFileKind(file) {
+	if (file.type.startsWith('image/')) {
+		return 'image';
+	}
+
+	if (file.type.startsWith('video/')) {
+		return 'video';
+	}
+
+	if (file.type.startsWith('audio/')) {
+		return 'audio';
+	}
+
+	if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+		return 'pdf';
+	}
+
+	return 'file';
 }
 
 function createThumbnailSource(imageData) {
@@ -67,13 +104,32 @@ function createThumbnailSource(imageData) {
 }
 
 export function getThumbnailAssetPath(path) {
-	const match = String(path ?? '').match(/^(.*\/)(asset-(\d+))\.(avif|png|jpe?g|gif|webp)$/i);
+	const match = String(path ?? '').match(/^(.*\/)(asset-(\d+))(?:__[^/]+)?\.(avif|png|jpe?g|gif|webp)$/i);
 
 	if (!match) {
 		return null;
 	}
 
 	return `${match[1]}thumb-${match[3]}.avif`;
+}
+
+export function getAssetDisplayName(value) {
+	if (!value) {
+		return '';
+	}
+
+	if (typeof value !== 'string') {
+		return value.name ?? '';
+	}
+
+	const baseName = getBaseName(value);
+	const match = baseName.match(/^asset-\d+__(.+)\.[^.]+$/i);
+
+	if (!match) {
+		return baseName;
+	}
+
+	return decodeOriginalFileName(match[1]);
 }
 
 export async function processAndStoreImages(
@@ -91,17 +147,18 @@ export async function processAndStoreImages(
 
 	for (const [index, file] of files.entries()) {
 		const assetIndex = startIndex + index;
+		const kind = getStoredFileKind(file);
 
-		if (file.type.startsWith('video/') || file.type.startsWith('audio/')) {
-			const extension =
-				file.name.split('.').pop() || (file.type.startsWith('video/') ? 'mp4' : 'mp3');
+		if (kind === 'video' || kind === 'audio' || kind === 'pdf' || kind === 'file') {
+			const extension = file.name.split('.').pop() || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'mp3' : 'bin');
 			const buffer = await file.arrayBuffer();
 			const assetPath = buildAssetPath({
 				projectId,
 				entity,
 				recordId,
 				index: assetIndex,
-				extension
+				extension,
+				originalName: file.name
 			});
 			await fs.writeFile(assetPath, new Uint8Array(buffer));
 			storedPaths.push(assetPath);
@@ -109,7 +166,7 @@ export async function processAndStoreImages(
 				file,
 				assetPath,
 				assetIndex,
-				kind: file.type.startsWith('video/') ? 'video' : 'audio'
+				kind
 			});
 		} else {
 			const imageData = await decodeImage(file);
@@ -136,7 +193,8 @@ export async function processAndStoreImages(
 				entity,
 				recordId,
 				index: assetIndex,
-				extension: 'avif'
+				extension: 'avif',
+				originalName: file.name
 			});
 			const thumbnailPath = buildThumbnailPath({
 				projectId,
@@ -175,7 +233,16 @@ export async function readAssetIfExists(path) {
 
 export async function removeProjectAssets(projectId) {
 	const fs = await getFileSystem();
-	await fs.rm(`/projects/${projectId}`, { recursive: true, force: true });
+
+	try {
+		await fs.rm(`/projects/${projectId}`, { recursive: true, force: true });
+	} catch (error) {
+		if (error?.message?.includes(`File not found: /projects/${projectId}`)) {
+			return;
+		}
+
+		throw error;
+	}
 }
 
 export async function removeAllAssets() {

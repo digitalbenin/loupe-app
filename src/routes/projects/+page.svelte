@@ -1,12 +1,13 @@
 <script>
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
-	import { createEntityRecord } from '$lib/entities/actions.js';
+	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
+	import { createEntityRecord, deleteProjectRecord } from '$lib/entities/actions.js';
 
 	let { data } = $props();
 
@@ -17,6 +18,11 @@
 	});
 	let saving = $state(false);
 	let submitError = $state('');
+	let deleteDialogOpen = $state(false);
+	let projectPendingDelete = $state(null);
+	let deleteConfirmation = $state('');
+	let deleteError = $state('');
+	let deletingProject = $state(false);
 
 	function openCreateModal() {
 		createModalOpen = true;
@@ -32,6 +38,48 @@
 		submitError = '';
 		formState.title = '';
 		formState.description = '';
+	}
+
+	function openDeleteDialog(project) {
+		projectPendingDelete = project;
+		deleteDialogOpen = true;
+		deleteConfirmation = '';
+		deleteError = '';
+	}
+
+	function closeDeleteDialog() {
+		if (deletingProject) {
+			return;
+		}
+
+		resetDeleteDialog();
+	}
+
+	function resetDeleteDialog() {
+
+		deleteDialogOpen = false;
+		projectPendingDelete = null;
+		deleteConfirmation = '';
+		deleteError = '';
+	}
+
+	async function handleDeleteProject() {
+		if (!projectPendingDelete || deleteConfirmation.trim() !== projectPendingDelete.title || deletingProject) {
+			return;
+		}
+
+		deleteError = '';
+		deletingProject = true;
+
+		try {
+			await deleteProjectRecord(projectPendingDelete.id);
+			resetDeleteDialog();
+			await invalidateAll();
+		} catch (error) {
+			deleteError = error instanceof Error ? error.message : String(error);
+		} finally {
+			deletingProject = false;
+		}
 	}
 
 	async function submitForm(event) {
@@ -95,21 +143,28 @@
 					<div class="card-body d-flex flex-column gap-3">
 						<div class="d-flex justify-content-between align-items-start gap-3">
 							<div class="d-flex flex-column gap-2">
-								<p class="mb-0 text-uppercase small fw-semibold text-body-secondary">Project</p>
 								<h2 class="h4 mb-0">{project.title}</h2>
+								<p class="mb-0 small text-body-secondary">
+									Updated at {new Date(project.updatedAt).toLocaleDateString()}
+								</p>
 							</div>
 						</div>
 						<p class="mb-0 text-body-secondary">{project.description || 'No description yet.'}</p>
-						<div class="d-flex flex-row justify-content-between gap-2 mt-auto">
-							<p class="mb-0 text-body">
-								Updated at {new Date(project.updatedAt).toLocaleDateString()}
-							</p>
-							<BaseButton
-								class="btn btn-sm btn-outline-secondary"
-								icon="arrow-right-circle"
-								text="Open project"
-								onClick={() => goto(resolve(`/projects/${project.id}`))}
-							/>
+						<div class="d-flex flex-row justify-content-between gap-2 mt-auto align-items-center">
+							<div class="d-flex gap-2">
+								<BaseButton
+									class="btn btn-sm btn-outline-danger"
+									icon="trash3"
+									text="Delete"
+									onClick={() => openDeleteDialog(project)}
+								/>
+								<BaseButton
+									class="btn btn-sm btn-outline-secondary"
+									icon="arrow-right-circle"
+									text="Open project"
+									onClick={() => goto(resolve(`/projects/${project.id}`))}
+								/>
+							</div>
 						</div>
 					</div>
 				</article>
@@ -168,3 +223,13 @@
 		/>
 	{/snippet}
 </BaseModal>
+
+<ProjectDeleteDialog
+	bind:open={deleteDialogOpen}
+	projectTitle={projectPendingDelete?.title ?? ''}
+	bind:confirmation={deleteConfirmation}
+	loading={deletingProject}
+	error={deleteError}
+	onConfirm={handleDeleteProject}
+	onCancel={closeDeleteDialog}
+/>

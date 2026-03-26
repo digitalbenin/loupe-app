@@ -43,6 +43,7 @@
 		<EntityMediaField
 			id={field.name}
 			existingUrls={Array.isArray(value) ? value : []}
+			accept={field.accept ?? 'image/*,video/*,audio/*'}
 			{files}
 			{onFilesSelected}
 			{onRemoveExisting}

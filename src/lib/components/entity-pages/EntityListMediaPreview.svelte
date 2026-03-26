@@ -6,6 +6,7 @@
 
 	let previewUrl = $state(null);
 	let isImage = $state(false);
+	let isPdf = $state(false);
 
 	function isImagePath(path) {
 		return /\.(avif|png|jpe?g|gif|webp)$/i.test(String(path ?? ''));
@@ -14,7 +15,16 @@
 	onMount(async () => {
 		const firstAsset = Array.isArray(media) ? media[0] : null;
 
-		if (!firstAsset || !isImagePath(firstAsset)) {
+		if (!firstAsset) {
+			return;
+		}
+
+		if (/\.pdf$/i.test(firstAsset)) {
+			isPdf = true;
+			return;
+		}
+
+		if (!isImagePath(firstAsset)) {
 			return;
 		}
 
@@ -53,6 +63,6 @@
 		class="d-flex align-items-center justify-content-center rounded border bg-body-tertiary text-body-tertiary-emphasis flex-shrink-0"
 		style={`width: ${size}px; height: ${size}px;`}
 	>
-		<i class="bi bi-image"></i>
+		<i class={isPdf ? 'bi bi-file-earmark-pdf' : 'bi bi-image'}></i>
 	</div>
 {/if}

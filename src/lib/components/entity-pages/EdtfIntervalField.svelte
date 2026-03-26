@@ -239,7 +239,7 @@
 						</select>
 					</div>
 
-					<div class={bound.precision === 'year' ? 'col-12' : 'col-12 col-md-6'}>
+					<div class={bound.precision === 'year' ? 'col-12' : bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
 						<label class="form-label small text-body-secondary" for={`${id}-single-year`}>Year</label>
 						<input
 							id={`${id}-single-year`}
@@ -254,7 +254,7 @@
 					</div>
 
 					{#if bound.precision === 'month' || bound.precision === 'day'}
-						<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-3'}>
+						<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
 							<label class="form-label small text-body-secondary" for={`${id}-single-month`}>Month</label>
 							<select
 								id={`${id}-single-month`}
@@ -273,7 +273,7 @@
 					{/if}
 
 					{#if bound.precision === 'day'}
-						<div class="col-12 col-md-3">
+						<div class="col-12 col-md-4">
 							<label class="form-label small text-body-secondary" for={`${id}-single-day`}>Day</label>
 							<input
 								id={`${id}-single-day`}
@@ -389,7 +389,7 @@
 											</select>
 										</div>
 
-										<div class={bound.precision === 'year' ? 'col-12' : 'col-12 col-md-6'}>
+										<div class={bound.precision === 'year' ? 'col-12' : bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
 											<label class="form-label small text-body-secondary" for={`${id}-${position}-year`}>Year</label>
 											<input
 												id={`${id}-${position}-year`}
@@ -404,7 +404,7 @@
 										</div>
 
 										{#if bound.precision === 'month' || bound.precision === 'day'}
-											<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-3'}>
+											<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
 												<label class="form-label small text-body-secondary" for={`${id}-${position}-month`}>Month</label>
 												<select
 													id={`${id}-${position}-month`}
@@ -423,7 +423,7 @@
 										{/if}
 
 										{#if bound.precision === 'day'}
-											<div class="col-12 col-md-3">
+											<div class="col-12 col-md-4">
 												<label class="form-label small text-body-secondary" for={`${id}-${position}-day`}>Day</label>
 												<input
 													id={`${id}-${position}-day`}

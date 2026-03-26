@@ -3,7 +3,7 @@
 	import OpenSeadragon from 'openseadragon';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 
-	let { url, previewUrl = url, alt = '' } = $props();
+	let { url, previewUrl = url, alt = '', titleSuffix = '' } = $props();
 	let isModalOpen = $state(false);
 
 	let viewer;
@@ -62,7 +62,7 @@
 
 <BaseModal bind:isOpen={isModalOpen} size="xl" contentStyle="height: 85vh;">
 	{#snippet header()}
-		<span>Image Viewer</span>
+		<span>{titleSuffix ? `Image Viewer - ${titleSuffix}` : 'Image Viewer'}</span>
 	{/snippet}
 	{#snippet body()}
 		<div

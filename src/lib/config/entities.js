@@ -120,7 +120,7 @@ export const ENTITY_CONFIG = {
 			{ name: 'title', label: 'Title', type: 'text', required: true },
 			{ name: 'link', label: 'Link', type: 'text' },
 			{ name: 'description', label: 'Description', type: 'textarea' },
-			{ name: 'media', label: 'Media', type: 'files' }
+			{ name: 'media', label: 'Media', type: 'files', accept: 'image/*,application/pdf,.pdf' }
 		],
 		detailFields: ['title', 'link', 'description', 'media', 'createdAt', 'updatedAt']
 	}

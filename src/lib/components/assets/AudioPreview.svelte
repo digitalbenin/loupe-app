@@ -1,6 +1,6 @@
 <script>
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
-	let { url, alt = '' } = $props();
+	let { url, alt = '', titleSuffix = '' } = $props();
 	let isModalOpen = $state(false);
 </script>
 
@@ -29,7 +29,7 @@
 
 <BaseModal bind:isOpen={isModalOpen} size="md">
 	{#snippet header()}
-		<span>Audio Viewer</span>
+		<span>{titleSuffix ? `Audio Viewer - ${titleSuffix}` : 'Audio Viewer'}</span>
 	{/snippet}
 	{#snippet body()}
 		<div

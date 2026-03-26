@@ -2,10 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
-	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseDropdownMenu from '$lib/components/base/BaseDropdownMenu.svelte';
-	import BaseInput from '$lib/components/base/BaseInput.svelte';
+	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
 	import ProjectSideMenu from '$lib/components/entity-pages/ProjectSideMenu.svelte';
 	import { deleteProjectRecord } from '$lib/entities/actions.js';
 
@@ -15,10 +13,6 @@
 	let deleteConfirmation = $state('');
 	let deleteError = $state('');
 	let deletingProject = $state(false);
-
-	const projectDeleteEnabled = $derived(
-		deleteConfirmation.trim() === data.project.title && !deletingProject
-	);
 
 	const menuItems = [
 		{
@@ -51,7 +45,7 @@
 	}
 
 	async function handleDeleteProject() {
-		if (!projectDeleteEnabled) {
+		if (deleteConfirmation.trim() !== data.project.title || deletingProject) {
 			return;
 		}
 
@@ -67,6 +61,16 @@
 		} finally {
 			deletingProject = false;
 		}
+	}
+
+	function handleCloseDeleteDialog() {
+		if (deletingProject) {
+			return;
+		}
+
+		deleteDialogOpen = false;
+		deleteConfirmation = '';
+		deleteError = '';
 	}
 
 </script>
@@ -118,50 +122,12 @@
 	}
 </style>
 
-<BaseAlertDialog bind:open={deleteDialogOpen}>
-	{#snippet title()}
-		Delete project
-	{/snippet}
-
-	{#snippet description()}
-		This removes the project, all related entities and relations, and every stored asset.
-	{/snippet}
-
-	<div class="d-flex flex-column gap-3">
-		<p class="mb-0 text-body-secondary">
-			Type <strong>{data.project.title}</strong> to confirm permanent deletion.
-		</p>
-
-		<div>
-			<label class="form-label fw-semibold" for="project-delete-confirmation">Project title</label>
-			<BaseInput
-				id="project-delete-confirmation"
-				bind:value={deleteConfirmation}
-				placeholder={data.project.title}
-				customClass="w-100"
-			/>
-		</div>
-
-		{#if deleteError}
-			<div class="alert alert-danger mb-0">{deleteError}</div>
-		{/if}
-	</div>
-
-	{#snippet footer()}
-		<BaseButton
-			class="btn btn-sm btn-outline-secondary"
-			text="Cancel"
-			onClick={() => {
-				deleteDialogOpen = false;
-			}}
-		/>
-		<BaseButton
-			class="btn btn-sm btn-danger"
-			icon="trash3"
-			text={deletingProject ? 'Deleting...' : 'Delete project'}
-			onClick={handleDeleteProject}
-			disabled={!projectDeleteEnabled}
-			loading={deletingProject}
-		/>
-	{/snippet}
-</BaseAlertDialog>
+<ProjectDeleteDialog
+	bind:open={deleteDialogOpen}
+	projectTitle={data.project.title}
+	bind:confirmation={deleteConfirmation}
+	loading={deletingProject}
+	error={deleteError}
+	onConfirm={handleDeleteProject}
+	onCancel={handleCloseDeleteDialog}
+/>
