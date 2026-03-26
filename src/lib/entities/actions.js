@@ -70,6 +70,10 @@ function normalizeFieldValue(field, value) {
 		return normalizeOptionalValue(value);
 	}
 
+	if (field.type === 'select') {
+		return normalizeOptionalValue(value);
+	}
+
 	if (field.type === 'edtf-interval') {
 		return normalizeEdtfValue(value);
 	}

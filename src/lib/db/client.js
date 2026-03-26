@@ -1,12 +1,16 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 
+import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { schema } from './schema.js';
 
 const DATABASE_URL = 'idb://db-provenance-tool';
 
 let clientPromise;
 let dbPromise;
+
+const eventTypeValueListSql = EVENT_TYPE_VALUES.map((value) => `'${value}'`).join(', ');
+const createEventTypeSql = `CREATE TYPE event_type AS ENUM (${eventTypeValueListSql});`;
 
 const bootstrapSql = `
 CREATE TABLE IF NOT EXISTS projects (
@@ -46,7 +50,7 @@ CREATE TABLE IF NOT EXISTS events (
   id uuid PRIMARY KEY,
   project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   title text NOT NULL,
-  type text,
+  type event_type NOT NULL,
   date_edtf text,
   location_start text,
   location_end text,
@@ -90,61 +94,69 @@ DROP TABLE IF EXISTS events CASCADE;
 DROP TABLE IF EXISTS actors CASCADE;
 DROP TABLE IF EXISTS objects CASCADE;
 DROP TABLE IF EXISTS projects CASCADE;
+DROP TYPE IF EXISTS event_type CASCADE;
 `;
 
 async function createClient() {
 	const client = new PGlite(DATABASE_URL);
+
+	try {
+		await client.exec(createEventTypeSql);
+	} catch (e) {
+		// Ignore if enum already exists
+	}
+
 	await client.exec(bootstrapSql);
-	
+
 	// Apply migrations if necessary
 	try {
 		await client.exec('ALTER TABLE objects RENAME COLUMN images TO media;');
 	} catch (e) {
 		// Ignore if column doesn't exist or already renamed
 	}
-	
+
 	try {
 		await client.exec('ALTER TABLE "references" RENAME COLUMN images TO media;');
 	} catch (e) {
 		// Ignore if column doesn't exist or already renamed
 	}
 
-  try {
-    await client.exec('ALTER TABLE objects ADD COLUMN import_media jsonb;');
-  } catch (e) {
-    // Ignore if column already exists
-  }
+	try {
+		await client.exec('ALTER TABLE objects ADD COLUMN import_media jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
 
-  try {
-    await client.exec('ALTER TABLE object_events ADD COLUMN object_ids jsonb;');
-  } catch (e) {
-    // Ignore if column already exists
-  }
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN object_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
 
-  try {
-    await client.exec('ALTER TABLE object_events ADD COLUMN actor_ids jsonb;');
-  } catch (e) {
-    // Ignore if column already exists
-  }
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN actor_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
 
-  try {
-    await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
-  } catch (e) {
-    // Ignore if column already exists
-  }
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
 
-  try {
-    await client.exec(`
+	try {
+		await client.exec(`
       UPDATE object_events
       SET object_ids = jsonb_build_array(object_id)
       WHERE object_ids IS NULL AND object_id IS NOT NULL;
     `);
-  } catch (e) {
-    // Ignore if legacy object_id column doesn't exist
-  }
+	} catch (e) {
+		// Ignore if legacy object_id column doesn't exist
+	}
 
-  try {
-    await client.exec(`
+	try {
+		await client.exec(`
       UPDATE object_events
       SET actor_ids = CASE
         WHEN actor_id IS NOT NULL THEN jsonb_build_array(actor_id)
@@ -152,12 +164,12 @@ async function createClient() {
       END
       WHERE actor_ids IS NULL;
     `);
-  } catch (e) {
-    // Ignore if legacy actor_id column doesn't exist
-  }
+	} catch (e) {
+		// Ignore if legacy actor_id column doesn't exist
+	}
 
-  try {
-    await client.exec(`
+	try {
+		await client.exec(`
       UPDATE object_events
       SET reference_ids = CASE
         WHEN reference_id IS NOT NULL THEN jsonb_build_array(reference_id)
@@ -165,9 +177,35 @@ async function createClient() {
       END
       WHERE reference_ids IS NULL;
     `);
-  } catch (e) {
-    // Ignore if legacy reference_id column doesn't exist
-  }
+	} catch (e) {
+		// Ignore if legacy reference_id column doesn't exist
+	}
+
+	try {
+		await client.exec(`
+      UPDATE events
+      SET type = 'unknown'
+      WHERE type IS NULL OR type NOT IN (${eventTypeValueListSql});
+    `);
+	} catch (e) {
+		// Ignore if events table does not exist yet
+	}
+
+	try {
+		await client.exec(`
+      ALTER TABLE events
+      ALTER COLUMN type TYPE event_type
+      USING type::event_type;
+    `);
+	} catch (e) {
+		// Ignore if the column already uses the enum type
+	}
+
+	try {
+		await client.exec(`ALTER TABLE events ALTER COLUMN type SET NOT NULL;`);
+	} catch (e) {
+		// Ignore if the column is already not null
+	}
 
 	return client;
 }
@@ -189,17 +227,18 @@ export async function getDb() {
 }
 
 export async function resetDatabase() {
-  const client = new PGlite(DATABASE_URL);
+	const client = new PGlite(DATABASE_URL);
 
-  try {
-    await client.exec(resetSql);
-    await client.exec(bootstrapSql);
-  } finally {
-    if (typeof client.close === 'function') {
-      await client.close();
-    }
+	try {
+		await client.exec(resetSql);
+		await client.exec(createEventTypeSql);
+		await client.exec(bootstrapSql);
+	} finally {
+		if (typeof client.close === 'function') {
+			await client.close();
+		}
 
-    clientPromise = undefined;
-    dbPromise = undefined;
-  }
+		clientPromise = undefined;
+		dbPromise = undefined;
+	}
 }

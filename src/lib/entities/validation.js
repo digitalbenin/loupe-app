@@ -52,6 +52,7 @@ function isUrlField(field) {
 
 function createFieldSchema(entity, field) {
 	const required = getRequiredFields(entity).has(field.name);
+	const allowedOptions = new Set((field.options ?? []).map((option) => option.value));
 
 	if (field.type === 'json') {
 		return z.array(entrySchema).superRefine((entries, ctx) => {
@@ -101,6 +102,27 @@ function createFieldSchema(entity, field) {
 				ctx.addIssue({
 					code: 'custom',
 					message: validation.error || 'Enter a valid EDTF value.'
+				});
+			}
+		});
+	}
+
+	if (field.type === 'select') {
+		return z.any().superRefine((value, ctx) => {
+			const trimmed = toTrimmedString(value);
+
+			if (required && !trimmed) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'This field is required.'
+				});
+				return;
+			}
+
+			if (trimmed && allowedOptions.size > 0 && !allowedOptions.has(trimmed)) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'Choose a valid option.'
 				});
 			}
 		});

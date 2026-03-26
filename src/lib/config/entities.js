@@ -1,3 +1,5 @@
+import { EVENT_TYPE_LABELS, EVENT_TYPE_SELECT_ITEMS } from '$lib/config/event-types.js';
+
 export const ENTITY_CONFIG = {
 	projects: {
 		key: 'projects',
@@ -82,7 +84,13 @@ export const ENTITY_CONFIG = {
 		listColumns: ['title', 'type', 'dateEdtf', 'locationStart', 'updatedAt'],
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
-			{ name: 'type', label: 'Type', type: 'text' },
+			{
+				name: 'type',
+				label: 'Type',
+				type: 'select',
+				options: EVENT_TYPE_SELECT_ITEMS,
+				placeholder: 'Select event type...'
+			},
 			{ name: 'dateEdtf', label: 'EDTF Date', type: 'edtf-interval' },
 			{ name: 'locationStart', label: 'Start Location', type: 'text' },
 			{ name: 'locationEnd', label: 'End Location', type: 'text' },
@@ -138,4 +146,14 @@ export function isValidEntity(entity) {
 
 export function getScopedEntities() {
 	return ENTITY_ORDER.filter((entity) => ENTITY_CONFIG[entity].projectScoped);
+}
+
+export function getFieldOptionLabel(entity, fieldName, value) {
+	if (entity === 'events' && fieldName === 'type') {
+		return EVENT_TYPE_LABELS[value] ?? value;
+	}
+
+	const field = ENTITY_CONFIG[entity]?.fields.find((entry) => entry.name === fieldName);
+	const option = field?.options?.find((entry) => entry.value === value);
+	return option?.label ?? option?.title ?? value;
 }

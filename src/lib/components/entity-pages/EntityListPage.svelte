@@ -5,6 +5,7 @@
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
+	import { getFieldOptionLabel } from '$lib/config/entities.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityListTable from './EntityListTable.svelte';
@@ -52,6 +53,10 @@
 
 		if (fieldTypes[column] === 'edtf-interval') {
 			return formatEdtfValueForDisplay(value);
+		}
+
+		if (fieldTypes[column] === 'select') {
+			return getFieldOptionLabel(data.entity, column, value);
 		}
 
 		if (value instanceof Date) {
@@ -148,7 +153,10 @@
 		<div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mt-3">
 			<p class="mb-0 small text-body-secondary">
 				Showing {(data.pagination.currentPage - 1) * data.pagination.pageSize + 1}
-				to {Math.min(data.pagination.currentPage * data.pagination.pageSize, data.pagination.totalRecords)}
+				to {Math.min(
+					data.pagination.currentPage * data.pagination.pageSize,
+					data.pagination.totalRecords
+				)}
 				of {data.pagination.totalRecords}
 			</p>
 			<BasePagination

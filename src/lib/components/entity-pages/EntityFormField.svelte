@@ -49,6 +49,14 @@
 			placeholder={`Select ${field.label}...`}
 			inputClass="w-100"
 		/>
+	{:else if field.type === 'select'}
+		<BaseSelect
+			id={field.name}
+			bind:value
+			items={field.options ?? []}
+			placeholder={field.placeholder ?? `Select ${field.label}...`}
+			inputClass="w-100"
+		/>
 	{:else if field.type === 'edtf-interval'}
 		<EdtfIntervalField id={field.name} bind:value />
 	{:else if field.type === 'files'}

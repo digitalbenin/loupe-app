@@ -1,4 +1,8 @@
-import { jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { jsonb, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+
+import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
+
+export const eventTypeEnum = pgEnum('event_type', EVENT_TYPE_VALUES);
 
 export const projects = pgTable('projects', {
 	id: uuid('id').primaryKey(),
@@ -43,7 +47,7 @@ export const events = pgTable('events', {
 		.notNull()
 		.references(() => projects.id, { onDelete: 'cascade' }),
 	title: text('title').notNull(),
-	type: text('type'),
+	type: eventTypeEnum('type').notNull(),
 	dateEdtf: text('date_edtf'),
 	locationStart: text('location_start'),
 	locationEnd: text('location_end'),
