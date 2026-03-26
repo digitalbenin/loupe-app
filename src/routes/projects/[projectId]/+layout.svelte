@@ -2,7 +2,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
+	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseDropdownMenu from '$lib/components/base/BaseDropdownMenu.svelte';
+	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
 	import ProjectSideMenu from '$lib/components/entity-pages/ProjectSideMenu.svelte';
 	import { deleteProjectRecord } from '$lib/entities/actions.js';
@@ -13,6 +15,7 @@
 	let deleteConfirmation = $state('');
 	let deleteError = $state('');
 	let deletingProject = $state(false);
+	let mobileMenuOpen = $state(false);
 
 	const menuItems = [
 		{
@@ -73,6 +76,10 @@
 		deleteError = '';
 	}
 
+	function closeMobileMenu() {
+		mobileMenuOpen = false;
+	}
+
 </script>
 
 <div class="project-shell d-flex flex-column">
@@ -80,19 +87,30 @@
 		<div
 			class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 py-2"
 		>
-			<BaseDropdownMenu
-				items={menuItems}
-				triggerClass="btn btn-sm text-white dropdown-toggle d-flex align-items-center gap-2 border-0 bg-transparent"
-			>
-				{#snippet trigger()}
-					<i class="bi bi-folder2-open"></i> {data.project.title}
-				{/snippet}
-			</BaseDropdownMenu>
+			<div class="d-flex align-items-center justify-content-between gap-2 w-100">
+				<BaseDropdownMenu
+					items={menuItems}
+					triggerClass="btn btn-sm text-white dropdown-toggle d-flex align-items-center gap-2 border-0 bg-transparent"
+				>
+					{#snippet trigger()}
+						<i class="bi bi-folder2-open"></i> {data.project.title}
+					{/snippet}
+				</BaseDropdownMenu>
+
+				<BaseButton
+					class="btn btn-sm btn-outline-light d-md-none"
+					icon="list"
+					text="Menu"
+					onClick={() => {
+						mobileMenuOpen = true;
+					}}
+				/>
+			</div>
 		</div>
 	</header>
 
 	<div class="project-shell__body row g-0 align-items-stretch flex-grow-1">
-		<div class="project-shell__sidebar-column col-12 col-xl-2 mt-0 ms-0 d-flex">
+		<div class="project-shell__sidebar-column col-md-12 col-xl-2 mt-0 ms-0 d-none d-md-flex">
 			<ProjectSideMenu projectId={data.projectId} />
 		</div>
 
@@ -101,6 +119,18 @@
 		</main>
 	</div>
 </div>
+
+<BaseModal bind:isOpen={mobileMenuOpen} size="lg" dialogClass="modal-fullscreen-sm-down">
+	{#snippet header()}
+		<span>Navigation</span>
+	{/snippet}
+
+	{#snippet body()}
+		<ProjectSideMenu projectId={data.projectId} variant="modal" onNavigate={closeMobileMenu} />
+	{/snippet}
+
+	{#snippet actions()}{/snippet}
+</BaseModal>
 
 <style>
 	.project-shell {

@@ -4,7 +4,7 @@
 
 	import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
 
-	let { projectId } = $props();
+	let { projectId, variant = 'sidebar', onNavigate = () => {} } = $props();
 
 	const navEntities = getScopedEntities();
 	const actionItems = $derived([
@@ -35,11 +35,12 @@
 	}
 </script>
 
-<aside class="project-shell__sidebar py-3 ps-3 bg-white border-end border-secondary-subtle w-100">
-	<nav class="card-body d-flex flex-column gap-2 me-3" data-sveltekit-preload-data="hover">
+<aside class={`project-shell__sidebar w-100 ${variant === 'modal' ? 'bg-transparent border-0 p-0' : 'py-3 ps-3 bg-white border-end border-secondary-subtle'}`}>
+	<nav class={`d-flex flex-column gap-2 ${variant === 'modal' ? '' : 'card-body me-3'}`} data-sveltekit-preload-data="hover">
 		<a
 			href={resolve(`/projects/${projectId}`)}
 			class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isProjectHome() ? 'bg-secondary-subtle' : 'bg-white'}`}
+			onclick={onNavigate}
 		>
 			<i class="bi bi-house"></i>
 			<span>Project Home</span>
@@ -50,6 +51,7 @@
 			<a
 				href={resolve(`/projects/${projectId}/${entity}`)}
 				class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isActiveEntity(entity) ? 'bg-secondary-subtle' : 'bg-white'}`}
+				onclick={onNavigate}
 			>
 				<i class={`bi bi-${ENTITY_CONFIG[entity].icon}`}></i>
 				<span>{ENTITY_CONFIG[entity].label}</span>
@@ -62,6 +64,7 @@
 			<a
 				href={resolve(item.path)}
 				class={`btn btn-link text-decoration-none text-start text-black justify-content-start d-flex gap-2 align-items-center ${isActiveAction(item.path) ? 'bg-secondary-subtle' : 'bg-white'}`}
+				onclick={onNavigate}
 			>
 				<i class={`bi bi-${item.icon}`}></i>
 				<span>{item.label}</span>
