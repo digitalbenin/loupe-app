@@ -9,6 +9,8 @@
 	let {
 		field,
 		value = $bindable(),
+		error = '',
+		required = false,
 		selectItems = [],
 		files = [],
 		onFilesSelected = () => {},
@@ -18,10 +20,20 @@
 </script>
 
 <div>
-	<label class="form-label fw-semibold mb-1" for={field.name}>{field.label}</label>
+	<label class="form-label fw-semibold mb-1" for={field.name}>
+		{field.label}{required ? ' *' : ''}
+	</label>
 
 	{#if field.type === 'textarea'}
-		<BaseTextArea id={field.name} rows={3} bind:value customClass="w-100" />
+		<BaseTextArea
+			id={field.name}
+			rows={3}
+			bind:value
+			{required}
+			aria-invalid={Boolean(error)}
+			aria-describedby={error ? `${field.name}-error` : undefined}
+			customClass="w-100"
+		/>
 	{:else if field.type === 'json'}
 		<BaseKeyValueEditor
 			bind:entries={value}
@@ -52,11 +64,18 @@
 	{:else}
 		<BaseInput
 			id={field.name}
+			type={field.inputType ?? (field.type === 'url' ? 'url' : 'text')}
 			bind:value
-			required={field.required}
+			{required}
 			readonly={field.readOnly}
 			disabled={field.readOnly}
+			aria-invalid={Boolean(error)}
+			aria-describedby={error ? `${field.name}-error` : undefined}
 			customClass="w-100"
 		/>
+	{/if}
+
+	{#if error && field.type !== 'edtf-interval'}
+		<div id={`${field.name}-error`} class="small text-danger mt-1">{error}</div>
 	{/if}
 </div>

@@ -26,7 +26,7 @@ export const ENTITY_CONFIG = {
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
 			{ name: 'inventoryNumber', label: 'Inventory Number', type: 'text' },
-			{ name: 'link', label: 'Link', type: 'text' },
+			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url' },
 			{
 				name: 'metadata',
 				label: 'Custom Data',
@@ -118,7 +118,7 @@ export const ENTITY_CONFIG = {
 		listColumns: ['title', 'link', 'updatedAt'],
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
-			{ name: 'link', label: 'Link', type: 'text' },
+			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url' },
 			{ name: 'description', label: 'Description', type: 'textarea' },
 			{ name: 'media', label: 'Media', type: 'files', accept: 'image/*,application/pdf,.pdf' }
 		],

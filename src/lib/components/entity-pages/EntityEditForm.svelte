@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { updateEntityRecord } from '$lib/entities/actions.js';
+	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import { jsonValueToEntries } from './form-utils.js';
@@ -10,16 +11,15 @@
 
 	function getInitialState() {
 		return Object.fromEntries(
-			config.fields
-				.map((f) => {
-					if (f.type === 'files') {
-						return [f.name, (record[f.name] || []).slice()];
-					}
-					return [
-						f.name,
-						f.type === 'json' ? jsonValueToEntries(record[f.name]) : (record[f.name] ?? '')
-					];
-				})
+			config.fields.map((f) => {
+				if (f.type === 'files') {
+					return [f.name, (record[f.name] || []).slice()];
+				}
+				return [
+					f.name,
+					f.type === 'json' ? jsonValueToEntries(record[f.name]) : (record[f.name] ?? '')
+				];
+			})
 		);
 	}
 
@@ -35,6 +35,8 @@
 	let isDirty = $derived(
 		!compareState(formState, originalState) || Object.values(filesByField).flat().length > 0
 	);
+	let validationState = $derived.by(() => validateEntityForm(entity, formState, config));
+	let hasValidationErrors = $derived(validationState.hasErrors);
 	let saving = $state(false);
 	let submitError = $state('');
 
@@ -73,7 +75,7 @@
 
 	async function saveEdits(event) {
 		event?.preventDefault();
-		if (!isDirty) return;
+		if (!isDirty || hasValidationErrors) return;
 
 		submitError = '';
 		saving = true;
@@ -118,6 +120,8 @@
 					<EntityFormField
 						{field}
 						bind:value={formState[field.name]}
+						error={validationState.fieldErrors[field.name] ?? ''}
+						required={isEntityFieldRequired(entity, field.name)}
 						selectItems={selectOptions[field.entity] ?? []}
 						files={filesByField[field.name] ?? []}
 						onFilesSelected={updateFiles}
@@ -132,7 +136,7 @@
 					type="submit"
 					text="Save Changes"
 					loading={saving}
-					disabled={!isDirty}
+					disabled={!isDirty || hasValidationErrors}
 				/>
 			</div>
 		</form>

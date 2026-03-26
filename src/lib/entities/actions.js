@@ -1,4 +1,5 @@
 import { getEntityConfig } from '$lib/config/entities.js';
+import { assertValidEntityForm } from '$lib/entities/validation.js';
 import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 
 import { processAndStoreImages, removeProjectAssets } from '$lib/utils/assets.js';
@@ -44,6 +45,11 @@ function parseJsonField(value, fallback) {
 }
 
 function normalizeOptionalValue(value) {
+	if (typeof value === 'string') {
+		const trimmed = value.trim();
+		return trimmed || null;
+	}
+
 	return value ? value : null;
 }
 
@@ -78,6 +84,8 @@ export async function createEntityRecord(entity, values, files = []) {
 	if (!config || !createHandler) {
 		throw new Error(`Unsupported entity: ${entity}`);
 	}
+
+	assertValidEntityForm(entity, values, config);
 
 	const timestamp = now();
 	const recordId = crypto.randomUUID();
@@ -163,7 +171,10 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 	}
 
 	const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
-	const totalFiles = assignments.reduce((sum, assignment) => sum + (assignment.files?.length ?? 0), 0);
+	const totalFiles = assignments.reduce(
+		(sum, assignment) => sum + (assignment.files?.length ?? 0),
+		0
+	);
 	let completedFiles = 0;
 
 	const imported = [];
@@ -287,6 +298,8 @@ export async function updateEntityRecord(entity, id, values, files = []) {
 	if (!config) {
 		throw new Error(`Unsupported entity: ${entity}`);
 	}
+
+	assertValidEntityForm(entity, values, config);
 
 	const timestamp = now();
 	const projectId = config.projectScoped ? values.projectId : null;

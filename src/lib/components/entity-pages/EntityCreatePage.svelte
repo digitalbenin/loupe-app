@@ -4,6 +4,7 @@
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { createEntityRecord } from '$lib/entities/actions.js';
+	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
@@ -15,7 +16,9 @@
 		return Object.fromEntries(
 			[['projectId', data.projectId]].concat(
 				data.config.fields
-					.filter((field) => field.type !== 'files' && field.name !== 'id' && field.name !== 'projectId')
+					.filter(
+						(field) => field.type !== 'files' && field.name !== 'id' && field.name !== 'projectId'
+					)
 					.map((field) => [field.name, field.type === 'json' ? jsonValueToEntries(null) : ''])
 			)
 		);
@@ -23,6 +26,8 @@
 
 	let formState = $state(createInitialState());
 	let filesByField = $state({});
+	let validationState = $derived.by(() => validateEntityForm(data.entity, formState, data.config));
+	let hasValidationErrors = $derived(validationState.hasErrors);
 	let saving = $state(false);
 	let submitError = $state('');
 
@@ -49,6 +54,10 @@
 
 	async function submitForm(event) {
 		event.preventDefault();
+		if (hasValidationErrors || saving) {
+			return;
+		}
+
 		submitError = '';
 		saving = true;
 
@@ -94,6 +103,8 @@
 			<EntityFormField
 				{field}
 				bind:value={formState[field.name]}
+				error={validationState.fieldErrors[field.name] ?? ''}
+				required={isEntityFieldRequired(data.entity, field.name)}
 				selectItems={data.selectOptions[field.entity] ?? []}
 				files={filesByField[field.name] ?? []}
 				onFilesSelected={updateFiles}
@@ -107,7 +118,7 @@
 				icon="floppy"
 				text={saving ? `Saving ${data.config.singular}...` : `Create ${data.config.singular}`}
 				type="submit"
-				disabled={saving}
+				disabled={saving || hasValidationErrors}
 				loading={saving}
 			/>
 		</div>

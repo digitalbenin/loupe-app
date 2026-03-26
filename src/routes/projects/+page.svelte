@@ -7,15 +7,20 @@
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
 	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
+	import { getEntityConfig } from '$lib/config/entities.js';
 	import { createEntityRecord, deleteProjectRecord } from '$lib/entities/actions.js';
+	import { validateEntityForm } from '$lib/entities/validation.js';
 
 	let { data } = $props();
+	const projectConfig = getEntityConfig('projects');
 
 	let createModalOpen = $state(false);
 	let formState = $state({
 		title: '',
 		description: ''
 	});
+	let validationState = $derived.by(() => validateEntityForm('projects', formState, projectConfig));
+	let hasValidationErrors = $derived(validationState.hasErrors);
 	let saving = $state(false);
 	let submitError = $state('');
 	let deleteDialogOpen = $state(false);
@@ -56,7 +61,6 @@
 	}
 
 	function resetDeleteDialog() {
-
 		deleteDialogOpen = false;
 		projectPendingDelete = null;
 		deleteConfirmation = '';
@@ -64,7 +68,11 @@
 	}
 
 	async function handleDeleteProject() {
-		if (!projectPendingDelete || deleteConfirmation.trim() !== projectPendingDelete.title || deletingProject) {
+		if (
+			!projectPendingDelete ||
+			deleteConfirmation.trim() !== projectPendingDelete.title ||
+			deletingProject
+		) {
 			return;
 		}
 
@@ -84,6 +92,10 @@
 
 	async function submitForm(event) {
 		event.preventDefault();
+		if (hasValidationErrors || saving) {
+			return;
+		}
+
 		submitError = '';
 		saving = true;
 
@@ -185,13 +197,16 @@
 			{/if}
 
 			<div>
-				<label class="form-label fw-semibold" for="project-title">Title</label>
+				<label class="form-label fw-semibold" for="project-title">Title *</label>
 				<BaseInput
 					id="project-title"
 					bind:value={formState.title}
-					required
+					required={true}
 					customClass="w-100"
 				/>
+				{#if validationState.fieldErrors.title}
+					<div class="small text-danger mt-1">{validationState.fieldErrors.title}</div>
+				{/if}
 			</div>
 
 			<div>
@@ -218,7 +233,7 @@
 			text={saving ? 'Saving...' : 'Create project'}
 			type="submit"
 			form="create-project-form"
-			disabled={saving}
+			disabled={saving || hasValidationErrors}
 			loading={saving}
 		/>
 	{/snippet}

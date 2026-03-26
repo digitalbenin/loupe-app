@@ -5,17 +5,27 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import { getEntityConfig } from '$lib/config/entities.js';
 	import { createEntityRecord } from '$lib/entities/actions.js';
+	import { validateEntityForm } from '$lib/entities/validation.js';
+
+	const projectConfig = getEntityConfig('projects');
 
 	let formState = $state({
 		title: '',
 		description: ''
 	});
+	let validationState = $derived.by(() => validateEntityForm('projects', formState, projectConfig));
+	let hasValidationErrors = $derived(validationState.hasErrors);
 	let saving = $state(false);
 	let submitError = $state('');
 
 	async function submitForm(event) {
 		event.preventDefault();
+		if (hasValidationErrors || saving) {
+			return;
+		}
+
 		submitError = '';
 		saving = true;
 
@@ -63,8 +73,11 @@
 		{/if}
 
 		<div>
-			<label class="form-label fw-semibold" for="title">Title</label>
-			<BaseInput id="title" bind:value={formState.title} required customClass="w-100" />
+			<label class="form-label fw-semibold" for="title">Title *</label>
+			<BaseInput id="title" bind:value={formState.title} required={true} customClass="w-100" />
+			{#if validationState.fieldErrors.title}
+				<div class="small text-danger mt-1">{validationState.fieldErrors.title}</div>
+			{/if}
 		</div>
 
 		<div>
@@ -82,7 +95,7 @@
 				icon="floppy"
 				text={saving ? 'Saving...' : 'Create project'}
 				type="submit"
-				disabled={saving}
+				disabled={saving || hasValidationErrors}
 				loading={saving}
 			/>
 		</div>
