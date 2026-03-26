@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { updateEntityRecord } from '$lib/entities/actions.js';
+	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import { jsonValueToEntries } from './form-utils.js';
 
@@ -54,6 +55,14 @@
 		filesByField[name] = (filesByField[name] || []).filter((_, itemIndex) => itemIndex !== index);
 	}
 
+	function normalizeSpecialFields() {
+		for (const field of config.fields) {
+			if (field.type === 'edtf-interval') {
+				formState[field.name] = normalizeEdtfValue(formState[field.name]) ?? '';
+			}
+		}
+	}
+
 	$effect(() => {
 		const newState = getInitialState();
 		if (!compareState(originalState, newState)) {
@@ -70,6 +79,8 @@
 		saving = true;
 
 		try {
+			normalizeSpecialFields();
+
 			if (config.projectScoped) {
 				formState.projectId = projectId;
 			}

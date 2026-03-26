@@ -3,8 +3,8 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import { createEntityRecord } from '$lib/entities/actions.js';
+	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
 	import { jsonValueToEntries } from './form-utils.js';
@@ -39,12 +39,21 @@
 		filesByField[name] = (filesByField[name] || []).filter((_, itemIndex) => itemIndex !== index);
 	}
 
+	function normalizeSpecialFields() {
+		for (const field of data.config.fields) {
+			if (field.type === 'edtf-interval') {
+				formState[field.name] = normalizeEdtfValue(formState[field.name]) ?? '';
+			}
+		}
+	}
+
 	async function submitForm(event) {
 		event.preventDefault();
 		submitError = '';
 		saving = true;
 
 		try {
+			normalizeSpecialFields();
 			const allFiles = Object.values(filesByField).flat();
 			const record = await createEntityRecord(data.entity, formState, allFiles);
 			await goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`));

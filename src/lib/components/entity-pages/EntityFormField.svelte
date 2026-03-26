@@ -3,6 +3,7 @@
 	import BaseKeyValueEditor from '$lib/components/base/BaseKeyValueEditor.svelte';
 	import BaseSelect from '$lib/components/base/BaseSelect.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import EdtfIntervalField from './EdtfIntervalField.svelte';
 	import EntityMediaField from './EntityMediaField.svelte';
 
 	let {
@@ -36,6 +37,8 @@
 			placeholder={`Select ${field.label}...`}
 			inputClass="w-100"
 		/>
+	{:else if field.type === 'edtf-interval'}
+		<EdtfIntervalField id={field.name} bind:value />
 	{:else if field.type === 'files'}
 		<EntityMediaField
 			id={field.name}

@@ -83,7 +83,7 @@ export const ENTITY_CONFIG = {
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
 			{ name: 'type', label: 'Type', type: 'text' },
-			{ name: 'dateEdtf', label: 'EDTF Date', type: 'text' },
+			{ name: 'dateEdtf', label: 'EDTF Date', type: 'edtf-interval' },
 			{ name: 'locationStart', label: 'Start Location', type: 'text' },
 			{ name: 'locationEnd', label: 'End Location', type: 'text' },
 			{ name: 'description', label: 'Description', type: 'textarea' },

@@ -19,7 +19,7 @@
 </script>
 
 <div
-	class={`d-flex ${labelPosition === 'top' ? 'flex-column' : 'align-items-center'} gap-2 ${customClass}`}
+	class={`d-flex ${labelPosition === 'top' ? 'flex-column' : 'align-items-center'} gap-0 ${customClass}`}
 	style={customStyle + ' width: fit-content;'}
 >
 	{#if label && (labelPosition === 'left' || labelPosition === 'top')}

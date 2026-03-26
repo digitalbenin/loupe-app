@@ -1,4 +1,5 @@
 import { getEntityConfig } from '$lib/config/entities.js';
+import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 
 import { processAndStoreImages, removeProjectAssets } from '$lib/utils/assets.js';
 import { createActor } from '$lib/utils/actors.js';
@@ -54,6 +55,22 @@ function normalizeIdArray(value) {
 	return Array.from(new Set(value.filter(Boolean)));
 }
 
+function normalizeFieldValue(field, value) {
+	if (field.type === 'json') {
+		return parseJsonField(value, {});
+	}
+
+	if (field.type === 'entity-select') {
+		return normalizeOptionalValue(value);
+	}
+
+	if (field.type === 'edtf-interval') {
+		return normalizeEdtfValue(value);
+	}
+
+	return normalizeOptionalValue(value);
+}
+
 export async function createEntityRecord(entity, values, files = []) {
 	const config = getEntityConfig(entity);
 	const createHandler = createHandlers[entity];
@@ -80,17 +97,7 @@ export async function createEntityRecord(entity, values, files = []) {
 			continue;
 		}
 
-		if (field.type === 'json') {
-			payload[field.name] = parseJsonField(values[field.name], {});
-			continue;
-		}
-
-		if (field.type === 'entity-select') {
-			payload[field.name] = normalizeOptionalValue(values[field.name]);
-			continue;
-		}
-
-		payload[field.name] = normalizeOptionalValue(values[field.name]);
+		payload[field.name] = normalizeFieldValue(field, values[field.name]);
 	}
 
 	if (files.length && projectId) {
@@ -296,11 +303,7 @@ export async function updateEntityRecord(entity, id, values, files = []) {
 		}
 
 		if (field.name in values) {
-			if (field.type === 'json') {
-				payload[field.name] = parseJsonField(values[field.name], {});
-			} else {
-				payload[field.name] = normalizeOptionalValue(values[field.name]);
-			}
+			payload[field.name] = normalizeFieldValue(field, values[field.name]);
 		}
 	}
 

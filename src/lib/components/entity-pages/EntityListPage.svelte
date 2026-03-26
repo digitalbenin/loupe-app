@@ -5,6 +5,7 @@
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
+	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityListTable from './EntityListTable.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
@@ -20,10 +21,9 @@
 	const fieldLabels = $derived(
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.label]))
 	);
-
-	if (typeof window !== 'undefined') {
-		console.log(`${data.entity} list records`, data.records);
-	}
+	const fieldTypes = $derived(
+		Object.fromEntries(data.config.fields.map((field) => [field.name, field.type]))
+	);
 
 	function buildPageHref(nextPage) {
 		const targetPage = Math.max(1, nextPage);
@@ -45,9 +45,13 @@
 		);
 	}
 
-	function formatValue(value) {
+	function formatValue(value, column) {
 		if (value == null || value === '') {
 			return '—';
+		}
+
+		if (fieldTypes[column] === 'edtf-interval') {
+			return formatEdtfValueForDisplay(value);
 		}
 
 		if (value instanceof Date) {
