@@ -8,6 +8,14 @@
 	let isImage = $state(false);
 	let isPdf = $state(false);
 
+	function getIconClass() {
+		if (isPdf) {
+			return 'bi bi-file-earmark-pdf text-danger';
+		}
+
+		return 'bi bi-image text-body-secondary opacity-25';
+	}
+
 	function isImagePath(path) {
 		return /\.(avif|png|jpe?g|gif|webp)$/i.test(String(path ?? ''));
 	}
@@ -63,6 +71,6 @@
 		class="d-flex align-items-center justify-content-center rounded border bg-body-tertiary text-body-tertiary-emphasis flex-shrink-0"
 		style={`width: ${size}px; height: ${size}px;`}
 	>
-		<i class={isPdf ? 'bi bi-file-earmark-pdf' : 'bi bi-image'}></i>
+		<i class={getIconClass()} aria-hidden="true"></i>
 	</div>
 {/if}
