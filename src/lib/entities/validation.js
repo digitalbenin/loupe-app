@@ -46,6 +46,27 @@ function hasTextContent(value) {
 	return toTrimmedString(value).length > 0;
 }
 
+function toUrlList(value) {
+	if (Array.isArray(value)) {
+		return value.map((entry) => toTrimmedString(entry)).filter(Boolean);
+	}
+
+	if (typeof value === 'string') {
+		return value
+			.split(/\r?\n/)
+			.map((entry) => entry.trim())
+			.filter(Boolean);
+	}
+
+	if (value && typeof value === 'object') {
+		return Object.values(value)
+			.map((entry) => toTrimmedString(entry))
+			.filter(Boolean);
+	}
+
+	return [];
+}
+
 function isUrlField(field) {
 	return field.type === 'url' || field.inputType === 'url' || field.validation === 'url';
 }
@@ -123,6 +144,29 @@ function createFieldSchema(entity, field) {
 				ctx.addIssue({
 					code: 'custom',
 					message: 'Choose a valid option.'
+				});
+			}
+		});
+	}
+
+	if (field.type === 'url-list') {
+		return z.any().superRefine((value, ctx) => {
+			const urlList = toUrlList(value);
+
+			if (required && !urlList.length) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'This field is required.'
+				});
+				return;
+			}
+
+			const hasInvalidUrl = urlList.some((entry) => !URL.canParse(entry));
+
+			if (hasInvalidUrl) {
+				ctx.addIssue({
+					code: 'custom',
+					message: 'Enter one valid URL per line.'
 				});
 			}
 		});

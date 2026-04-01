@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS objects (
   id uuid PRIMARY KEY,
   project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   title text NOT NULL,
+	collection text,
   inventory_number text,
   link text,
   metadata jsonb,
@@ -70,6 +71,7 @@ CREATE TABLE IF NOT EXISTS "references" (
   link text,
   description text,
   media jsonb,
+	import_media jsonb,
   created_at text NOT NULL,
   updated_at text NOT NULL
 );
@@ -79,7 +81,9 @@ CREATE TABLE IF NOT EXISTS object_events (
   project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   object_ids jsonb NOT NULL,
   event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-  actor_ids jsonb,
+	source_actor_ids jsonb,
+	target_actor_ids jsonb,
+	intermediate_actor_ids jsonb,
   reference_ids jsonb,
   notes text,
   created_at text NOT NULL,
@@ -128,19 +132,59 @@ async function createClient() {
 	}
 
 	try {
+		await client.exec('ALTER TABLE "references" ADD COLUMN import_media jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec('ALTER TABLE objects ADD COLUMN collection text;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec(`
+	      UPDATE actors
+	      SET links = COALESCE(
+	        (
+	          SELECT jsonb_agg(value ORDER BY key)
+	          FROM jsonb_each_text(links)
+	        ),
+	        '[]'::jsonb
+	      )
+	      WHERE links IS NOT NULL AND jsonb_typeof(links) = 'object';
+	    `);
+	} catch (e) {
+		// Ignore if links is already stored as an array or the table does not exist yet
+	}
+
+	try {
 		await client.exec('ALTER TABLE object_events ADD COLUMN object_ids jsonb;');
 	} catch (e) {
 		// Ignore if column already exists
 	}
 
 	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN actor_ids jsonb;');
+		await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
 	} catch (e) {
 		// Ignore if column already exists
 	}
 
 	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
+		await client.exec('ALTER TABLE object_events ADD COLUMN source_actor_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN target_actor_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN intermediate_actor_ids jsonb;');
 	} catch (e) {
 		// Ignore if column already exists
 	}
@@ -157,15 +201,52 @@ async function createClient() {
 
 	try {
 		await client.exec(`
-      UPDATE object_events
-      SET actor_ids = CASE
-        WHEN actor_id IS NOT NULL THEN jsonb_build_array(actor_id)
-        ELSE '[]'::jsonb
-      END
-      WHERE actor_ids IS NULL;
+	      UPDATE object_events
+	      SET intermediate_actor_ids = actor_ids
+	      WHERE intermediate_actor_ids IS NULL AND actor_ids IS NOT NULL;
     `);
 	} catch (e) {
+		// Ignore if legacy actor_ids column doesn't exist
+	}
+
+	try {
+		await client.exec(`
+	      UPDATE object_events
+	      SET intermediate_actor_ids = jsonb_build_array(actor_id)
+	      WHERE intermediate_actor_ids IS NULL AND actor_id IS NOT NULL;
+	    `);
+	} catch (e) {
 		// Ignore if legacy actor_id column doesn't exist
+	}
+
+	try {
+		await client.exec(`
+	      UPDATE object_events
+	      SET source_actor_ids = '[]'::jsonb
+	      WHERE source_actor_ids IS NULL;
+	    `);
+	} catch (e) {
+		// Ignore if the new column does not exist yet
+	}
+
+	try {
+		await client.exec(`
+	      UPDATE object_events
+	      SET target_actor_ids = '[]'::jsonb
+	      WHERE target_actor_ids IS NULL;
+	    `);
+	} catch (e) {
+		// Ignore if the new column does not exist yet
+	}
+
+	try {
+		await client.exec(`
+	      UPDATE object_events
+	      SET intermediate_actor_ids = '[]'::jsonb
+	      WHERE intermediate_actor_ids IS NULL;
+	    `);
+	} catch (e) {
+		// Ignore if the new column does not exist yet
 	}
 
 	try {

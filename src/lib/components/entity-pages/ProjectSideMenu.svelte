@@ -10,7 +10,7 @@
 	const actionItems = $derived([
 		{
 			key: 'entities',
-			label: 'Import objects',
+			label: 'Import entities',
 			icon: 'boxes',
 			path: `/projects/${projectId}/actions/entities`
 		},

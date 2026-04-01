@@ -24,9 +24,10 @@ export const ENTITY_CONFIG = {
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Object',
-		listColumns: ['title', 'inventoryNumber', 'link', 'updatedAt'],
+		listColumns: ['title', 'collection', 'inventoryNumber', 'link', 'updatedAt'],
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
+			{ name: 'collection', label: 'Collection', type: 'text' },
 			{ name: 'inventoryNumber', label: 'Inventory Number', type: 'text' },
 			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url' },
 			{
@@ -40,6 +41,7 @@ export const ENTITY_CONFIG = {
 		],
 		detailFields: [
 			'title',
+			'collection',
 			'inventoryNumber',
 			'link',
 			'metadata',
@@ -65,10 +67,8 @@ export const ENTITY_CONFIG = {
 			{
 				name: 'links',
 				label: 'Links',
-				type: 'json',
-				keyLabel: 'Label',
-				valueLabel: 'URL',
-				valueType: 'url'
+				type: 'url-list',
+				placeholder: 'https://example.org\nhttps://example.com/profile'
 			}
 		],
 		detailFields: ['name', 'description', 'viafId', 'wikidataId', 'links', 'createdAt', 'updatedAt']

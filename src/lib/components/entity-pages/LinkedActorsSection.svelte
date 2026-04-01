@@ -28,6 +28,9 @@
 							/>
 						</div>
 						<div>
+							<span class="fw-semibold">Roles:</span> {actor.roles?.length ? actor.roles.join(', ') : '—'}
+						</div>
+						<div>
 							<span class="fw-semibold">Objects:</span>
 							<div class="d-flex flex-wrap gap-2 mt-1">
 								{#if actor.objects?.length}

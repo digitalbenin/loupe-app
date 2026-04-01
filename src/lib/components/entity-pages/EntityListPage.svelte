@@ -7,23 +7,40 @@
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
 	import { getFieldOptionLabel } from '$lib/config/entities.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
+	import DeleteEntitiesDialog from './DeleteEntitiesDialog.svelte';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
+	import EntityListBulkActions from './EntityListBulkActions.svelte';
 	import EntityListTable from './EntityListTable.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
-	import { deleteEntityRecord } from '$lib/entities/actions.js';
+	import { deleteEntityRecord, deleteEntityRecords } from '$lib/entities/actions.js';
 
 	let { data } = $props();
 
 	let isDeleting = $state(false);
+	let isBulkDeleting = $state(false);
 	let recordToDelete = $state(null);
+	let selectedIds = $state([]);
+	let bulkDeleteIds = $state([]);
 	let showDeleteDialog = $state(false);
+	let showBulkDeleteDialog = $state(false);
 	let deleteError = $state('');
+	let bulkDeleteError = $state('');
 
 	const fieldLabels = $derived(
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.label]))
 	);
 	const fieldTypes = $derived(
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.type]))
+	);
+	const recordIds = $derived(data.records.map((record) => record.id));
+	const selectableRecordIds = $derived(new Set(recordIds));
+	const visibleSelectedIds = $derived(selectedIds.filter((id) => selectableRecordIds.has(id)));
+	const selectedCount = $derived(visibleSelectedIds.length);
+	const allSelected = $derived(
+		Boolean(recordIds.length) && visibleSelectedIds.length === recordIds.length
+	);
+	const someSelected = $derived(
+		visibleSelectedIds.length > 0 && visibleSelectedIds.length < recordIds.length
 	);
 
 	function buildPageHref(nextPage) {
@@ -86,6 +103,7 @@
 
 		try {
 			await deleteEntityRecord(data.entity, recordToDelete.id);
+			selectedIds = selectedIds.filter((id) => id !== recordToDelete.id);
 			await invalidateAll();
 			showDeleteDialog = false;
 			recordToDelete = null;
@@ -96,20 +114,62 @@
 		}
 	}
 
+	async function handleBulkDelete() {
+		if (!bulkDeleteIds.length) return;
+		isBulkDeleting = true;
+		bulkDeleteError = '';
+
+		try {
+			await deleteEntityRecords(data.entity, bulkDeleteIds);
+			selectedIds = [];
+			await invalidateAll();
+			showBulkDeleteDialog = false;
+			bulkDeleteIds = [];
+		} catch (error) {
+			bulkDeleteError = error.message || String(error);
+			await invalidateAll();
+		} finally {
+			isBulkDeleting = false;
+		}
+	}
+
 	function promptDelete(record) {
 		deleteError = '';
 		recordToDelete = record;
 		showDeleteDialog = true;
 	}
 
+	function promptBulkDelete() {
+		if (!visibleSelectedIds.length) return;
+		bulkDeleteError = '';
+		bulkDeleteIds = [...visibleSelectedIds];
+		showBulkDeleteDialog = true;
+	}
+
 	function handleOpen(record) {
 		goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`));
+	}
+
+	function handleToggleRecord(recordId, checked) {
+		selectedIds = checked
+			? Array.from(new Set([...selectedIds, recordId]))
+			: selectedIds.filter((id) => id !== recordId);
+	}
+
+	function handleToggleAll(checked) {
+		selectedIds = checked ? [...recordIds] : [];
 	}
 
 	function handleCancelDelete() {
 		deleteError = '';
 		recordToDelete = null;
 		showDeleteDialog = false;
+	}
+
+	function handleCancelBulkDelete() {
+		bulkDeleteError = '';
+		bulkDeleteIds = [];
+		showBulkDeleteDialog = false;
 	}
 </script>
 
@@ -138,6 +198,16 @@
 		</div>
 	</div>
 {:else}
+	{#if selectedCount > 0}
+		<EntityListBulkActions
+			selectedCount={selectedCount}
+			singularLabel={data.config.singular.toLowerCase()}
+			pluralLabel={data.config.label.toLowerCase()}
+			disabled={isBulkDeleting}
+			onDelete={promptBulkDelete}
+		/>
+	{/if}
+
 	<EntityListTable
 		records={data.records}
 		listColumns={data.config.listColumns}
@@ -145,6 +215,11 @@
 		{formatValue}
 		titleField={data.config.titleField}
 		showMediaPreview={data.config.fields.some((field) => field.name === 'media')}
+		selectedIds={visibleSelectedIds}
+		{allSelected}
+		{someSelected}
+		onToggleRecord={handleToggleRecord}
+		onToggleAll={handleToggleAll}
 		onOpen={handleOpen}
 		onDelete={promptDelete}
 	/>
@@ -177,4 +252,15 @@
 	error={deleteError}
 	onConfirm={handleDelete}
 	onCancel={handleCancelDelete}
+/>
+
+<DeleteEntitiesDialog
+	bind:open={showBulkDeleteDialog}
+	count={bulkDeleteIds.length}
+	singular={data.config.singular}
+	plural={data.config.label}
+	loading={isBulkDeleting}
+	error={bulkDeleteError}
+	onConfirm={handleBulkDelete}
+	onCancel={handleCancelBulkDelete}
 />

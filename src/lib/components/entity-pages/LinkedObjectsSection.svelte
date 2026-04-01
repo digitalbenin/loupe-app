@@ -1,6 +1,7 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityMentionLink from './EntityMentionLink.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
@@ -14,6 +15,14 @@
 	let selectedLink = $state(null);
 	let deleteError = $state('');
 	let deleting = $state(false);
+
+	function getActorGroups(link) {
+		return OBJECT_EVENT_ACTOR_ROLES.map((role) => ({
+			key: role.key,
+			label: role.label,
+			actors: Array.isArray(link?.[role.actorsField]) ? link[role.actorsField] : []
+		})).filter((actorGroup) => actorGroup.actors.length > 0);
+	}
 
 	function promptEdit(link) {
 		selectedLink = link;
@@ -71,6 +80,7 @@
 					</thead>
 					<tbody>
 						{#each linkedObjects as link (link.id)}
+							{@const actorGroups = getActorGroups(link)}
 							<tr>
 								<td>
 									<div class="d-flex flex-column align-items-start gap-1">
@@ -85,9 +95,14 @@
 								</td>
 								<td>
 									<div class="d-flex flex-column align-items-start gap-1">
-										{#if link.actors?.length}
-											{#each link.actors as actor (`${link.id}-${actor.id}`)}
-												<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
+										{#if actorGroups.length}
+											{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
+												<div class="d-flex flex-column align-items-start gap-1">
+													<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+													{#each actorGroup.actors as actor (`${link.id}-${actorGroup.key}-${actor.id}`)}
+														<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
+													{/each}
+												</div>
 											{/each}
 										{:else}
 											<span>—</span>

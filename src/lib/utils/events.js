@@ -1,5 +1,7 @@
 import { createRecord, getRecordById, getRelatedRecords, listRecords } from '$lib/db/queries.js';
 
+import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
+
 import { wrapDbCall } from './db-utils.js';
 
 export function listEvents(projectId, options = {}) {
@@ -21,11 +23,13 @@ export function getEventLinkedData(id, projectId) {
 		const referenceMap = new Map();
 
 		for (const link of linkedObjects) {
-				for (const actorEntry of link.actors ?? []) {
+			for (const actorGroup of link.actorGroups ?? []) {
+				for (const actorEntry of actorGroup.actors ?? []) {
 					if (!actorMap.has(actorEntry.id)) {
 						actorMap.set(actorEntry.id, {
 							actorId: actorEntry.id,
 							actorName: actorEntry.name,
+							roles: [],
 							objects: [],
 							references: [],
 							notes: []
@@ -33,6 +37,10 @@ export function getEventLinkedData(id, projectId) {
 					}
 
 					const actor = actorMap.get(actorEntry.id);
+
+					if (!actor.roles.includes(actorGroup.label)) {
+						actor.roles.push(actorGroup.label);
+					}
 
 					for (const objectEntry of link.objects ?? []) {
 						if (!actor.objects.some((object) => object.id === objectEntry.id)) {
@@ -50,6 +58,7 @@ export function getEventLinkedData(id, projectId) {
 						actor.notes.push(link.notes);
 					}
 				}
+			}
 
 			for (const referenceEntry of link.references ?? []) {
 				if (!referenceMap.has(referenceEntry.id)) {
@@ -57,7 +66,11 @@ export function getEventLinkedData(id, projectId) {
 						referenceId: referenceEntry.id,
 						referenceTitle: referenceEntry.title,
 						objects: [],
-						actors: [],
+						actorGroups: OBJECT_EVENT_ACTOR_ROLES.map((role) => ({
+							key: role.key,
+							label: role.label,
+							actors: []
+						})),
 						notes: []
 					});
 				}
@@ -70,9 +83,15 @@ export function getEventLinkedData(id, projectId) {
 					}
 				}
 
-				for (const actorEntry of link.actors ?? []) {
-					if (!reference.actors.some((actor) => actor.id === actorEntry.id)) {
-						reference.actors.push({ id: actorEntry.id, name: actorEntry.name });
+				for (const actorGroup of link.actorGroups ?? []) {
+					const referenceActorGroup = reference.actorGroups.find(
+						(group) => group.key === actorGroup.key
+					);
+
+					for (const actorEntry of actorGroup.actors ?? []) {
+						if (!referenceActorGroup.actors.some((actor) => actor.id === actorEntry.id)) {
+							referenceActorGroup.actors.push({ id: actorEntry.id, name: actorEntry.name });
+						}
 					}
 				}
 

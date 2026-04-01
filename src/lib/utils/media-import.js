@@ -5,6 +5,7 @@ const SUPPORTED_EXTENSIONS = new Set([
 	'avif',
 	'gif',
 	'webp',
+	'pdf',
 	'mp4',
 	'webm',
 	'ogg',
@@ -16,6 +17,37 @@ const SUPPORTED_EXTENSIONS = new Set([
 	'aac',
 	'flac'
 ]);
+
+export const MEDIA_IMPORT_ENTITIES = ['objects', 'references'];
+
+const MEDIA_IMPORT_ENTITY_CONFIG = {
+	objects: {
+		recordLabel: 'object',
+		getPrimaryCandidates(record) {
+			return record.inventoryNumber
+				? [
+					{
+						value: record.inventoryNumber,
+						type: 'inventoryNumber'
+					}
+				]
+				: [];
+		}
+	},
+	references: {
+		recordLabel: 'reference',
+		getPrimaryCandidates(record) {
+			return record.title
+				? [
+					{
+						value: record.title,
+						type: 'title'
+					}
+				]
+				: [];
+		}
+	}
+};
 
 function normalizeValue(value) {
 	return String(value ?? '')
@@ -81,17 +113,10 @@ function fileMatchesCandidate(file, candidate) {
 	return matchableNames.some((fileName) => matchesCandidate(fileName, candidate));
 }
 
-function buildObjectCandidates(object) {
+function buildImportMediaCandidates(record) {
 	const candidates = [];
 
-	if (object.inventoryNumber) {
-		candidates.push({
-			value: object.inventoryNumber,
-			type: 'inventoryNumber'
-		});
-	}
-
-	for (const entry of object.importMedia ?? []) {
+	for (const entry of record.importMedia ?? []) {
 		const baseName = getBaseName(entry);
 		const stem = stripExtension(baseName);
 
@@ -119,13 +144,69 @@ function buildObjectCandidates(object) {
 	return deduped;
 }
 
-export function analyzeObjectMediaImport(files, objects) {
-	const objectIndex = objects.map((object) => ({
-		object,
-		candidates: buildObjectCandidates(object)
-	}));
+function buildRecordCandidates(entity, record) {
+	const config = MEDIA_IMPORT_ENTITY_CONFIG[entity];
 
-	const readyByObject = new Map();
+	if (!config) {
+		throw new Error(`Unsupported media import entity: ${entity}`);
+	}
+
+	return [...config.getPrimaryCandidates(record), ...buildImportMediaCandidates(record)];
+}
+
+function buildRecordIndex(entity, records) {
+	return records.map((record) => ({
+		record,
+		candidates: buildRecordCandidates(entity, record)
+	}));
+}
+
+function getNoMatchReason(entityKeys) {
+	const labels = entityKeys
+		.map((entity) => MEDIA_IMPORT_ENTITY_CONFIG[entity]?.recordLabel)
+		.filter(Boolean);
+
+	if (!labels.length) {
+		return 'No exact match in import identifiers';
+	}
+
+	if (labels.length === 1) {
+		return `No exact match in ${labels[0]} import identifiers`;
+	}
+
+	return `No exact match in ${labels.join(' or ')} import identifiers`;
+}
+
+function addReadyMatch(readyByEntity, entity, match, file) {
+	const existing = readyByEntity[entity].get(match.record.id) ?? {
+		record: match.record,
+		files: []
+	};
+
+	existing.files.push({
+		file,
+		matchedBy: match.matchedCandidates
+	});
+
+	readyByEntity[entity].set(match.record.id, existing);
+}
+
+function finalizeEntityAnalysis(entity, readyMap) {
+	const readyRecords = Array.from(readyMap.values()).sort((left, right) =>
+		(left.record.title || left.record.name || left.record.id).localeCompare(
+			right.record.title || right.record.name || right.record.id
+		)
+	);
+
+	return {
+		entity,
+		readyRecords,
+		readyFileCount: readyRecords.reduce((sum, entry) => sum + entry.files.length, 0)
+	};
+}
+
+function analyzeFilesAgainstEntities(files, recordIndexByEntity, entityKeys) {
+	const readyByEntity = Object.fromEntries(entityKeys.map((entity) => [entity, new Map()]));
 	const droppedFiles = [];
 
 	for (const file of files) {
@@ -137,51 +218,91 @@ export function analyzeObjectMediaImport(files, objects) {
 			continue;
 		}
 
-		const matches = [];
+		let matchedEntityCount = 0;
 
-		for (const entry of objectIndex) {
-			const matchedCandidates = entry.candidates.filter((candidate) =>
-				fileMatchesCandidate(file, candidate.value)
-			);
+		for (const entity of entityKeys) {
+			const matches = [];
 
-			if (matchedCandidates.length) {
-				matches.push({
-					object: entry.object,
-					matchedCandidates
-				});
+			for (const entry of recordIndexByEntity[entity] ?? []) {
+				const matchedCandidates = entry.candidates.filter((candidate) =>
+					fileMatchesCandidate(file, candidate.value)
+				);
+
+				if (matchedCandidates.length) {
+					matches.push({
+						record: entry.record,
+						matchedCandidates
+					});
+				}
 			}
+
+			if (!matches.length) {
+				continue;
+			}
+
+			matchedEntityCount += 1;
+			addReadyMatch(readyByEntity, entity, matches[0], file);
 		}
 
-		if (matches.length === 0) {
+		if (!matchedEntityCount) {
 			droppedFiles.push({
 				file,
-				reason: 'No exact match in inventory number or importMedia'
+				reason: getNoMatchReason(entityKeys)
 			});
-			continue;
 		}
-
-		const match = matches[0];
-		const existing = readyByObject.get(match.object.id) ?? {
-			object: match.object,
-			files: []
-		};
-
-		existing.files.push({
-			file,
-			matchedBy: match.matchedCandidates
-		});
-
-		readyByObject.set(match.object.id, existing);
 	}
 
-	const readyObjects = Array.from(readyByObject.values()).sort((left, right) =>
-		left.object.title.localeCompare(right.object.title)
+	return {
+		readyByEntity,
+		droppedFiles
+	};
+}
+
+export function analyzeEntityMediaImport(entity, files, records) {
+	const config = MEDIA_IMPORT_ENTITY_CONFIG[entity];
+
+	if (!config) {
+		throw new Error(`Unsupported media import entity: ${entity}`);
+	}
+
+	const { readyByEntity, droppedFiles } = analyzeFilesAgainstEntities(
+		files,
+		{ [entity]: buildRecordIndex(entity, records) },
+		[entity]
+	);
+	const result = finalizeEntityAnalysis(entity, readyByEntity[entity]);
+
+	return {
+		...result,
+		droppedFiles,
+		droppedFileCount: droppedFiles.length
+	};
+}
+
+export function analyzeProjectMediaImport(files, recordsByEntity = {}) {
+	const recordIndexByEntity = Object.fromEntries(
+		MEDIA_IMPORT_ENTITIES.map((entity) => [entity, buildRecordIndex(entity, recordsByEntity[entity] ?? [])])
+	);
+	const { readyByEntity, droppedFiles } = analyzeFilesAgainstEntities(
+		files,
+		recordIndexByEntity,
+		MEDIA_IMPORT_ENTITIES
+	);
+	const entities = Object.fromEntries(
+		MEDIA_IMPORT_ENTITIES.map((entity) => [entity, finalizeEntityAnalysis(entity, readyByEntity[entity])])
 	);
 
 	return {
-		readyObjects,
+		entities,
 		droppedFiles,
-		readyFileCount: readyObjects.reduce((sum, entry) => sum + entry.files.length, 0),
-		droppedFileCount: droppedFiles.length
+		droppedFileCount: droppedFiles.length,
+		readyFileCount: MEDIA_IMPORT_ENTITIES.reduce(
+			(sum, entity) => sum + (entities[entity]?.readyFileCount ?? 0),
+			0
+		)
 	};
+}
+
+export function analyzeObjectMediaImport(files, objects) {
+	return analyzeEntityMediaImport('objects', files, objects);
 }

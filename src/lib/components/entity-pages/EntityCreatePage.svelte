@@ -8,7 +8,7 @@
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
-	import { jsonValueToEntries } from './form-utils.js';
+	import { jsonValueToEntries, urlListValueToText } from './form-utils.js';
 
 	let { data } = $props();
 
@@ -19,7 +19,14 @@
 					.filter(
 						(field) => field.type !== 'files' && field.name !== 'id' && field.name !== 'projectId'
 					)
-					.map((field) => [field.name, field.type === 'json' ? jsonValueToEntries(null) : ''])
+					.map((field) => [
+						field.name,
+						field.type === 'json'
+							? jsonValueToEntries(null)
+							: field.type === 'url-list'
+								? urlListValueToText(null)
+								: ''
+					])
 			)
 		);
 	}

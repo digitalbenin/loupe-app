@@ -1,8 +1,27 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityListMediaPreview from './EntityListMediaPreview.svelte';
+	import EntityListSelectionCheckbox from './EntityListSelectionCheckbox.svelte';
 
-	let { records = [], listColumns = [], labelFor, formatValue, titleField, showMediaPreview = false, onOpen, onDelete } = $props();
+	let {
+		records = [],
+		listColumns = [],
+		labelFor,
+		formatValue,
+		titleField,
+		showMediaPreview = false,
+		selectedIds = [],
+		allSelected = false,
+		someSelected = false,
+		onToggleRecord = () => {},
+		onToggleAll = () => {},
+		onOpen,
+		onDelete
+	} = $props();
+
+	function isSelected(recordId) {
+		return selectedIds.includes(recordId);
+	}
 </script>
 
 <div class="card border-secondary-subtle">
@@ -10,6 +29,15 @@
 		<table class="table align-middle mb-0">
 			<thead>
 				<tr>
+					<th class="text-center" style="width: 1%">
+						<EntityListSelectionCheckbox
+							checked={allSelected}
+							indeterminate={someSelected}
+							ariaLabel="Select all rows"
+							disabled={!records.length}
+							onChange={onToggleAll}
+						/>
+					</th>
 					{#each listColumns as column (column)}
 						<th style={column === titleField ? 'width: 40%; max-width: 40%' : ''}>{labelFor(column)}</th>
 					{/each}
@@ -19,6 +47,13 @@
 			<tbody>
 				{#each records as record (record.id)}
 					<tr>
+						<td class="text-center">
+							<EntityListSelectionCheckbox
+								checked={isSelected(record.id)}
+								ariaLabel={`Select ${record[titleField] || record.id}`}
+								onChange={(checked) => onToggleRecord(record.id, checked)}
+							/>
+						</td>
 						{#each listColumns as column (column)}
 							<td style={column === titleField ? 'width: 40%; max-width: 40%' : ''}>
 								{#if column === titleField}

@@ -34,6 +34,17 @@
 			aria-describedby={error ? `${field.name}-error` : undefined}
 			customClass="w-100"
 		/>
+	{:else if field.type === 'url-list'}
+		<BaseTextArea
+			id={field.name}
+			rows={4}
+			bind:value
+			{required}
+			placeholder={field.placeholder ?? 'One URL per line'}
+			aria-invalid={Boolean(error)}
+			aria-describedby={error ? `${field.name}-error` : undefined}
+			customClass="w-100 font-monospace"
+		/>
 	{:else if field.type === 'json'}
 		<BaseKeyValueEditor
 			bind:entries={value}

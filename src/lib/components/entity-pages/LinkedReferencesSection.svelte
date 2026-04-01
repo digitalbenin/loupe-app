@@ -1,7 +1,16 @@
 <script>
+	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import EntityMentionLink from './EntityMentionLink.svelte';
 
 	let { linkedReferences = [], linkedDataError = '', projectId } = $props();
+
+	function getActorGroups(reference) {
+		return OBJECT_EVENT_ACTOR_ROLES.map((role) => ({
+			key: role.key,
+			label: role.label,
+			actors: reference.actorGroups?.find((group) => group.key === role.key)?.actors ?? []
+		})).filter((actorGroup) => actorGroup.actors.length > 0);
+	}
 </script>
 
 <div class="card border-secondary-subtle">
@@ -17,6 +26,7 @@
 		{:else}
 			<div class="list-group list-group-flush">
 				{#each linkedReferences as reference (`${reference.referenceId}-${reference.referenceTitle}`)}
+					{@const actorGroups = getActorGroups(reference)}
 					<div class="list-group-item px-0 py-3 d-flex flex-column gap-2">
 						<div>
 							<span class="fw-semibold">Reference:</span>
@@ -46,15 +56,22 @@
 						</div>
 						<div>
 							<span class="fw-semibold">Actors:</span>
-							<div class="d-flex flex-wrap gap-2 mt-1">
-								{#if reference.actors?.length}
-									{#each reference.actors as actor (`${reference.referenceId}-${actor.id}`)}
-										<EntityMentionLink
-											{projectId}
-											entity="actors"
-											id={actor.id}
-											label={actor.name}
-										/>
+							<div class="d-flex flex-column gap-2 mt-1">
+								{#if actorGroups.length}
+									{#each actorGroups as actorGroup (`${reference.referenceId}-${actorGroup.key}`)}
+										<div>
+											<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+											<div class="d-flex flex-wrap gap-2 mt-1">
+												{#each actorGroup.actors as actor (`${reference.referenceId}-${actorGroup.key}-${actor.id}`)}
+													<EntityMentionLink
+														{projectId}
+														entity="actors"
+														id={actor.id}
+														label={actor.name}
+													/>
+												{/each}
+											</div>
+										</div>
 									{/each}
 								{:else}
 									<span>—</span>

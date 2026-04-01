@@ -10,6 +10,8 @@ import { createObject, createObjects } from '$lib/utils/objects.js';
 import { createProject, deleteProject } from '$lib/utils/projects.js';
 import { createReference } from '$lib/utils/references.js';
 
+import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
+
 const createHandlers = {
 	projects: createProject,
 	objects: createObject,
@@ -61,9 +63,31 @@ function normalizeIdArray(value) {
 	return Array.from(new Set(value.filter(Boolean)));
 }
 
+function normalizeUrlListValue(value) {
+	const items = Array.isArray(value)
+		? value
+		: typeof value === 'string'
+			? value.split(/\r?\n/)
+			: value && typeof value === 'object'
+				? Object.values(value)
+				: [];
+
+	return Array.from(
+		new Set(
+			items
+				.map((entry) => normalizeOptionalValue(entry))
+				.filter(Boolean)
+		)
+	);
+}
+
 function normalizeFieldValue(field, value) {
 	if (field.type === 'json') {
 		return parseJsonField(value, {});
+	}
+
+	if (field.type === 'url-list') {
+		return normalizeUrlListValue(value);
 	}
 
 	if (field.type === 'entity-select') {
@@ -79,6 +103,22 @@ function normalizeFieldValue(field, value) {
 	}
 
 	return normalizeOptionalValue(value);
+}
+
+function normalizeObjectEventActorRoleValues(values) {
+	const normalized = Object.fromEntries(
+		OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, normalizeIdArray(values?.[role.idsField])])
+	);
+
+	const hasGroupedActors = OBJECT_EVENT_ACTOR_ROLES.some(
+		(role) => role.idsField in (values ?? {})
+	);
+
+	if (!hasGroupedActors && Array.isArray(values?.actorIds)) {
+		normalized.intermediateActorIds = normalizeIdArray(values.actorIds);
+	}
+
+	return normalized;
 }
 
 export async function createEntityRecord(entity, values, files = []) {
@@ -133,30 +173,90 @@ export async function createEntityRecord(entity, values, files = []) {
 	return result.data;
 }
 
-export async function importObjectRecords(projectId, records) {
+
+function buildImportedEntityPayload(entity, projectId, record, timestamp) {
+	const commonFields = {
+		id: crypto.randomUUID(),
+		projectId,
+		createdAt: timestamp,
+		updatedAt: timestamp
+	};
+
+	if (entity === 'objects') {
+		return {
+			...commonFields,
+			title: record.title,
+			collection: normalizeOptionalValue(record.collection),
+			inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
+			link: normalizeOptionalValue(record.link),
+			metadata: record.metadata ?? {},
+			media: [],
+			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
+		};
+	}
+
+	if (entity === 'actors') {
+		return {
+			...commonFields,
+			name: record.name,
+			description: normalizeOptionalValue(record.description),
+			viafId: normalizeOptionalValue(record.viafId),
+			wikidataId: normalizeOptionalValue(record.wikidataId),
+			links: Array.isArray(record.links) ? record.links : []
+		};
+	}
+
+	if (entity === 'events') {
+		return {
+			...commonFields,
+			title: record.title,
+			type: record.type,
+			dateEdtf: normalizeOptionalValue(record.dateEdtf),
+			locationStart: normalizeOptionalValue(record.locationStart),
+			locationEnd: normalizeOptionalValue(record.locationEnd),
+			description: normalizeOptionalValue(record.description),
+			notes: normalizeOptionalValue(record.notes),
+			price: normalizeOptionalValue(record.price),
+			currency: normalizeOptionalValue(record.currency),
+			amount: normalizeOptionalValue(record.amount)
+		};
+	}
+
+	if (entity === 'references') {
+		return {
+			...commonFields,
+			title: record.title,
+			link: normalizeOptionalValue(record.link),
+			description: normalizeOptionalValue(record.description),
+			media: [],
+			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
+		};
+	}
+
+	throw new Error(`Unsupported import entity: ${entity}`);
+}
+
+function getImportEntityLabel(entity) {
+	return getEntityConfig(entity)?.label.toLowerCase() ?? entity;
+}
+
+export async function importEntityRecords(projectId, entity, records) {
 	if (!projectId) {
-		throw new Error('A project is required to import objects.');
+		throw new Error('A project is required to import entities.');
 	}
 
 	if (!Array.isArray(records) || records.length === 0) {
-		throw new Error('No objects were provided for import.');
+		throw new Error(`No ${getImportEntityLabel(entity)} were provided for import.`);
+	}
+
+	if (!['objects', 'actors', 'events', 'references'].includes(entity)) {
+		throw new Error(`Unsupported import entity: ${entity}`);
 	}
 
 	const timestamp = now();
-	const payload = records.map((record) => ({
-		id: crypto.randomUUID(),
-		projectId,
-		title: record.title,
-		inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
-		link: normalizeOptionalValue(record.link),
-		metadata: record.metadata ?? {},
-		media: [],
-		importMedia: Array.isArray(record.importMedia) ? record.importMedia : [],
-		createdAt: timestamp,
-		updatedAt: timestamp
-	}));
+	const payload = records.map((record) => buildImportedEntityPayload(entity, projectId, record, timestamp));
 
-	const result = await createObjects(payload);
+	const result = await wrapDbCall(async () => createDbRecords(entity, payload));
 
 	if (result.error) {
 		throw new Error(result.error);
@@ -165,13 +265,21 @@ export async function importObjectRecords(projectId, records) {
 	return result.data;
 }
 
-export async function importObjectMediaRecords(projectId, assignments, options = {}) {
+export async function importObjectRecords(projectId, records) {
+	return importEntityRecords(projectId, 'objects', records);
+}
+
+export async function importEntityMediaRecords(projectId, entity, assignments, options = {}) {
 	if (!projectId) {
 		throw new Error('A project is required to import media.');
 	}
 
 	if (!Array.isArray(assignments) || assignments.length === 0) {
 		throw new Error('No media assignments were provided for import.');
+	}
+
+	if (!['objects', 'references'].includes(entity)) {
+		throw new Error(`Unsupported media import entity: ${entity}`);
 	}
 
 	const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
@@ -185,9 +293,9 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 
 	for (const assignment of assignments) {
 		onProgress?.({
-			phase: 'object-start',
-			objectId: assignment.objectId,
-			objectTitle: assignment.objectTitle,
+			phase: 'record-start',
+			recordId: assignment.recordId,
+			recordTitle: assignment.recordTitle,
 			completedFiles,
 			totalFiles,
 			currentFileName: null
@@ -195,15 +303,15 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 
 		const storedPaths = await processAndStoreImages(assignment.files, {
 			projectId,
-			entity: 'objects',
-			recordId: assignment.objectId,
+			entity,
+			recordId: assignment.recordId,
 			startIndex: Array.isArray(assignment.currentMedia) ? assignment.currentMedia.length : 0,
 			onFileStored: ({ file }) => {
 				completedFiles += 1;
 				onProgress?.({
 					phase: 'file-stored',
-					objectId: assignment.objectId,
-					objectTitle: assignment.objectTitle,
+					recordId: assignment.recordId,
+					recordTitle: assignment.recordTitle,
 					completedFiles,
 					totalFiles,
 					currentFileName: file.name
@@ -213,7 +321,7 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 
 		const nextMedia = Array.from(new Set([...(assignment.currentMedia ?? []), ...storedPaths]));
 		const result = await wrapDbCall(async () =>
-			updateRecord('objects', assignment.objectId, {
+			updateRecord(entity, assignment.recordId, {
 				media: nextMedia,
 				updatedAt: now()
 			})
@@ -224,8 +332,8 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 		}
 
 		imported.push({
-			objectId: assignment.objectId,
-			objectTitle: assignment.objectTitle,
+			recordId: assignment.recordId,
+			recordTitle: assignment.recordTitle,
 			count: storedPaths.length,
 			storedPaths
 		});
@@ -236,24 +344,39 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 		completedFiles,
 		totalFiles,
 		currentFileName: null,
-		objectId: null,
-		objectTitle: null
+			recordId: null,
+			recordTitle: null
 	});
 
 	return imported;
 }
 
-import { updateRecord, deleteRecord } from '$lib/db/queries.js';
+export async function importObjectMediaRecords(projectId, assignments, options = {}) {
+	return importEntityMediaRecords(
+		projectId,
+		'objects',
+		assignments.map((assignment) => ({
+			recordId: assignment.objectId,
+			recordTitle: assignment.objectTitle,
+			currentMedia: assignment.currentMedia,
+			files: assignment.files
+		})),
+		options
+	);
+}
+
+import { createRecords as createDbRecords, updateRecord, deleteRecord } from '$lib/db/queries.js';
 import { wrapDbCall } from '$lib/utils/db-utils.js';
 
 export async function createObjectEventLink(values) {
 	const timestamp = now();
+	const actorRoleValues = normalizeObjectEventActorRoleValues(values);
 	const payload = {
 		id: crypto.randomUUID(),
 		projectId: values.projectId,
 		objectIds: normalizeIdArray(values.objectIds),
 		eventId: values.eventId,
-		actorIds: normalizeIdArray(values.actorIds),
+		...actorRoleValues,
 		referenceIds: normalizeIdArray(values.referenceIds),
 		notes: normalizeOptionalValue(values.notes),
 		createdAt: timestamp,
@@ -274,10 +397,11 @@ export async function createObjectEventLink(values) {
 }
 
 export async function updateObjectEventLink(id, values) {
+	const actorRoleValues = normalizeObjectEventActorRoleValues(values);
 	const payload = {
 		objectIds: normalizeIdArray(values.objectIds),
 		eventId: values.eventId,
-		actorIds: normalizeIdArray(values.actorIds),
+		...actorRoleValues,
 		referenceIds: normalizeIdArray(values.referenceIds),
 		notes: normalizeOptionalValue(values.notes),
 		updatedAt: now()
@@ -352,6 +476,27 @@ export async function deleteEntityRecord(entity, id) {
 		throw new Error(result.error);
 	}
 	return result.data;
+}
+
+export async function deleteEntityRecords(entity, ids) {
+	const uniqueIds = Array.from(new Set((ids ?? []).filter(Boolean)));
+	const deleted = [];
+
+	for (const id of uniqueIds) {
+		const result = await wrapDbCall(async () => deleteRecord(entity, id));
+
+		if (result.error) {
+			if (deleted.length) {
+				throw new Error(`Deleted ${deleted.length} records before the operation failed. ${result.error}`);
+			}
+
+			throw new Error(result.error);
+		}
+
+		deleted.push(result.data);
+	}
+
+	return deleted;
 }
 
 export async function deleteProjectRecord(id) {

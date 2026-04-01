@@ -4,14 +4,16 @@
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
-	import { importObjectRecords } from '$lib/entities/actions.js';
-	import { parseObjectImportCsv } from '$lib/utils/object-import.js';
+	import { ENTITY_CONFIG } from '$lib/config/entities.js';
+	import { importEntityRecords } from '$lib/entities/actions.js';
+	import { parseEntityImportCsv } from '$lib/utils/object-import.js';
 
 	let { data } = $props();
 
-	const stepLabels = ['Upload CSV', 'Review'];
+	const stepLabels = ['Choose entity', 'Upload CSV', 'Review'];
 
 	let currentStep = $state(0);
+	let selectedEntity = $state('');
 	let selectedFile = $state(null);
 	let parseResult = $state(null);
 	let parseError = $state('');
@@ -20,60 +22,80 @@
 	let parsing = $state(false);
 	let importing = $state(false);
 
-	const canImportObjects = $derived(
-		Boolean(parseResult?.records?.length) && !parseError
+	const selectedImportDefinition = $derived(
+		selectedEntity ? data.importDefinitions[selectedEntity] : null
 	);
+	const canImportEntities = $derived(Boolean(selectedEntity && parseResult?.records?.length) && !parseError);
 
-	function handleFileChange(event) {
-		selectedFile = event.currentTarget.files?.[0] ?? null;
+	function resetImportResults() {
 		parseResult = null;
 		parseError = '';
 		importError = '';
 		importSuccess = null;
 	}
 
+	function handleSelectEntity(entity) {
+		selectedEntity = entity;
+		selectedFile = null;
+		resetImportResults();
+		currentStep = 1;
+	}
+
+	function handleFileChange(event) {
+		selectedFile = event.currentTarget.files?.[0] ?? null;
+		resetImportResults();
+	}
+
 	async function handlePreview() {
+		if (!selectedEntity) {
+			parseError = 'Choose which entity you want to import first.';
+			return;
+		}
+
 		if (!selectedFile) {
 			parseError = 'Choose a CSV file before continuing.';
 			return;
 		}
 
 		parsing = true;
-		parseError = '';
-		importError = '';
-		importSuccess = null;
+		resetImportResults();
 
 		try {
 			const source = await selectedFile.text();
-			parseResult = parseObjectImportCsv(source);
-			currentStep = 1;
+			parseResult = parseEntityImportCsv(selectedEntity, source);
+			currentStep = 2;
 		} catch (error) {
 			parseResult = null;
 			parseError = error instanceof Error ? error.message : String(error);
-			currentStep = 1;
+			currentStep = 2;
 		} finally {
 			parsing = false;
 		}
 	}
 
-	function goToUploadStep() {
+	function goToEntityStep() {
 		currentStep = 0;
+		selectedEntity = '';
+		selectedFile = null;
+		resetImportResults();
+	}
+
+	function goToUploadStep() {
+		currentStep = 1;
 		importError = '';
 		importSuccess = null;
 	}
 
 	function resetImportFlow() {
 		currentStep = 0;
+		selectedEntity = '';
 		selectedFile = null;
-		parseResult = null;
-		parseError = '';
-		importError = '';
-		importSuccess = null;
+		resetImportResults();
 	}
 
 	async function handleImport() {
-		if (!parseResult?.records?.length) {
-			importError = 'No parsed objects are available to import.';
+		if (!selectedEntity || !parseResult?.records?.length) {
+			importError = 'No parsed entities are available to import.';
 			return;
 		}
 
@@ -82,7 +104,11 @@
 		importSuccess = null;
 
 		try {
-			const importedRecords = await importObjectRecords(data.projectId, parseResult.records);
+			const importedRecords = await importEntityRecords(
+				data.projectId,
+				selectedEntity,
+				parseResult.records
+			);
 			importSuccess = {
 				count: importedRecords.length
 			};
@@ -98,18 +124,30 @@
 		return Object.entries(metadata ?? {});
 	}
 
-	function formatImportMedia(values) {
-		return values?.length ? values.join('; ') : '—';
+	function formatPreviewValue(record, column) {
+		const value = record?.[column];
+
+		if (column === 'importMedia') {
+			return Array.isArray(value) && value.length ? value.join('; ') : '—';
+		}
+
+		if (column === 'links') {
+			return Array.isArray(value) && value.length ? value.join(' | ') : '—';
+		}
+
+		if (value == null || value === '') {
+			return '—';
+		}
+
+		return value;
 	}
 </script>
 
 <svelte:head>
-	<title>Import Objects</title>
+	<title>Import Entities</title>
 </svelte:head>
 
-<EntityPageHeader title="Import Objects" icon="boxes">
-
-</EntityPageHeader>
+<EntityPageHeader title="Import Entities" icon="boxes"></EntityPageHeader>
 
 <section class="card border-secondary-subtle mb-3">
 	<div class="card-body d-flex flex-column gap-3">
@@ -122,28 +160,45 @@
 		</div>
 
 		{#if currentStep === 0}
+			<div class="d-flex flex-row justify-content-start">
+					{#each data.importEntities as entity (entity)}
+						<BaseButton
+							type="button"
+							class="btn btn-outline-primary mx-2"
+							text={data.importDefinitions[entity].label}
+							icon={ENTITY_CONFIG[entity].icon}
+							onclick={() => handleSelectEntity(entity)}
+						/>
+					{/each}
+			</div>
+		{:else if currentStep === 1}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Prepare the CSV</h2>
-					<p class="mb-2 text-body-secondary">
-						Use one row per object. The CSV must include every standard object column.
-						Additional columns are stored as custom metadata.
-					</p>
+					<h2 class="h4 mb-2">Prepare the CSV for {selectedImportDefinition?.label?.toLowerCase()}</h2>
 					<ul class="mb-0 text-body-secondary ps-3">
-						<li>Required columns: {data.importDefinition.requiredFields.join(', ')}</li>
-						<li>{data.importDefinition.mediaHelp}</li>
+						{#each selectedImportDefinition?.notes ?? [] as note (note)}
+							<li>{note}</li>
+						{/each}
 					</ul>
 				</div>
 
-				<div class="bg-body-tertiary rounded p-3 border border-secondary-subtle">
-					<p class="mb-2 fw-semibold">Sample header</p>
-					<code>{data.importDefinition.sampleHeader}</code>
+				<div class="bg-body-tertiary rounded p-3 border border-secondary-subtle d-flex flex-column gap-2">
+					<div>
+						<p class="mb-2 fw-semibold">Sample header</p>
+						<code>{selectedImportDefinition?.sampleHeader}</code>
+					</div>
+					{#if selectedImportDefinition?.allowedValues?.length}
+						<div>
+							<p class="mb-2 fw-semibold">Allowed values</p>
+							<div class="small text-body-secondary">{selectedImportDefinition.allowedValues.join(', ')}</div>
+						</div>
+					{/if}
 				</div>
 
 				<div class="d-flex flex-column gap-2">
-					<label class="form-label fw-semibold mb-0" for="objects-import-file">CSV file</label>
+					<label class="form-label fw-semibold mb-0" for="entities-import-file">CSV file</label>
 					<input
-						id="objects-import-file"
+						id="entities-import-file"
 						class="form-control"
 						type="file"
 						accept=".csv,text/csv"
@@ -158,23 +213,29 @@
 					<div class="alert alert-danger mb-0">{parseError}</div>
 				{/if}
 
-				<div class="d-flex justify-content-end">
+				<div class="d-flex justify-content-between gap-2 flex-wrap">
+					<BaseButton
+						class="btn btn-sm btn-outline-secondary"
+						icon="arrow-left"
+						text="Change entity"
+						onClick={goToEntityStep}
+					/>
 					<BaseButton
 						class="btn btn-sm btn-primary"
 						icon="file-earmark-arrow-up"
-						text={parsing ? 'Reading CSV...' : 'Preview objects'}
+						text={parsing ? 'Reading CSV...' : `Preview ${selectedImportDefinition?.label?.toLowerCase()}`}
 						onClick={handlePreview}
 						disabled={parsing}
 						loading={parsing}
 					/>
 				</div>
 			</div>
-		{:else if currentStep === 1}
+		{:else if currentStep === 2}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Review the parsed objects</h2>
+					<h2 class="h4 mb-2">Review the parsed {selectedImportDefinition?.label?.toLowerCase()}</h2>
 					<p class="mb-0 text-body-secondary">
-						Check the mapped fields, then import the objects directly from this step.
+						Check the mapped fields, then import the {selectedImportDefinition?.label?.toLowerCase()} directly from this step.
 					</p>
 				</div>
 
@@ -182,8 +243,10 @@
 					<div class="alert alert-danger mb-0">{parseError}</div>
 				{:else}
 					<div class="d-flex flex-wrap gap-3 small text-body-secondary">
-						<span><strong>{parseResult.records.length}</strong> objects ready</span>
-						<span><strong>{parseResult.customFields.length}</strong> custom fields</span>
+						<span><strong>{parseResult.records.length}</strong> {selectedImportDefinition?.label?.toLowerCase()} ready</span>
+						{#if parseResult.customFields.length}
+							<span><strong>{parseResult.customFields.length}</strong> custom fields</span>
+						{/if}
 					</div>
 
 					{#if parseResult.rowErrors.length}
@@ -201,31 +264,29 @@
 						<table class="table align-middle mb-0">
 							<thead>
 								<tr>
-									
-									<th>Title</th>
-									<th>Inventory Number</th>
-									<th>Link</th>
-									<th>Import Media</th>
-									<th>Custom Data</th>
+									{#each parseResult.previewColumns as column (column)}
+										<th>{selectedImportDefinition?.fieldLabels?.[column] ?? column}</th>
+									{/each}
 								</tr>
 							</thead>
 							<tbody>
 								{#each parseResult.records as record (record.rowNumber)}
 									<tr>
-										
-										<td>{record.title}</td>
-										<td>{record.inventoryNumber || '—'}</td>
-										<td>{record.link || '—'}</td>
-										<td>{formatImportMedia(record.importMedia)}</td>
-										<td>
-											<div class="d-flex flex-column gap-1">
-												{#each getMetadataEntries(record.metadata) as [key, value] (`${record.rowNumber}-${key}`)}
-													<div><b>{key}:</b> {value}</div>
+										{#each parseResult.previewColumns as column (column)}
+											<td>
+												{#if column === 'metadata'}
+													<div class="d-flex flex-column gap-1">
+														{#each getMetadataEntries(record.metadata) as [key, value] (`${record.rowNumber}-${key}`)}
+															<div><b>{key}:</b> {value}</div>
+														{:else}
+															<div>—</div>
+														{/each}
+													</div>
 												{:else}
-													<div>—</div>
-												{/each}
-											</div>
-										</td>
+													{formatPreviewValue(record, column)}
+												{/if}
+											</td>
+										{/each}
 									</tr>
 								{/each}
 							</tbody>
@@ -238,18 +299,26 @@
 
 					{#if importSuccess}
 						<div class="alert alert-success mb-0">
-							Imported {importSuccess.count} objects successfully.
+							Imported {importSuccess.count} {selectedImportDefinition?.label?.toLowerCase()} successfully.
 						</div>
 					{/if}
 				{/if}
 
-				<div class="d-flex justify-content-between gap-2">
-					<BaseButton
-						class="btn btn-sm btn-outline-secondary"
-						icon="arrow-left"
-						text="Back"
-						onClick={goToUploadStep}
-					/>
+				<div class="d-flex justify-content-between gap-2 flex-wrap">
+					<div class="d-flex gap-2 flex-wrap">
+						<BaseButton
+							class="btn btn-sm btn-outline-secondary"
+							icon="arrow-left"
+							text="Back"
+							onClick={goToUploadStep}
+						/>
+						<BaseButton
+							class="btn btn-sm btn-outline-secondary"
+							icon="boxes"
+							text="Change entity"
+							onClick={goToEntityStep}
+						/>
+					</div>
 					<div class="d-flex gap-2 flex-wrap justify-content-end">
 						{#if importSuccess}
 							<BaseButton
@@ -261,16 +330,16 @@
 							<BaseButton
 								class="btn btn-sm btn-primary"
 								icon="list-ul"
-								text="Open objects"
-								onClick={() => goto(resolve(`/projects/${data.projectId}/objects`))}
+								text={`Open ${selectedImportDefinition?.label?.toLowerCase()}`}
+								onClick={() => goto(resolve(`/projects/${data.projectId}/${selectedEntity}`))}
 							/>
 						{:else}
 							<BaseButton
 								class="btn btn-sm btn-primary"
 								icon="database-add"
-								text={importing ? 'Importing...' : 'Import objects'}
+								text={importing ? 'Importing...' : `Import ${selectedImportDefinition?.label?.toLowerCase()}`}
 								onClick={handleImport}
-								disabled={!canImportObjects || importing}
+								disabled={!canImportEntities || importing}
 								loading={importing}
 							/>
 						{/if}

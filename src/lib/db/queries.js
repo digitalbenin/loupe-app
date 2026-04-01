@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
+import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 
 import { getDb } from './client.js';
 import { actors, events, objectEvents, objects, projects, references } from './schema.js';
@@ -69,10 +70,58 @@ function buildRowMap(rows) {
 	return new Map(rows.map((row) => [row.id, row]));
 }
 
+function buildActorGroups(row, maps) {
+	return OBJECT_EVENT_ACTOR_ROLES.map((role) => {
+		const actorIds = normalizeIdList(row[role.idsField]);
+
+		return {
+			key: role.key,
+			label: role.label,
+			idsField: role.idsField,
+			actorsField: role.actorsField,
+			actorIds,
+			actors: actorIds.map((entryId) => ({
+				id: entryId,
+				name: maps.actors.get(entryId) ?? entryId
+			}))
+		};
+	});
+}
+
+function buildCombinedActors(actorGroups) {
+	const actorMap = new Map();
+
+	for (const actorGroup of actorGroups) {
+		for (const actor of actorGroup.actors) {
+			if (!actorMap.has(actor.id)) {
+				actorMap.set(actor.id, {
+					id: actor.id,
+					name: actor.name,
+					roles: [actorGroup.key],
+					roleLabels: [actorGroup.label]
+				});
+				continue;
+			}
+
+			const existingActor = actorMap.get(actor.id);
+
+			if (!existingActor.roles.includes(actorGroup.key)) {
+				existingActor.roles.push(actorGroup.key);
+				existingActor.roleLabels.push(actorGroup.label);
+			}
+		}
+	}
+
+	return Array.from(actorMap.values());
+}
+
 function enrichRelationRow(row, maps) {
 	const objectIds = normalizeIdList(row.objectIds);
-	const actorIds = normalizeIdList(row.actorIds);
 	const referenceIds = normalizeIdList(row.referenceIds);
+	const actorGroups = buildActorGroups(row, maps);
+	const actors = buildCombinedActors(actorGroups);
+	const actorIds = actors.map((actor) => actor.id);
+	const actorGroupByKey = Object.fromEntries(actorGroups.map((actorGroup) => [actorGroup.key, actorGroup]));
 
 	return {
 		id: row.id,
@@ -88,11 +137,15 @@ function enrichRelationRow(row, maps) {
 				media: objectRow?.media ?? []
 			};
 		}),
+		sourceActorIds: actorGroupByKey.source?.actorIds ?? [],
+		sourceActors: actorGroupByKey.source?.actors ?? [],
+		targetActorIds: actorGroupByKey.target?.actorIds ?? [],
+		targetActors: actorGroupByKey.target?.actors ?? [],
+		intermediateActorIds: actorGroupByKey.intermediate?.actorIds ?? [],
+		intermediateActors: actorGroupByKey.intermediate?.actors ?? [],
+		actorGroups,
 		actorIds,
-		actors: actorIds.map((entryId) => ({
-			id: entryId,
-			name: maps.actors.get(entryId) ?? entryId
-		})),
+		actors,
 		referenceIds,
 		references: referenceIds.map((entryId) => {
 			const referenceRow = maps.referenceRows.get(entryId);

@@ -1,8 +1,9 @@
-import { getObjectImportDefinition } from '$lib/utils/object-import.js';
+import { getEntityImportDefinitions, IMPORTABLE_ENTITIES } from '$lib/utils/object-import.js';
 
 export function load({ params }) {
 	return {
 		projectId: params.projectId,
-		importDefinition: getObjectImportDefinition()
+		importEntities: IMPORTABLE_ENTITIES,
+		importDefinitions: getEntityImportDefinitions()
 	};
 }

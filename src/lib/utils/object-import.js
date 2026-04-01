@@ -1,6 +1,9 @@
+import { EVENT_TYPE_OPTIONS, EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { getEntityConfig } from '$lib/config/entities.js';
+import { validateEdtfValue } from '$lib/utils/edtf.js';
 
-const OBJECT_ENTITY = 'objects';
+export const IMPORTABLE_ENTITIES = ['objects', 'actors', 'events', 'references'];
+
 const RESERVED_HEADERS = new Set([
 	'id',
 	'projectId',
@@ -10,23 +13,269 @@ const RESERVED_HEADERS = new Set([
 	'importMedia'
 ]);
 
-function getStandardFields() {
-	const config = getEntityConfig(OBJECT_ENTITY);
+const EVENT_TYPE_LOOKUP = new Map(
+	EVENT_TYPE_OPTIONS.flatMap(({ title, value }) => [
+		[value.toLowerCase(), value],
+		[title.toLowerCase(), value]
+	])
+);
+
+const ENTITY_IMPORT_CONFIG = {
+	objects: {
+		label: 'Objects',
+		singular: 'object',
+		titleField: 'title',
+		allowsCustomFields: true,
+		optionalFields: ['media'],
+		previewColumns: ['title', 'collection', 'inventoryNumber', 'link', 'importMedia', 'metadata'],
+		notes: [
+			'Use one row per object.',
+			'Include every standard object column in the header.',
+			'Additional columns are imported as custom metadata.',
+			'Use semicolons in the media column to separate filenames.'
+		]
+	},
+	actors: {
+		label: 'Actors',
+		singular: 'actor',
+		titleField: 'name',
+		allowsCustomFields: false,
+		previewColumns: ['name', 'description', 'viafId', 'wikidataId', 'links'],
+		notes: [
+			'Use one row per actor.',
+			'Include every standard actor column in the header.',
+			'Additional columns are not supported.',
+			'Use the pipe character (|) to separate multiple URLs in the links column.'
+		]
+	},
+	events: {
+		label: 'Events',
+		singular: 'event',
+		titleField: 'title',
+		allowsCustomFields: false,
+		previewColumns: [
+			'title',
+			'type',
+			'dateEdtf',
+			'locationStart',
+			'locationEnd',
+			'description',
+			'notes',
+			'price',
+			'currency',
+			'amount'
+		],
+		notes: [
+			'Use one row per event.',
+			'Include every standard event column in the header.',
+			'Additional columns are not supported.',
+			'The type column must use one of the supported event type values.'
+		],
+		allowedValues: EVENT_TYPE_VALUES
+	},
+	references: {
+		label: 'References',
+		singular: 'reference',
+		titleField: 'title',
+		allowsCustomFields: false,
+		optionalFields: ['media'],
+		previewColumns: ['title', 'link', 'description', 'importMedia'],
+		notes: [
+			'Use one row per reference.',
+			'Include every standard reference column in the header.',
+			'Additional columns are not supported.',
+			'Use semicolons in the media column to separate filenames.'
+		]
+	}
+};
+
+function getStandardFields(entity) {
+	const config = getEntityConfig(entity);
+
+	if (!config) {
+		throw new Error(`Unsupported import entity: ${entity}`);
+	}
 
 	return config.fields
 		.filter((field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'json')
 		.map((field) => field.name);
 }
 
-export function getObjectImportDefinition() {
-	const standardFields = getStandardFields();
+function normalizeOptionalCell(value) {
+	const normalized = normalizeCell(value);
+	return normalized || null;
+}
+
+function parseDelimitedList(value, delimiter) {
+	if (!value) {
+		return [];
+	}
+
+	return Array.from(
+		new Set(
+			String(value)
+				.split(delimiter)
+				.map((entry) => entry.trim())
+				.filter(Boolean)
+		)
+	);
+}
+
+function buildMetadata(headers, rowMap, standardFields) {
+	return Object.fromEntries(
+		headers
+			.filter((header) => !standardFields.includes(header))
+			.map((header) => [header, normalizeCell(rowMap[header])])
+			.filter(([, value]) => value !== '')
+	);
+}
+
+function parseMediaList(value) {
+	return parseDelimitedList(value, ';');
+}
+
+function assertValidUrl(value, fieldName) {
+	if (value && !URL.canParse(value)) {
+		throw new Error(`${fieldName} must be a valid URL.`);
+	}
+}
+
+function normalizeEventType(value) {
+	const normalized = normalizeCell(value).toLowerCase();
+	return EVENT_TYPE_LOOKUP.get(normalized) ?? null;
+}
+
+function parseObjectRecord(rowMap, headers, standardFields) {
+	const link = normalizeOptionalCell(rowMap.link);
+	assertValidUrl(link, 'link');
 
 	return {
-		standardFields,
-		requiredFields: standardFields,
-		sampleHeader: standardFields.join(','),
-		mediaHelp: 'Use semicolons in the media column to separate filenames.'
+		title: rowMap.title,
+		collection: normalizeOptionalCell(rowMap.collection),
+		inventoryNumber: normalizeOptionalCell(rowMap.inventoryNumber),
+		link,
+		importMedia: parseMediaList(rowMap.media),
+		metadata: buildMetadata(headers, rowMap, standardFields)
 	};
+}
+
+function parseActorRecord(rowMap) {
+	const links = parseDelimitedList(rowMap.links, '|');
+
+	for (const link of links) {
+		assertValidUrl(link, 'links');
+	}
+
+	return {
+		name: rowMap.name,
+		description: normalizeOptionalCell(rowMap.description),
+		viafId: normalizeOptionalCell(rowMap.viafId),
+		wikidataId: normalizeOptionalCell(rowMap.wikidataId),
+		links
+	};
+}
+
+function parseEventRecord(rowMap) {
+	const type = normalizeEventType(rowMap.type);
+
+	if (!type) {
+		throw new Error(`type must be one of: ${EVENT_TYPE_VALUES.join(', ')}`);
+	}
+
+	const dateEdtf = normalizeOptionalCell(rowMap.dateEdtf);
+	if (dateEdtf) {
+		const validation = validateEdtfValue(dateEdtf);
+		if (!validation.isValid) {
+			throw new Error(validation.error || 'dateEdtf must be a valid EDTF value.');
+		}
+	}
+
+	return {
+		title: rowMap.title,
+		type,
+		dateEdtf,
+		locationStart: normalizeOptionalCell(rowMap.locationStart),
+		locationEnd: normalizeOptionalCell(rowMap.locationEnd),
+		description: normalizeOptionalCell(rowMap.description),
+		notes: normalizeOptionalCell(rowMap.notes),
+		price: normalizeOptionalCell(rowMap.price),
+		currency: normalizeOptionalCell(rowMap.currency),
+		amount: normalizeOptionalCell(rowMap.amount)
+	};
+}
+
+function parseReferenceRecord(rowMap) {
+	const link = normalizeOptionalCell(rowMap.link);
+	assertValidUrl(link, 'link');
+
+	return {
+		title: rowMap.title,
+		link,
+		description: normalizeOptionalCell(rowMap.description),
+		importMedia: parseMediaList(rowMap.media)
+	};
+}
+
+function parseRecordByEntity(entity, rowMap, headers, standardFields) {
+	if (entity === 'objects') {
+		return parseObjectRecord(rowMap, headers, standardFields);
+	}
+
+	if (entity === 'actors') {
+		return parseActorRecord(rowMap);
+	}
+
+	if (entity === 'events') {
+		return parseEventRecord(rowMap);
+	}
+
+	if (entity === 'references') {
+		return parseReferenceRecord(rowMap);
+	}
+
+	throw new Error(`Unsupported import entity: ${entity}`);
+}
+
+function buildFieldLabels(entity) {
+	const config = getEntityConfig(entity);
+	const labels = Object.fromEntries(config.fields.map((field) => [field.name, field.label]));
+	labels.media = 'Media';
+	labels.importMedia = 'Import Media';
+	labels.metadata = 'Custom Data';
+	return labels;
+}
+
+export function getEntityImportDefinition(entity) {
+	const config = ENTITY_IMPORT_CONFIG[entity];
+
+	if (!config) {
+		throw new Error(`Unsupported import entity: ${entity}`);
+	}
+
+	const standardFields = getStandardFields(entity);
+	const optionalFields = config.optionalFields ?? [];
+
+	return {
+		entity,
+		label: config.label,
+		singular: config.singular,
+		standardFields,
+		optionalFields,
+		allowedHeaders: [...standardFields, ...optionalFields],
+		requiredFields: standardFields,
+		sampleHeader: [...standardFields, ...optionalFields].join(','),
+		allowsCustomFields: config.allowsCustomFields,
+		previewColumns: config.previewColumns,
+		fieldLabels: buildFieldLabels(entity),
+		notes: config.notes,
+		allowedValues: config.allowedValues ?? []
+	};
+}
+
+export function getEntityImportDefinitions() {
+	return Object.fromEntries(
+		IMPORTABLE_ENTITIES.map((entity) => [entity, getEntityImportDefinition(entity)])
+	);
 }
 
 function stripBom(value) {
@@ -94,32 +343,10 @@ function parseCsvRows(source) {
 	return rows;
 }
 
-function buildMetadata(headers, rowMap, standardFields) {
-	return Object.fromEntries(
-		headers
-			.filter((header) => !standardFields.includes(header))
-			.map((header) => [header, normalizeCell(rowMap[header])])
-			.filter(([, value]) => value !== '')
-	);
-}
-
-function parseMediaList(value) {
-	if (!value) {
-		return [];
-	}
-
-	return Array.from(
-		new Set(
-			value
-				.split(';')
-				.map((entry) => entry.trim())
-				.filter(Boolean)
-		)
-	);
-}
-
-export function parseObjectImportCsv(source) {
-	const standardFields = getStandardFields();
+export function parseEntityImportCsv(entity, source) {
+	const importDefinition = getEntityImportDefinition(entity);
+	const standardFields = importDefinition.standardFields;
+	const allowedHeaders = importDefinition.allowedHeaders;
 	const csvSource = stripBom(String(source ?? ''));
 
 	if (!csvSource.trim()) {
@@ -129,7 +356,9 @@ export function parseObjectImportCsv(source) {
 	const rows = parseCsvRows(csvSource).filter((row) => row.some((value) => String(value).trim() !== ''));
 
 	if (rows.length < 2) {
-		throw new Error('The CSV must include a header row and at least one object row.');
+		throw new Error(
+			`The CSV must include a header row and at least one ${importDefinition.singular} row.`
+		);
 	}
 
 	const headers = rows[0].map(normalizeHeader);
@@ -149,6 +378,13 @@ export function parseObjectImportCsv(source) {
 
 	if (missingFields.length) {
 		throw new Error(`Missing required columns: ${missingFields.join(', ')}`);
+	}
+
+	const unexpectedHeaders = headers.filter((header) => !allowedHeaders.includes(header));
+	if (!importDefinition.allowsCustomFields && unexpectedHeaders.length) {
+		throw new Error(
+			`Unexpected columns for ${importDefinition.label.toLowerCase()}: ${unexpectedHeaders.join(', ')}`
+		);
 	}
 
 	const reservedHeaders = headers.filter(
@@ -176,32 +412,36 @@ export function parseObjectImportCsv(source) {
 			headers.map((header, headerIndex) => [header, normalizeCell(row[headerIndex] ?? '')])
 		);
 
-		if (!rowMap.title) {
-			rowErrors.push(`Row ${rowNumber} is missing a title.`);
+		if (!rowMap[ENTITY_IMPORT_CONFIG[entity].titleField]) {
+			rowErrors.push(
+				`Row ${rowNumber} is missing ${ENTITY_IMPORT_CONFIG[entity].titleField}.`
+			);
 			continue;
 		}
 
-		const metadata = buildMetadata(headers, rowMap, standardFields);
-
-		records.push({
-			rowNumber,
-			title: rowMap.title,
-			inventoryNumber: rowMap.inventoryNumber || null,
-			link: rowMap.link || null,
-			importMedia: parseMediaList(rowMap.media),
-			metadata,
-			source: rowMap
-		});
+		try {
+			records.push({
+				rowNumber,
+				...parseRecordByEntity(entity, rowMap, headers, standardFields),
+				source: rowMap
+			});
+		} catch (error) {
+			rowErrors.push(`Row ${rowNumber}: ${error instanceof Error ? error.message : String(error)}`);
+		}
 	}
 
 	if (!records.length && !rowErrors.length) {
-		throw new Error('No importable object rows were found in the CSV file.');
+		throw new Error(`No importable ${importDefinition.label.toLowerCase()} rows were found in the CSV file.`);
 	}
 
 	return {
+		entity,
 		headers,
 		standardFields,
-		customFields: headers.filter((header) => !standardFields.includes(header)),
+		customFields: importDefinition.allowsCustomFields
+			? headers.filter((header) => !allowedHeaders.includes(header))
+			: [],
+		previewColumns: importDefinition.previewColumns,
 		records,
 		rowErrors
 	};
