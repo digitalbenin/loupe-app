@@ -221,8 +221,7 @@ function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 			description: normalizeOptionalValue(record.description),
 			notes: normalizeOptionalValue(record.notes),
 			price: normalizeOptionalValue(record.price),
-			currency: normalizeOptionalValue(record.currency),
-			amount: normalizeOptionalValue(record.amount)
+			currency: normalizeOptionalValue(record.currency)
 		};
 	}
 
@@ -378,7 +377,7 @@ export async function createObjectEventLink(values) {
 	const payload = {
 		id: crypto.randomUUID(),
 		projectId: values.projectId,
-		objectIds: normalizeIdArray(values.objectIds),
+		objectId: normalizeOptionalValue(values.objectId),
 		eventId: values.eventId,
 		...actorRoleValues,
 		referenceIds: normalizeIdArray(values.referenceIds),
@@ -387,8 +386,8 @@ export async function createObjectEventLink(values) {
 		updatedAt: timestamp
 	};
 
-	if (!payload.objectIds.length) {
-		throw new Error('At least one object is required.');
+	if (!payload.objectId) {
+		throw new Error('An object is required.');
 	}
 
 	const result = await createObjectEvent(payload);
@@ -403,7 +402,7 @@ export async function createObjectEventLink(values) {
 export async function updateObjectEventLink(id, values) {
 	const actorRoleValues = normalizeObjectEventActorRoleValues(values);
 	const payload = {
-		objectIds: normalizeIdArray(values.objectIds),
+		objectId: normalizeOptionalValue(values.objectId),
 		eventId: values.eventId,
 		...actorRoleValues,
 		referenceIds: normalizeIdArray(values.referenceIds),
@@ -411,8 +410,8 @@ export async function updateObjectEventLink(id, values) {
 		updatedAt: now()
 	};
 
-	if (!payload.objectIds.length) {
-		throw new Error('At least one object is required.');
+	if (!payload.objectId) {
+		throw new Error('An object is required.');
 	}
 
 	const result = await wrapDbCall(async () => updateRecord('object-events', id, payload));

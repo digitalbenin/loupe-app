@@ -78,7 +78,7 @@
 					<thead>
 						<tr>
 							{#if entityType !== 'objects'}
-								<th style="width: 24%;">Objects</th>
+								<th style="width: 24%;">Object</th>
 							{/if}
 							<th style="width: 18%;">Event</th>
 							{#if entityType !== 'actors'}
@@ -98,10 +98,8 @@
 								{#if entityType !== 'objects'}
 									<td>
 										<div class="d-flex flex-column align-items-start gap-1">
-											{#if link.objects?.length}
-												{#each link.objects as object (`${link.id}-${object.id}`)}
-													<EntityMentionLink projectId={projectId} entity="objects" id={object.id} label={object.title} media={object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
-												{/each}
+											{#if link.object}
+												<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
 											{:else}
 												<span>—</span>
 											{/if}

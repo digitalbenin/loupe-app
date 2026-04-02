@@ -116,7 +116,15 @@ function buildCombinedActors(actorGroups) {
 }
 
 function enrichRelationRow(row, maps) {
-	const objectIds = normalizeIdList(row.objectIds);
+	const objectId = row.objectId ?? null;
+	const objectRow = objectId ? maps.objectRows.get(objectId) : null;
+	const object = objectId
+		? {
+				id: objectId,
+				title: maps.objects.get(objectId) ?? objectId,
+				media: objectRow?.media ?? []
+			}
+		: null;
 	const referenceIds = normalizeIdList(row.referenceIds);
 	const actorGroups = buildActorGroups(row, maps);
 	const actors = buildCombinedActors(actorGroups);
@@ -127,16 +135,9 @@ function enrichRelationRow(row, maps) {
 		id: row.id,
 		eventId: row.eventId,
 		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
-		objectIds,
-		objects: objectIds.map((entryId) => {
-			const objectRow = maps.objectRows.get(entryId);
-
-			return {
-				id: entryId,
-				title: maps.objects.get(entryId) ?? entryId,
-				media: objectRow?.media ?? []
-			};
-		}),
+		objectId,
+		object,
+		objects: object ? [object] : [],
 		sourceActorIds: actorGroupByKey.source?.actorIds ?? [],
 		sourceActors: actorGroupByKey.source?.actors ?? [],
 		targetActorIds: actorGroupByKey.target?.actorIds ?? [],
@@ -333,7 +334,7 @@ export async function getRelatedRecords(entity, id, projectId) {
 	const relationRows = await getEnrichedObjectEventRows(projectId);
 
 	if (entity === 'objects') {
-		return relationRows.filter((row) => row.objectIds.includes(id));
+		return relationRows.filter((row) => row.objectId === id);
 	}
 
 	if (entity === 'actors') {

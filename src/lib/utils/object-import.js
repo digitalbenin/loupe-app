@@ -62,8 +62,7 @@ const ENTITY_IMPORT_CONFIG = {
 			'description',
 			'notes',
 			'price',
-			'currency',
-			'amount'
+			'currency'
 		],
 		notes: [
 			'Use one row per event.',
@@ -202,8 +201,7 @@ function parseEventRecord(rowMap) {
 		description: normalizeOptionalCell(rowMap.description),
 		notes: normalizeOptionalCell(rowMap.notes),
 		price: normalizeOptionalCell(rowMap.price),
-		currency: normalizeOptionalCell(rowMap.currency),
-		amount: normalizeOptionalCell(rowMap.amount)
+		currency: normalizeOptionalCell(rowMap.currency)
 	};
 }
 

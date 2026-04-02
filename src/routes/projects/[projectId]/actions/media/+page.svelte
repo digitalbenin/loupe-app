@@ -4,30 +4,20 @@
 	import { resolve } from '$app/paths';
 
 	import AssetViewer from '$lib/components/assets/AssetViewer.svelte';
-	import BaseBadge from '$lib/components/base/BaseBadge.svelte';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
 	import { importEntityMediaRecords } from '$lib/entities/actions.js';
-	import { analyzeProjectMediaImport, MEDIA_IMPORT_ENTITIES } from '$lib/utils/media-import.js';
+	import { analyzeEntityMediaImport, MEDIA_IMPORT_ENTITIES } from '$lib/utils/media-import.js';
 
 	let { data } = $props();
 
-	const stepLabels = ['Select assets', 'Review and import'];
-	const emptyEntityAnalysis = {
-		readyRecords: [],
-		readyFileCount: 0
-	};
-	const reviewTabConfig = [
-		{ key: 'objects', label: 'Matched objects', inactiveClass: 'btn-outline-primary', activeClass: 'btn-primary' },
-		{ key: 'references', label: 'Matched references', inactiveClass: 'btn-outline-primary', activeClass: 'btn-primary' },
-		{ key: 'dropped', label: 'Dropped files', inactiveClass: 'btn-outline-danger', activeClass: 'btn-danger' }
-	];
+	const stepLabels = ['Choose entity', 'Select assets', 'Review and import'];
 
 	let currentStep = $state(0);
+	let selectedEntity = $state('');
 	let selectedFiles = $state([]);
 	let analysis = $state(null);
-	let activeReviewTab = $state('objects');
 	let analyzeError = $state('');
 	let importError = $state('');
 	let importSuccess = $state(null);
@@ -45,54 +35,57 @@
 		MEDIA_IMPORT_ENTITIES.map((entity) => ({
 			entity,
 			label: ENTITY_CONFIG[entity].label,
+			singular: ENTITY_CONFIG[entity].singular,
 			icon: ENTITY_CONFIG[entity].icon,
 			count: data.recordsByEntity[entity]?.length ?? 0,
 			error: data.errorsByEntity[entity] ?? ''
 		}))
 	);
 	const loadErrors = $derived(entityStatuses.filter((entry) => entry.error));
-	const blockingErrorMessage = $derived(
-		loadErrors.map((entry) => `${entry.label}: ${entry.error}`).join(' ')
+	const hasSelectableEntities = $derived(entityStatuses.some((entry) => !entry.error && entry.count > 0));
+	const selectedEntityStatus = $derived(
+		entityStatuses.find((entry) => entry.entity === selectedEntity) ?? null
 	);
-	const totalAvailableRecords = $derived(
-		entityStatuses.reduce((sum, entry) => sum + (entry.error ? 0 : entry.count), 0)
+	const selectedEntityDefinition = $derived(selectedEntity ? ENTITY_CONFIG[selectedEntity] : null);
+	const selectedEntityError = $derived(selectedEntityStatus?.error ?? '');
+	const selectedEntityRecordCount = $derived(
+		selectedEntityStatus?.error ? 0 : (selectedEntityStatus?.count ?? 0)
 	);
-	const objectAnalysis = $derived(analysis?.entities?.objects ?? emptyEntityAnalysis);
-	const referenceAnalysis = $derived(analysis?.entities?.references ?? emptyEntityAnalysis);
-	const matchedObjectAssets = $derived(buildLinkedAssets('objects', objectAnalysis));
-	const matchedReferenceAssets = $derived(buildLinkedAssets('references', referenceAnalysis));
-	const reviewTabs = $derived(
-		reviewTabConfig.map((tab) => ({
-			...tab,
-			count:
-				tab.key === 'dropped'
-					? analysis?.droppedFileCount ?? 0
-					: analysis?.entities?.[tab.key]?.readyFileCount ?? 0
-		}))
-	);
+	const groupedMatches = $derived(buildRecordGroups(analysis));
 	const canContinueToConfirmation = $derived(Boolean(analysis?.readyFileCount) && !analyzeError);
 	const importProgressPercent = $derived(
 		importProgress.totalFiles
 			? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100))
 			: 0
 	);
-	const importedEntities = $derived(
-		MEDIA_IMPORT_ENTITIES.filter((entity) => (importSuccess?.entities?.[entity]?.files ?? 0) > 0)
-	);
 
-	function getRecordLabel(recordLabel) {
-		return recordLabel || 'Untitled record';
+	function getRecordLabel(record) {
+		return record?.title || record?.name || record?.id || 'Untitled record';
 	}
 
-	function buildLinkedAssets(entity, entityAnalysis) {
-		return entityAnalysis?.readyRecords?.flatMap((entry) =>
-			entry.files.map((item) => ({
-				key: `${entity}-${entry.record.id}-${item.file.name}`,
+	function getRecordSecondaryLabel(entity, record) {
+		if (!record) {
+			return '';
+		}
+
+		if (entity === 'objects' && record.inventoryNumber) {
+			return `Inventory number: ${record.inventoryNumber}`;
+		}
+
+		return `ID: ${record.id}`;
+	}
+
+	function buildRecordGroups(entityAnalysis) {
+		return entityAnalysis?.readyRecords?.map((entry) => ({
+			key: `record-${entry.record.id}`,
+			record: entry.record,
+			recordLabel: getRecordLabel(entry.record),
+			files: entry.files.map((item, index) => ({
+				key: `file-${entry.record.id}-${item.file.name}-${index}`,
 				file: item.file,
-				recordLabel: entry.record.title || entry.record.name || entry.record.id,
 				matchedBy: item.matchedBy
 			}))
-		) ?? [];
+		})) ?? [];
 	}
 
 	function getMatchedByLabel(matchedBy) {
@@ -113,21 +106,20 @@
 		return `Import media: ${primaryMatch.value}`;
 	}
 
-	function getDefaultReviewTab(nextAnalysis) {
-		if ((nextAnalysis?.entities?.objects?.readyFileCount ?? 0) > 0) {
-			return 'objects';
+	function getEntityMatchDescription(entity) {
+		if (entity === 'objects') {
+			return 'Choose multiple files or an entire folder. Each asset is matched against objects using inventory numbers and CSV import media identifiers.';
 		}
 
-		if ((nextAnalysis?.entities?.references?.readyFileCount ?? 0) > 0) {
-			return 'references';
+		if (entity === 'references') {
+			return 'Choose multiple files or an entire folder. Each asset is matched against references using titles and CSV import media identifiers.';
 		}
 
-		return 'dropped';
+		return 'Choose multiple files or an entire folder to preview the matched media.';
 	}
 
 	function resetResults() {
 		analysis = null;
-		activeReviewTab = 'objects';
 		analyzeError = '';
 		importError = '';
 		importSuccess = null;
@@ -140,10 +132,23 @@
 		};
 	}
 
+	function handleSelectEntity(entity) {
+		const status = entityStatuses.find((entry) => entry.entity === entity);
+
+		if (!status || status.error || status.count === 0) {
+			return;
+		}
+
+		selectedEntity = entity;
+		selectedFiles = [];
+		resetResults();
+		currentStep = 1;
+	}
+
 	function handleSelection(event) {
 		selectedFiles = Array.from(event.currentTarget.files ?? []);
 		resetResults();
-		currentStep = 0;
+		currentStep = 1;
 	}
 
 	function openPicker(id) {
@@ -151,18 +156,23 @@
 	}
 
 	async function handleAnalyze() {
+		if (!selectedEntity) {
+			analyzeError = 'Choose which entity these assets belong to first.';
+			return;
+		}
+
 		if (!selectedFiles.length) {
 			analyzeError = 'Select one or more files or a folder before continuing.';
 			return;
 		}
 
-		if (blockingErrorMessage) {
-			analyzeError = blockingErrorMessage;
+		if (selectedEntityError) {
+			analyzeError = selectedEntityError;
 			return;
 		}
 
-		if (!totalAvailableRecords) {
-			analyzeError = 'No objects or references are available in this project.';
+		if (!selectedEntityRecordCount) {
+			analyzeError = `No ${selectedEntityDefinition?.label?.toLowerCase() ?? 'records'} are available in this project.`;
 			return;
 		}
 
@@ -171,22 +181,33 @@
 		importError = '';
 
 		try {
-			const nextAnalysis = analyzeProjectMediaImport(selectedFiles, data.recordsByEntity);
+			const nextAnalysis = analyzeEntityMediaImport(
+				selectedEntity,
+				selectedFiles,
+				data.recordsByEntity[selectedEntity] ?? []
+			);
 			analysis = nextAnalysis;
-			activeReviewTab = getDefaultReviewTab(nextAnalysis);
-			currentStep = 1;
+			currentStep = 2;
 		} catch (error) {
 			analysis = null;
 			analyzeError = error instanceof Error ? error.message : String(error);
-			currentStep = 1;
+			currentStep = 2;
 		} finally {
 			analyzing = false;
 		}
 	}
 
-	function goToSelectionStep() {
+	function goToEntityStep() {
 		currentStep = 0;
+		selectedEntity = '';
+		selectedFiles = [];
+		resetResults();
+	}
+
+	function goToSelectionStep() {
+		currentStep = 1;
 		importError = '';
+		importSuccess = null;
 	}
 
 	async function scrollToImportProgress() {
@@ -198,7 +219,7 @@
 	}
 
 	async function handleImport() {
-		if (!analysis?.readyFileCount) {
+		if (!selectedEntity || !analysis?.readyFileCount) {
 			importError = 'No matched assets are ready to import.';
 			return;
 		}
@@ -208,58 +229,40 @@
 		importSuccess = null;
 
 		try {
-			const assignmentsByEntity = MEDIA_IMPORT_ENTITIES.map((entity) => ({
-				entity,
-				assignments:
-					analysis.entities?.[entity]?.readyRecords?.map((entry) => ({
-						recordId: entry.record.id,
-						recordTitle: entry.record.title || entry.record.name || entry.record.id,
-						currentMedia: entry.record.media ?? [],
-						files: entry.files.map((item) => item.file)
-					})) ?? []
-			})).filter((entry) => entry.assignments.length);
-			const totalFiles = assignmentsByEntity.reduce(
-				(sum, entry) =>
-					sum + entry.assignments.reduce((entitySum, assignment) => entitySum + assignment.files.length, 0),
-				0
-			);
-			let completedFiles = 0;
-			const importedByEntity = {};
+			const assignments =
+				analysis.readyRecords?.map((entry) => ({
+					recordId: entry.record.id,
+					recordTitle: getRecordLabel(entry.record),
+					currentMedia: entry.record.media ?? [],
+					files: entry.files.map((item) => item.file)
+				})) ?? [];
+			const totalFiles = assignments.reduce((sum, entry) => sum + entry.files.length, 0);
 
 			importProgress = {
 				completedFiles: 0,
 				totalFiles,
 				currentFileName: null,
 				recordTitle: null,
-				currentEntity: null
+				currentEntity: selectedEntity
 			};
 			await scrollToImportProgress();
 
-			for (const { entity, assignments } of assignmentsByEntity) {
-				const entityTotalFiles = assignments.reduce((sum, entry) => sum + entry.files.length, 0);
-				const result = await importEntityMediaRecords(data.projectId, entity, assignments, {
-					onProgress: ({ completedFiles: entityCompletedFiles, currentFileName, recordTitle }) => {
-						importProgress = {
-							completedFiles: completedFiles + entityCompletedFiles,
-							totalFiles,
-							currentFileName,
-							recordTitle,
-							currentEntity: entity
-						};
-					}
-				});
-
-				completedFiles += entityTotalFiles;
-				importedByEntity[entity] = {
-					records: result.length,
-					files: result.reduce((sum, entry) => sum + entry.count, 0)
-				};
-			}
+			const result = await importEntityMediaRecords(data.projectId, selectedEntity, assignments, {
+				onProgress: ({ completedFiles, currentFileName, recordTitle }) => {
+					importProgress = {
+						completedFiles,
+						totalFiles,
+						currentFileName,
+						recordTitle,
+						currentEntity: selectedEntity
+					};
+				}
+			});
 
 			importSuccess = {
-				entities: importedByEntity,
-				records: Object.values(importedByEntity).reduce((sum, entry) => sum + entry.records, 0),
-				files: Object.values(importedByEntity).reduce((sum, entry) => sum + entry.files, 0)
+				entity: selectedEntity,
+				records: result.length,
+				files: result.reduce((sum, entry) => sum + entry.count, 0)
 			};
 			await invalidateAll();
 		} catch (error) {
@@ -271,6 +274,7 @@
 
 	function resetFlow() {
 		currentStep = 0;
+		selectedEntity = '';
 		selectedFiles = [];
 		resetResults();
 	}
@@ -295,19 +299,62 @@
 		{#if currentStep === 0}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Select local assets</h2>
+					<h2 class="h4 mb-2">Choose what these assets belong to</h2>
+					<p class="mb-0 text-body-secondary">
+						Start by choosing whether this batch should be matched against objects or references.
+					</p>
+				</div>
+
+				<div class="d-flex flex-row justify-content-start flex-wrap gap-2">
+					{#each entityStatuses as entry (entry.entity)}
+						<BaseButton
+							type="button"
+							class="btn btn-outline-primary"
+							text={entry.label}
+							icon={entry.icon}
+							onclick={() => handleSelectEntity(entry.entity)}
+							disabled={Boolean(entry.error) || entry.count === 0}
+						/>
+					{/each}
+				</div>
+
+				<div class="d-flex flex-wrap gap-3 small text-body-secondary">
+					{#each entityStatuses as entry (entry.entity)}
+						<span>
+							<strong>{entry.label}:</strong>
+							{entry.error ? entry.error : `${entry.count} available`}
+						</span>
+					{/each}
+				</div>
+
+				{#if loadErrors.length}
+					<div class="alert alert-danger mb-0">
+						{#each loadErrors as entry (entry.entity)}
+							<div>{entry.label}: {entry.error}</div>
+						{/each}
+					</div>
+				{/if}
+
+				{#if !hasSelectableEntities}
+					<div class="alert alert-warning mb-0">No objects or references are available in this project.</div>
+				{/if}
+			</div>
+		{:else if currentStep === 1}
+			<div class="d-flex flex-column gap-3">
+				<div>
+					<h2 class="h4 mb-2">Select local assets for {selectedEntityDefinition?.label?.toLowerCase()}</h2>
 					<p class="mb-2 text-body-secondary">
-						Choose multiple files or an entire folder. Each asset is matched across objects and references using inventory numbers, titles, and CSV import media identifiers. Files with no match are dropped.
+						{getEntityMatchDescription(selectedEntity)}
 					</p>
 					<p class="mb-0">Supported files: images, videos, audio, and PDFs.</p>
 				</div>
 
-				
-
-				{#if blockingErrorMessage}
-					<div class="alert alert-danger mb-0">{blockingErrorMessage}</div>
-				{:else if totalAvailableRecords === 0}
-					<div class="alert alert-warning mb-0">No objects or references are available in this project.</div>
+				{#if selectedEntityError}
+					<div class="alert alert-danger mb-0">{selectedEntityError}</div>
+				{:else if selectedEntityRecordCount === 0}
+					<div class="alert alert-warning mb-0">
+						No {selectedEntityDefinition?.label?.toLowerCase()} are available in this project.
+					</div>
 				{:else}
 					<div class="row g-3 d-flex flex-row align-items-start">
 						<div class="flex-shrink-1" style="width: fit-content;">
@@ -363,157 +410,131 @@
 					<div class="alert alert-danger mb-0">{analyzeError}</div>
 				{/if}
 
-				<div class="d-flex justify-content-end gap-2 flex-wrap">
+				<div class="d-flex justify-content-between gap-2 flex-wrap">
+					<BaseButton
+						class="btn btn-sm btn-outline-secondary"
+						icon="arrow-left"
+						text="Change entity"
+						onClick={goToEntityStep}
+					/>
 					<BaseButton
 						class="btn btn-sm btn-primary"
 						icon="images"
-						text={analyzing ? 'Analyzing assets...' : 'Preview import'}
+						text={analyzing ? 'Analyzing assets...' : `Preview ${selectedEntityDefinition?.label?.toLowerCase() ?? 'records'}`}
 						onClick={handleAnalyze}
 						disabled={
 							analyzing ||
-							!!blockingErrorMessage ||
-							!totalAvailableRecords ||
+							!!selectedEntityError ||
+							!selectedEntityRecordCount ||
 							selectedFiles.length === 0
 						}
 						loading={analyzing}
 					/>
 				</div>
 			</div>
-		{:else if currentStep === 1}
+		{:else if currentStep === 2}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Review the matched assets</h2>
+					<h2 class="h4 mb-2">Review matched {selectedEntityDefinition?.label?.toLowerCase()}</h2>
 					<p class="mb-0 text-body-secondary">
-						Matched files are ready for import. Confirm here to save them and associate them with both objects and references where the identifiers matched.
+						Assets are grouped by {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} so you can confirm each match before import.
 					</p>
 				</div>
 
 				{#if analyzeError}
 					<div class="alert alert-danger mb-0">{analyzeError}</div>
 				{:else if analysis}
-					
-
-					<div class="d-flex flex-wrap gap-2" role="tablist" aria-label="Media import results">
-						{#each reviewTabs as tab (tab.key)}
-							<button
-								type="button"
-								class={`btn btn-sm ${activeReviewTab === tab.key ? tab.activeClass : tab.inactiveClass}`}
-								role="tab"
-								aria-selected={activeReviewTab === tab.key}
-								onclick={() => {
-									activeReviewTab = tab.key;
-								}}
-							>
-								{tab.label} ({tab.count})
-							</button>
-						{/each}
+					<div class="d-flex flex-wrap gap-3 small text-body-secondary">
+						<span><strong>{groupedMatches.length}</strong> {selectedEntityDefinition?.label?.toLowerCase()} matched</span>
+						<span><strong>{analysis.readyFileCount}</strong> files ready</span>
+						{#if analysis.droppedFileCount}
+							<span><strong>{analysis.droppedFileCount}</strong> files dropped</span>
+						{/if}
 					</div>
 
-					{#if activeReviewTab === 'objects'}
-						<section class="p-3 d-flex flex-column gap-3" role="tabpanel">
-							<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
-								<h3 class="h5 mb-0">Matched objects</h3>
-							</div>
+					<section class="p-3 d-flex flex-column gap-3">
+						<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+							<h3 class="h5 mb-0">Matched {selectedEntityDefinition?.label?.toLowerCase()}</h3>
+						</div>
 
-							{#if matchedObjectAssets.length === 0}
-								<div class="alert alert-warning mb-0">No files matched any object import identifiers.</div>
-							{:else}
-								<div class="row g-3">
-									{#each matchedObjectAssets as item (item.key)}
-										<div class="col-12 col-sm-6 col-xl-3">
-											<article class="p-2 d-flex flex-column gap-2 h-100">
-												<div class="d-flex justify-content-start">
-													<AssetViewer file={item.file} />
-												</div>
-												<div class="small d-flex flex-column gap-1 min-w-0">
-													<div class="fw-semibold text-truncate mb-2" title={item.file.name}>
-														{item.file.name}
+						{#if groupedMatches.length === 0}
+							<div class="alert alert-warning mb-0">
+								No files matched any {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} import identifiers.
+							</div>
+						{:else}
+							<div class="d-flex flex-column gap-3">
+								{#each groupedMatches as group (group.key)}
+									<article class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-3">
+										<div class="d-flex justify-content-between gap-2 align-items-start flex-wrap">
+											<div class="d-flex flex-column gap-1">
+												<h4 class="h6 mb-0">{group.recordLabel}</h4>
+												{#if getRecordSecondaryLabel(selectedEntity, group.record)}
+													<div class="small text-body-secondary">
+														{getRecordSecondaryLabel(selectedEntity, group.record)}
 													</div>
-													<div class="d-flex align-items-center gap-1 small fw-semibold">
-														<span>Linked to</span>
-													</div>
-													<div class="text-dark py-0 text-truncate" title={getRecordLabel(item.recordLabel)}>
-														{getRecordLabel(item.recordLabel)}
-													</div>
-													{#if getMatchedByLabel(item.matchedBy)}
-														<div class="text-body-secondary text-truncate" title={getMatchedByLabel(item.matchedBy)}>
-															{getMatchedByLabel(item.matchedBy)}
+												{/if}
+											</div>
+											<span class="badge text-bg-light border border-secondary-subtle">
+												{group.files.length} {group.files.length === 1 ? 'file' : 'files'}
+											</span>
+										</div>
+
+										<div class="row g-3">
+											{#each group.files as item (item.key)}
+												<div class="col-12 col-sm-6 col-xl-3">
+													<article class="p-2 d-flex flex-column gap-2 h-100">
+														<div class="d-flex justify-content-start">
+															<AssetViewer file={item.file} />
 														</div>
-													{/if}
-												</div>
-											</article>
-										</div>
-									{/each}
-								</div>
-							{/if}
-						</section>
-					{:else if activeReviewTab === 'references'}
-						<section class="p-3 d-flex flex-column gap-3" role="tabpanel">
-							<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
-								<h3 class="h5 mb-0">Matched references</h3>
-							</div>
-
-							{#if matchedReferenceAssets.length === 0}
-								<div class="alert alert-warning mb-0">No files matched any reference import identifiers.</div>
-							{:else}
-								<div class="row g-3">
-									{#each matchedReferenceAssets as item (item.key)}
-										<div class="col-12 col-sm-6 col-xl-3">
-											<article class="p-2 d-flex flex-column gap-2 h-100">
-												<div class="d-flex justify-content-start">
-													<AssetViewer file={item.file} />
-												</div>
-												<div class="small d-flex flex-column gap-1 min-w-0">
-													<div class="fw-semibold text-truncate mb-2" title={item.file.name}>
-														{item.file.name}
-													</div>
-													<div class="d-flex align-items-center gap-1 small fw-semibold">
-														<span>Linked to</span>
-													</div>
-													<div class="text-dark py-0 text-truncate" title={getRecordLabel(item.recordLabel)}>
-														{getRecordLabel(item.recordLabel)}
-													</div>
-													{#if getMatchedByLabel(item.matchedBy)}
-														<div class="text-body-secondary text-truncate" title={getMatchedByLabel(item.matchedBy)}>
-															{getMatchedByLabel(item.matchedBy)}
+														<div class="small d-flex flex-column gap-1 min-w-0">
+															<div class="fw-semibold text-truncate" title={item.file.name}>
+																{item.file.name}
+															</div>
+															{#if getMatchedByLabel(item.matchedBy)}
+																<div class="text-body-secondary text-truncate" title={getMatchedByLabel(item.matchedBy)}>
+																	{getMatchedByLabel(item.matchedBy)}
+																</div>
+															{/if}
 														</div>
-													{/if}
+													</article>
 												</div>
-											</article>
+											{/each}
 										</div>
-									{/each}
-								</div>
-							{/if}
-						</section>
-					{:else}
-						<section class="p-3 d-flex flex-column gap-3" role="tabpanel">
-							<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
-								<h3 class="h5 mb-0">Dropped files</h3>
+									</article>
+								{/each}
 							</div>
+						{/if}
+					</section>
 
-							{#if analysis.droppedFiles.length === 0}
-								<div class="alert alert-success mb-0">Every selected file matched at least one object or reference.</div>
-							{:else}
-								<div class="row g-3">
-									{#each analysis.droppedFiles as item (`dropped-${item.file.name}`)}
-										<div class="col-12 col-sm-6 col-xl-3">
-											<article class="p-2 d-flex flex-column gap-2 h-100">
-												<div class="d-flex justify-content-start">
-													<AssetViewer file={item.file} />
+					<section class="p-3 d-flex flex-column gap-3">
+						<div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+							<h3 class="h5 mb-0">Dropped files</h3>
+						</div>
+
+						{#if analysis.droppedFiles.length === 0}
+							<div class="alert alert-success mb-0">
+								Every selected file matched at least one {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'}.
+							</div>
+						{:else}
+							<div class="row g-3">
+								{#each analysis.droppedFiles as item (`dropped-${item.file.name}`)}
+									<div class="col-12 col-sm-6 col-xl-3">
+										<article class="p-2 d-flex flex-column gap-2 h-100">
+											<div class="d-flex justify-content-start">
+												<AssetViewer file={item.file} />
+											</div>
+											<div class="small d-flex flex-column gap-1 min-w-0">
+												<div class="fw-semibold text-truncate" title={item.file.name}>
+													{item.file.name}
 												</div>
-												<div class="small d-flex flex-column gap-1 min-w-0">
-													<div class="fw-semibold text-truncate" title={item.file.name}>
-														{item.file.name}
-													</div>
-													<div class="text-body-secondary">{item.reason}</div>
-												</div>
-											</article>
-										</div>
-									{/each}
-								</div>
-							{/if}
-						</section>
-					{/if}
+												<div class="text-body-secondary">{item.reason}</div>
+											</div>
+										</article>
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</section>
 
 					{#if importing}
 						<div
@@ -555,14 +576,6 @@
 					{#if importSuccess}
 						<div class="alert alert-success mb-0">
 							<div>Imported {importSuccess.files} assets across {importSuccess.records} records.</div>
-							<div class="small mt-1 d-flex flex-wrap gap-3">
-								{#if importSuccess.entities.objects}
-									<span>Objects: {importSuccess.entities.objects.files} files across {importSuccess.entities.objects.records} records</span>
-								{/if}
-								{#if importSuccess.entities.references}
-									<span>References: {importSuccess.entities.references.files} files across {importSuccess.entities.references.records} records</span>
-								{/if}
-							</div>
 						</div>
 					{/if}
 				{/if}
@@ -583,14 +596,12 @@
 								text="Import another batch"
 								onClick={resetFlow}
 							/>
-							{#each importedEntities as entity (entity)}
 								<BaseButton
 									class="btn btn-sm btn-primary"
 									icon="list-ul"
-									text={`Open ${ENTITY_CONFIG[entity].label.toLowerCase()}`}
-									onClick={() => goto(resolve(`/projects/${data.projectId}/${entity}`))}
+									text={`Open ${selectedEntityDefinition?.label?.toLowerCase()}`}
+									onClick={() => goto(resolve(`/projects/${data.projectId}/${importSuccess.entity}`))}
 								/>
-							{/each}
 						{:else}
 							<BaseButton
 								class="btn btn-sm btn-primary"

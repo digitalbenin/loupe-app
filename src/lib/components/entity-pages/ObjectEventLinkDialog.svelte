@@ -22,7 +22,7 @@
 	let saving = $state(false);
 	let submitError = $state('');
 	let formState = $state({
-		objectIds: [],
+		objectId: '',
 		eventId: '',
 		sourceActorIds: [],
 		targetActorIds: [],
@@ -50,7 +50,7 @@
 		}
 
 		formState = {
-			objectIds: mergeFixedValue(link?.objectIds ?? [], fixedObjectId) ?? [],
+			objectId: fixedObjectId ?? link?.objectId ?? '',
 			eventId: fixedEventId ?? link?.eventId ?? '',
 			...Object.fromEntries(
 				OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, getInitialActorIds(role)])
@@ -65,8 +65,8 @@
 	async function handleSubmit() {
 		submitError = '';
 
-		if (!formState.objectIds.length || !formState.eventId) {
-			submitError = 'At least one object and one event are required.';
+		if (!formState.objectId || !formState.eventId) {
+			submitError = 'An object and an event are required.';
 			return;
 		}
 
@@ -105,14 +105,13 @@
 		{/if}
 
 		<div>
-			<label class="form-label fw-semibold mb-1" for="link-object">Objects</label>
+			<label class="form-label fw-semibold mb-1" for="link-object">Object</label>
 			<BaseSelect
 				id="link-object"
-				bind:value={formState.objectIds}
+				bind:value={formState.objectId}
 				items={selectOptions.objects ?? []}
-				placeholder="Select Objects..."
+				placeholder="Select Object..."
 				inputClass="w-100"
-				type="multiple"
 				disabled={Boolean(fixedObjectId)}
 			/>
 		</div>

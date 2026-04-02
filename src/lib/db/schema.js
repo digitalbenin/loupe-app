@@ -56,7 +56,6 @@ export const events = pgTable('events', {
 	notes: text('notes'),
 	price: text('price'),
 	currency: text('currency'),
-	amount: text('amount'),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()
 });
@@ -80,7 +79,9 @@ export const objectEvents = pgTable('object_events', {
 	projectId: uuid('project_id')
 		.notNull()
 		.references(() => projects.id, { onDelete: 'cascade' }),
-	objectIds: jsonb('object_ids').notNull(),
+	objectId: uuid('object_id')
+		.notNull()
+		.references(() => objects.id, { onDelete: 'cascade' }),
 	eventId: uuid('event_id')
 		.notNull()
 		.references(() => events.id, { onDelete: 'cascade' }),

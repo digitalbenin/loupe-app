@@ -97,8 +97,7 @@ export const ENTITY_CONFIG = {
 			{ name: 'description', label: 'Description', type: 'textarea' },
 			{ name: 'notes', label: 'Notes', type: 'textarea' },
 			{ name: 'price', label: 'Price', type: 'text' },
-			{ name: 'currency', label: 'Currency', type: 'text' },
-			{ name: 'amount', label: 'Amount', type: 'text' }
+			{ name: 'currency', label: 'Currency', type: 'text' }
 		],
 		detailFields: [
 			'title',
@@ -110,7 +109,6 @@ export const ENTITY_CONFIG = {
 			'notes',
 			'price',
 			'currency',
-			'amount',
 			'createdAt',
 			'updatedAt'
 		]

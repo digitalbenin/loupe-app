@@ -11,6 +11,21 @@ let dbPromise;
 
 const eventTypeValueListSql = EVENT_TYPE_VALUES.map((value) => `'${value}'`).join(', ');
 const createEventTypeSql = `CREATE TYPE event_type AS ENUM (${eventTypeValueListSql});`;
+const createObjectEventsTableSql = `
+CREATE TABLE IF NOT EXISTS object_events (
+	id uuid PRIMARY KEY,
+	project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+	object_id uuid NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+	event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+	source_actor_ids jsonb,
+	target_actor_ids jsonb,
+	intermediate_actor_ids jsonb,
+	reference_ids jsonb,
+	notes text,
+	created_at text NOT NULL,
+	updated_at text NOT NULL
+);
+`;
 
 const bootstrapSql = `
 CREATE TABLE IF NOT EXISTS projects (
@@ -59,7 +74,6 @@ CREATE TABLE IF NOT EXISTS events (
   notes text,
   price text,
   currency text,
-  amount text,
   created_at text NOT NULL,
   updated_at text NOT NULL
 );
@@ -72,20 +86,6 @@ CREATE TABLE IF NOT EXISTS "references" (
   description text,
   media jsonb,
 	import_media jsonb,
-  created_at text NOT NULL,
-  updated_at text NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS object_events (
-  id uuid PRIMARY KEY,
-  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  object_ids jsonb NOT NULL,
-  event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-	source_actor_ids jsonb,
-	target_actor_ids jsonb,
-	intermediate_actor_ids jsonb,
-  reference_ids jsonb,
-  notes text,
   created_at text NOT NULL,
   updated_at text NOT NULL
 );
@@ -111,6 +111,25 @@ async function createClient() {
 	}
 
 	await client.exec(bootstrapSql);
+	await client.exec(createObjectEventsTableSql);
+
+	try {
+		const objectEventColumnsResult = await client.query(`
+			SELECT column_name
+			FROM information_schema.columns
+			WHERE table_name = 'object_events';
+		`);
+		const objectEventColumns = new Set(
+			(objectEventColumnsResult.rows ?? []).map((row) => row.column_name)
+		);
+
+		if (!objectEventColumns.has('object_id') || objectEventColumns.has('object_ids')) {
+			await client.exec('DROP TABLE IF EXISTS object_events CASCADE;');
+			await client.exec(createObjectEventsTableSql);
+		}
+	} catch (e) {
+		// Ignore schema inspection failures and rely on the normal query path to surface errors
+	}
 
 	// Apply migrations if necessary
 	try {
@@ -160,12 +179,6 @@ async function createClient() {
 	}
 
 	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN object_ids jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
 		await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
 	} catch (e) {
 		// Ignore if column already exists
@@ -187,16 +200,6 @@ async function createClient() {
 		await client.exec('ALTER TABLE object_events ADD COLUMN intermediate_actor_ids jsonb;');
 	} catch (e) {
 		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec(`
-      UPDATE object_events
-      SET object_ids = jsonb_build_array(object_id)
-      WHERE object_ids IS NULL AND object_id IS NOT NULL;
-    `);
-	} catch (e) {
-		// Ignore if legacy object_id column doesn't exist
 	}
 
 	try {
