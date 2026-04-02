@@ -3,15 +3,14 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
 	import { getFieldOptionLabel } from '$lib/config/entities.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
 	import DeleteEntitiesDialog from './DeleteEntitiesDialog.svelte';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
+	import EntityListHeader from './EntityListHeader.svelte';
 	import EntityListBulkActions from './EntityListBulkActions.svelte';
 	import EntityListTable from './EntityListTable.svelte';
-	import EntityPageHeader from './EntityPageHeader.svelte';
 	import { deleteEntityRecord, deleteEntityRecords } from '$lib/entities/actions.js';
 
 	let { data } = $props();
@@ -25,6 +24,9 @@
 	let showBulkDeleteDialog = $state(false);
 	let deleteError = $state('');
 	let bulkDeleteError = $state('');
+	let searchInput = $state('');
+	let committedSearch = $state('');
+	const loadedSearch = $derived(data.search ?? '');
 
 	const fieldLabels = $derived(
 		Object.fromEntries(data.config.fields.map((field) => [field.name, field.label]))
@@ -42,6 +44,44 @@
 	const someSelected = $derived(
 		visibleSelectedIds.length > 0 && visibleSelectedIds.length < recordIds.length
 	);
+	const normalizedSearchInput = $derived(searchInput.trim());
+	const hasActiveSearch = $derived(Boolean(data.search));
+
+	$effect(() => {
+		const nextSearch = loadedSearch;
+
+		if (nextSearch !== committedSearch) {
+			committedSearch = nextSearch;
+			searchInput = nextSearch;
+		}
+	});
+
+	$effect(() => {
+		if (normalizedSearchInput === committedSearch) {
+			return;
+		}
+
+		const timeoutId = setTimeout(() => {
+			const nextUrl = new URL(page.url);
+
+			if (normalizedSearchInput) {
+				nextUrl.searchParams.set('q', normalizedSearchInput);
+			} else {
+				nextUrl.searchParams.delete('q');
+			}
+
+			nextUrl.searchParams.delete('page');
+			committedSearch = normalizedSearchInput;
+			goto(resolve(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`), {
+				replaceState: true,
+				noScroll: true,
+				keepFocus: true,
+				invalidateAll: true
+			});
+		}, 300);
+
+		return () => clearTimeout(timeoutId);
+	});
 
 	function buildPageHref(nextPage) {
 		const targetPage = Math.max(1, nextPage);
@@ -171,30 +211,42 @@
 		bulkDeleteIds = [];
 		showBulkDeleteDialog = false;
 	}
+
+	function handleSearchInput(event) {
+		searchInput = event.currentTarget.value;
+	}
+
+	function clearSearch() {
+		searchInput = '';
+	}
 </script>
 
 <svelte:head>
 	<title>{data.config.label}</title>
 </svelte:head>
 
-<EntityPageHeader title={data.config.label} icon={data.config.icon}>
-	{#snippet actions()}
-		<BaseButton
-			class="btn btn-sm btn-primary"
-			icon="plus-circle"
-			text={`Create ${data.config.singular}`}
-			onClick={() => goto(resolve(`/projects/${data.projectId}/${data.entity}/create`))}
-		/>
-	{/snippet}
-</EntityPageHeader>
+<EntityListHeader
+	title={data.config.label}
+	icon={data.config.icon}
+	singular={data.config.singular}
+	searchValue={searchInput}
+	onSearchInput={handleSearchInput}
+	onClearSearch={clearSearch}
+	onCreate={() => goto(resolve(`/projects/${data.projectId}/${data.entity}/create`))}
+/>
 
 {#if data.listError}
 	<div class="alert alert-danger">{data.listError}</div>
 {:else if data.records.length === 0}
 	<div class="card border-secondary-subtle">
 		<div class="card-body">
-			<h2 class="h4">No {data.config.label.toLowerCase()} yet.</h2>
-			<p class="mb-0 text-body-secondary">Create the first record for this project.</p>
+			{#if hasActiveSearch}
+				<h2 class="h4">No matching {data.config.label.toLowerCase()}.</h2>
+				<p class="mb-0 text-body-secondary">Try a different search term or clear the search.</p>
+			{:else}
+				<h2 class="h4">No {data.config.label.toLowerCase()} yet.</h2>
+				<p class="mb-0 text-body-secondary">Create the first record for this project.</p>
+			{/if}
 		</div>
 	</div>
 {:else}

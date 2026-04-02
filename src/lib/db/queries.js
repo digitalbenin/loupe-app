@@ -15,6 +15,9 @@ const tables = {
 	'object-events': objectEvents
 };
 
+const FULL_TEXT_SEARCH_CONFIG = 'simple';
+const SEARCHABLE_FIELD_TYPES = new Set(['text', 'textarea', 'select', 'edtf-interval', 'json', 'url-list']);
+
 function getTable(entity) {
 	const table = tables[entity];
 
@@ -51,6 +54,70 @@ function normalizePaginationOptions(options = {}) {
 		page: normalizedPage,
 		pageSize,
 		offset: (normalizedPage - 1) * pageSize
+	};
+}
+
+function normalizeSearchValue(value) {
+	return String(value ?? '').trim();
+}
+
+function buildPrefixTsQuery(value) {
+	const normalizedValue = normalizeSearchValue(value);
+	const tokens = normalizedValue.match(/[\p{L}\p{N}]+/gu) ?? [];
+
+	if (!tokens.length) {
+		return '';
+	}
+
+	return tokens.map((token) => `${token}:*`).join(' & ');
+}
+
+function getSearchableColumns(entity, table) {
+	const config = ENTITY_CONFIG[entity];
+
+	if (!config) {
+		return [];
+	}
+
+	return config.fields
+		.filter((field) => SEARCHABLE_FIELD_TYPES.has(field.type))
+		.map((field) => table[field.name])
+		.filter(Boolean);
+}
+
+function buildSearchDocument(entity, table) {
+	const searchableColumns = getSearchableColumns(entity, table);
+
+	if (!searchableColumns.length) {
+		return null;
+	}
+
+	return searchableColumns.reduce(
+		(document, column) => sql`${document} || ' ' || coalesce(cast(${column} as text), '')`,
+		sql`''`
+	);
+}
+
+function getTextSearchParts(entity, table, options = {}) {
+	const tsQuery = buildPrefixTsQuery(options.search);
+
+	if (!tsQuery) {
+		return null;
+	}
+
+	const document = buildSearchDocument(entity, table);
+
+	if (!document) {
+		return null;
+	}
+
+	const vector = sql`to_tsvector(${FULL_TEXT_SEARCH_CONFIG}, ${document})`;
+	const query = sql`to_tsquery(${FULL_TEXT_SEARCH_CONFIG}, ${tsQuery})`;
+
+	return {
+		search: normalizeSearchValue(options.search),
+		condition: sql`${vector} @@ ${query}`,
+		rank: sql`ts_rank_cd(${vector}, ${query})`
 	};
 }
 
@@ -194,11 +261,17 @@ export async function listRecords(entity, projectId, options = {}) {
 	const table = getTable(entity);
 	const scopeFilter = getScopeFilter(entity, projectId);
 	const pagination = normalizePaginationOptions(options);
+	const textSearch = getTextSearchParts(entity, table, options);
 
 	const titleField = ENTITY_CONFIG[entity].titleField;
 	const orderField = table[titleField] ?? table.updatedAt;
-	const query = scopeFilter ? db.select().from(table).where(scopeFilter) : db.select().from(table);
-	let orderedQuery = query.orderBy(asc(orderField));
+	const filters = [scopeFilter, textSearch?.condition].filter(Boolean);
+	const query = db.select().from(table);
+	let orderedQuery = filters.length ? query.where(and(...filters)) : query;
+
+	orderedQuery = textSearch
+		? orderedQuery.orderBy(desc(textSearch.rank), asc(orderField))
+		: orderedQuery.orderBy(asc(orderField));
 
 	if (pagination) {
 		orderedQuery = orderedQuery.limit(pagination.pageSize).offset(pagination.offset);
@@ -215,12 +288,14 @@ export async function listRecentRecords(entity, projectId, limit = 5) {
 	return query.orderBy(desc(table.updatedAt)).limit(limit);
 }
 
-export async function countRecords(entity, projectId) {
+export async function countRecords(entity, projectId, options = {}) {
 	const db = await getDb();
 	const table = getTable(entity);
 	const scopeFilter = getScopeFilter(entity, projectId);
-	const query = scopeFilter
-		? db.select({ count: count() }).from(table).where(scopeFilter)
+	const textSearch = getTextSearchParts(entity, table, options);
+	const filters = [scopeFilter, textSearch?.condition].filter(Boolean);
+	const query = filters.length
+		? db.select({ count: count() }).from(table).where(and(...filters))
 		: db.select({ count: count() }).from(table);
 
 	const [result] = await query;

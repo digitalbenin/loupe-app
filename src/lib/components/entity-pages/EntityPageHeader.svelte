@@ -18,7 +18,7 @@
 	</div>
 
 	{#if actions}
-		<div class="d-flex gap-2">
+		<div class="d-flex flex-wrap gap-2">
 			{@render actions()}
 		</div>
 	{/if}

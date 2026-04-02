@@ -28,19 +28,21 @@ export function createEntityListLoad(entity) {
 		const config = validateProjectEntity(entity);
 		const operations = getEntityOperations(entity);
 		const pageSize = 10;
+		const search = url.searchParams.get('q')?.trim() ?? '';
 		const requestedPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
-		const totalRecords = await countRecords(entity, projectId);
+		const totalRecords = await countRecords(entity, projectId, { search });
 		const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
 		const currentPage =
 			Number.isFinite(requestedPage) && requestedPage > 0
 				? Math.min(requestedPage, totalPages)
 				: 1;
-		const result = await operations.list(projectId, { page: currentPage, pageSize });
+		const result = await operations.list(projectId, { page: currentPage, pageSize, search });
 
 		return {
 			entity,
 			projectId,
 			config,
+			search,
 			records: result.data ?? [],
 			listError: result.error,
 			pagination: {
