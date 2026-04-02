@@ -129,6 +129,91 @@ function normalizeIdList(value) {
 	return value.filter(Boolean);
 }
 
+function buildRelationCountMaps(relationRows) {
+	const objectEventCounts = new Map();
+	const eventObjectSets = new Map();
+	const actorEventSets = new Map();
+
+	for (const row of relationRows) {
+		if (row.objectId) {
+			objectEventCounts.set(row.objectId, (objectEventCounts.get(row.objectId) ?? 0) + 1);
+		}
+
+		if (row.eventId && row.objectId) {
+			if (!eventObjectSets.has(row.eventId)) {
+				eventObjectSets.set(row.eventId, new Set());
+			}
+
+			eventObjectSets.get(row.eventId).add(row.objectId);
+		}
+
+		const actorIds = new Set([
+			...normalizeIdList(row.sourceActorIds),
+			...normalizeIdList(row.targetActorIds),
+			...normalizeIdList(row.intermediateActorIds)
+		]);
+
+		for (const actorId of actorIds) {
+			if (!actorEventSets.has(actorId)) {
+				actorEventSets.set(actorId, new Set());
+			}
+
+			if (row.eventId) {
+				actorEventSets.get(actorId).add(row.eventId);
+			}
+		}
+	}
+
+	return {
+		objectEventCounts,
+		eventObjectCounts: new Map(
+			Array.from(eventObjectSets.entries(), ([eventId, objectIds]) => [eventId, objectIds.size])
+		),
+		actorEventCounts: new Map(
+			Array.from(actorEventSets.entries(), ([actorId, eventIds]) => [actorId, eventIds.size])
+		)
+	};
+}
+
+async function addRelationCountsToRecords(entity, projectId, rows) {
+	if (!projectId || !rows.length || !['objects', 'events', 'actors'].includes(entity)) {
+		return rows;
+	}
+
+	const db = await getDb();
+	const relationRows = await db
+		.select({
+			objectId: objectEvents.objectId,
+			eventId: objectEvents.eventId,
+			sourceActorIds: objectEvents.sourceActorIds,
+			targetActorIds: objectEvents.targetActorIds,
+			intermediateActorIds: objectEvents.intermediateActorIds
+		})
+		.from(objectEvents)
+		.where(eq(objectEvents.projectId, projectId));
+
+	const { objectEventCounts, eventObjectCounts, actorEventCounts } = buildRelationCountMaps(relationRows);
+
+	if (entity === 'objects') {
+		return rows.map((row) => ({
+			...row,
+			linkedEventsCount: objectEventCounts.get(row.id) ?? 0
+		}));
+	}
+
+	if (entity === 'events') {
+		return rows.map((row) => ({
+			...row,
+			linkedObjectsCount: eventObjectCounts.get(row.id) ?? 0
+		}));
+	}
+
+	return rows.map((row) => ({
+		...row,
+		linkedEventsCount: actorEventCounts.get(row.id) ?? 0
+	}));
+}
+
 function buildLabelMap(rows, labelField) {
 	return new Map(rows.map((row) => [row.id, row[labelField] || row.id]));
 }
@@ -302,7 +387,13 @@ export async function listRecords(entity, projectId, options = {}) {
 		orderedQuery = orderedQuery.limit(pagination.pageSize).offset(pagination.offset);
 	}
 
-	return orderedQuery;
+	const rows = await orderedQuery;
+
+	if (options.includeRelationCounts) {
+		return addRelationCountsToRecords(entity, projectId, rows);
+	}
+
+	return rows;
 }
 
 export async function listRecentRecords(entity, projectId, limit = 5) {

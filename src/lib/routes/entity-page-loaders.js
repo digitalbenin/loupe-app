@@ -36,7 +36,12 @@ export function createEntityListLoad(entity) {
 			Number.isFinite(requestedPage) && requestedPage > 0
 				? Math.min(requestedPage, totalPages)
 				: 1;
-		const result = await operations.list(projectId, { page: currentPage, pageSize, search });
+		const result = await operations.list(projectId, {
+			page: currentPage,
+			pageSize,
+			search,
+			includeRelationCounts: true
+		});
 
 		return {
 			entity,

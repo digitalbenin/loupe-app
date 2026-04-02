@@ -98,6 +98,7 @@
 
 	function labelFor(column) {
 		return (
+			data.config.listColumnLabels?.[column] ??
 			fieldLabels[column] ??
 			column.replace(/([A-Z])/g, ' $1').replace(/^./, (char) => char.toUpperCase())
 		);
@@ -261,11 +262,10 @@
 	{/if}
 
 	<EntityListTable
+		entity={data.entity}
 		records={data.records}
-		listColumns={data.config.listColumns}
 		{labelFor}
 		{formatValue}
-		titleField={data.config.titleField}
 		showMediaPreview={data.config.fields.some((field) => field.name === 'media')}
 		selectedIds={visibleSelectedIds}
 		{allSelected}

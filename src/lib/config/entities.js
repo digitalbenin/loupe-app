@@ -24,7 +24,10 @@ export const ENTITY_CONFIG = {
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Object',
-		listColumns: ['title', 'collection', 'inventoryNumber', 'link', 'updatedAt'],
+		listColumns: ['title', 'linkedEventsCount', 'collection', 'inventoryNumber', 'updatedAt'],
+		listColumnLabels: {
+			linkedEventsCount: 'Events'
+		},
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
 			{ name: 'collection', label: 'Collection', type: 'text' },
@@ -58,7 +61,10 @@ export const ENTITY_CONFIG = {
 		projectScoped: true,
 		titleField: 'name',
 		createTitle: 'Create Actor',
-		listColumns: ['name', 'viafId', 'wikidataId', 'updatedAt'],
+		listColumns: ['name', 'linkedEventsCount', 'viafId', 'wikidataId', 'updatedAt'],
+		listColumnLabels: {
+			linkedEventsCount: 'Events'
+		},
 		fields: [
 			{ name: 'name', label: 'Name', type: 'text', required: true },
 			{ name: 'description', label: 'Description', type: 'textarea' },
@@ -81,7 +87,18 @@ export const ENTITY_CONFIG = {
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Event',
-		listColumns: ['title', 'type', 'dateEdtf', 'locationStart', 'updatedAt'],
+		listColumns: [
+			'title',
+			'linkedObjectsCount',
+			'type',
+			'dateEdtf',
+			'locationStart',
+			'locationEnd',
+			'updatedAt'
+		],
+		listColumnLabels: {
+			linkedObjectsCount: 'Objects'
+		},
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: false, preserveEmpty: true },
 			{
