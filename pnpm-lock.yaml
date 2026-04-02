@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@edtf-ts/core':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@electric-sql/pglite':
         specifier: ^0.4.1
         version: 0.4.1
@@ -157,6 +160,9 @@ packages:
 
   '@drizzle-team/brocli@0.11.0':
     resolution: {integrity: sha512-hD3pekGiPg0WPCCGAZmusBBJsDqGUR66Y452YgQsZOnkdQ7ViEPKuyP4huUGEZQefp8g34RRodXYmJ2TbCH+tg==}
+
+  '@edtf-ts/core@0.4.2':
+    resolution: {integrity: sha512-YEND7gi7NomEzKkoP5oLuyOjMaJRdp8DZz9fOonhNn2rDca5rWVa+D0eAu/VjR27iWQluC7g6e50x9tiMO50rQ==}
 
   '@electric-sql/pglite@0.4.1':
     resolution: {integrity: sha512-mZ9NzzUSYPOCnxHH1oAHPRzoMFJHY472raDKwXl/+6oPbpdJ7g8LsCN4FSaIIfkiCKHhb3iF/Zqo3NYxaIhU7Q==}
@@ -1637,6 +1643,8 @@ snapshots:
       uuid: 8.3.2
 
   '@drizzle-team/brocli@0.11.0': {}
+
+  '@edtf-ts/core@0.4.2': {}
 
   '@electric-sql/pglite@0.4.1': {}
 

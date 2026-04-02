@@ -1,4 +1,5 @@
 <script>
+	import { FuzzyDate } from '@edtf-ts/core';
 	import BaseToggle from '$lib/components/base/BaseToggle.svelte';
 	import {
 		buildEdtfIntervalFromModel,
@@ -10,7 +11,7 @@
 		validateEdtfValue
 	} from '$lib/utils/edtf.js';
 
-	let { id = crypto.randomUUID(), value = $bindable() } = $props();
+	let { id = crypto.randomUUID(), value = $bindable(), showSecondarySummary = false } = $props();
 
 	const precisionOptions = [
 		{ value: 'year', label: 'Year' },
@@ -59,6 +60,22 @@
 	let lastSyncedValue = $state(initialValue);
 
 	const previewValue = $derived(validation.isValid ? validation.canonical || '—' : draftValue || '—');
+	const secondarySummary = $derived.by(() => {
+		if (!showSecondarySummary || !validation.isValid) {
+			return '';
+		}
+
+		const edtfValue = validation.canonical || draftValue;
+		if (!edtfValue) {
+			return '';
+		}
+
+		try {
+			return FuzzyDate.parse(edtfValue).format();
+		} catch {
+			return '';
+		}
+	});
 
 	function syncFromValue(nextValue) {
 		draftValue = nextValue;
@@ -211,7 +228,10 @@
 		</div>
 
 		<div class="small text-body-secondary">
-			{validation.isValid ? validation.summary : 'Valid EDTF required'}
+			<div>{validation.isValid ? validation.summary : 'Valid EDTF required'}</div>
+			{#if secondarySummary}
+				<div>{secondarySummary}</div>
+			{/if}
 		</div>
 	</div>
 

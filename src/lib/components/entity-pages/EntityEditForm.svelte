@@ -127,6 +127,7 @@
 						error={validationState.fieldErrors[field.name] ?? ''}
 						required={isEntityFieldRequired(entity, field.name)}
 						selectItems={selectOptions[field.entity] ?? []}
+						showSecondaryEdtfSummary={entity === 'events' && field.name === 'dateEdtf'}
 						files={filesByField[field.name] ?? []}
 						onFilesSelected={updateFiles}
 						onRemoveExisting={removeExistingFile}

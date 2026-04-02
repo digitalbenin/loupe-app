@@ -14,6 +14,7 @@
 		required = false,
 		selectItems = [],
 		files = [],
+		showSecondaryEdtfSummary = false,
 		onFilesSelected = () => {},
 		onRemoveExisting = () => {},
 		onRemoveFile = () => {}
@@ -66,7 +67,7 @@
 			inputClass="w-100"
 		/>
 	{:else if field.type === 'edtf-interval'}
-		<EdtfIntervalField id={field.name} bind:value />
+		<EdtfIntervalField id={field.name} bind:value showSecondarySummary={showSecondaryEdtfSummary} />
 	{:else if field.type === 'files'}
 		<EntityMediaField
 			id={field.name}
