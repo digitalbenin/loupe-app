@@ -3,11 +3,13 @@
 	import { flip } from 'svelte/animate';
 	import { draggable, droppable } from '@thisux/sveltednd';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { EVENT_TYPE_LABELS } from '$lib/config/event-types.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityMentionLink from './EntityMentionLink.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/entities/actions.js';
+	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
 
 	let { linkedEvents = [], linkedDataError = '', sourceId, projectId, selectOptions, entityType } = $props();
 
@@ -38,6 +40,18 @@
 			label: role.label,
 			actors: Array.isArray(link?.[role.actorsField]) ? link[role.actorsField] : []
 		})).filter((actorGroup) => actorGroup.actors.length > 0);
+	}
+
+	function getEventTypeLabel(value) {
+		return value ? (EVENT_TYPE_LABELS[value] ?? value) : '—';
+	}
+
+	function getEventDateLabel(value) {
+		if (!value) {
+			return '—';
+		}
+
+		return formatEdtfValueForDisplay(value);
 	}
 
 	function promptEdit(link) {
@@ -139,11 +153,11 @@
 		{:else if linkedEvents.length === 0}
 			<p class="mb-0 text-body-secondary">No linked events found.</p>
 		{:else}
-			<div class="linked-events-list">
+			<div class="d-flex flex-column gap-3">
 				{#each orderedLinkedEvents as link (link.id)}
 					{@const actorGroups = getActorGroups(link)}
 					<div
-						class={`linked-event-item linked-event-item--${entityType}`}
+						class={`linked-event-item linked-event-item--${entityType} p-3 border rounded-4 bg-body position-relative align-items-start`}
 						use:draggable={
 							entityType === 'objects'
 								? {
@@ -151,7 +165,7 @@
 									dragData: link,
 									handle: '.drag-handle',
 									disabled: reordering,
-									attributes: { draggingClass: 'linked-event-item-dragging' }
+									attributes: { draggingClass: 'opacity-50 shadow-lg' }
 								}
 								: { container: link.id, dragData: link, disabled: true }
 						}
@@ -162,28 +176,81 @@
 									disabled: reordering,
 									direction: 'vertical',
 									callbacks: { onDrop: handleReorderDrop },
-									attributes: { dragOverClass: 'linked-event-drop-target' }
+									attributes: { dragOverClass: 'bg-primary-subtle' }
 								}
 								: { container: link.id, disabled: true }
 						}
 						animate:flip={{ duration: 180 }}
 					>
 						{#if entityType === 'objects'}
-							<div class="linked-event-item__handle-col">
-								<button
-									type="button"
-									class="btn btn-sm btn-link text-body-secondary text-decoration-none p-0 drag-handle linked-event-item__handle"
-									aria-label={`Reorder ${link.eventTitle ?? 'event'}`}
-									disabled={reordering}
+							<div class="linked-event-item__handle-col d-flex justify-content-start justify-content-lg-center pt-0 pt-lg-4 px-3">
+								<span
+									class="drag-handle linked-event-item__handle text-body-secondary"
+									role="presentation"
+									aria-hidden="true"
+									draggable="false"
 								>
-									<i class="bi bi-grip-vertical"></i>
-								</button>
+									<i class="bi bi-grip-vertical" draggable="false"></i>
+								</span>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Event</div>
+								<div class="linked-event-field__value">
+									<EntityMentionLink projectId={projectId} entity="events" id={link.eventId} label={link.eventTitle ?? '—'} wrap={true} />
+								</div>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Date</div>
+								<div class="linked-event-field__value">{getEventDateLabel(link.eventDateEdtf)}</div>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Origin</div>
+								<div class="linked-event-field__value text-break">{link.eventLocationStart || '—'}</div>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Final Place</div>
+								<div class="linked-event-field__value text-break">{link.eventLocationEnd || '—'}</div>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Event Type</div>
+								<div class="linked-event-field__value text-break">{getEventTypeLabel(link.eventType)}</div>
+							</div>
+
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Actors</div>
+								<div class="linked-event-field__value d-flex flex-column align-items-start gap-1">
+									{#if actorGroups.length}
+										{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
+											<div class="d-flex flex-column align-items-start gap-1">
+												<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+												{#each actorGroup.actors as actor (`${link.id}-${actorGroup.key}-${actor.id}`)}
+													<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
+												{/each}
+											</div>
+										{/each}
+									{:else}
+										<span>—</span>
+									{/if}
+								</div>
+							</div>
+
+							<div class="linked-event-item__actions linked-event-item__actions--inline d-flex flex-column gap-2 align-items-start">
+								<div class="small fw-bold text-uppercase text-body-secondary">Actions</div>
+								<div class="d-inline-flex flex-wrap gap-2 justify-content-start justify-content-lg-end">
+									<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
+									<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
+								</div>
 							</div>
 						{/if}
 
 						{#if entityType !== 'objects'}
-							<div class="linked-event-field">
-								<div class="linked-event-field__label">Object</div>
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Object</div>
 								<div class="linked-event-field__value">
 									{#if link.object}
 										<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
@@ -194,16 +261,18 @@
 							</div>
 						{/if}
 
-						<div class="linked-event-field">
-							<div class="linked-event-field__label">Event</div>
-							<div class="linked-event-field__value">
-								<EntityMentionLink projectId={projectId} entity="events" id={link.eventId} label={link.eventTitle ?? '—'} truncate={true} />
+						{#if entityType !== 'objects'}
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Event</div>
+								<div class="linked-event-field__value">
+									<EntityMentionLink projectId={projectId} entity="events" id={link.eventId} label={link.eventTitle ?? '—'} truncate={true} />
+								</div>
 							</div>
-						</div>
+						{/if}
 
-						{#if entityType !== 'actors'}
-							<div class="linked-event-field">
-								<div class="linked-event-field__label">Actors</div>
+						{#if entityType !== 'actors' && entityType !== 'objects'}
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Actors</div>
 								<div class="linked-event-field__value d-flex flex-column align-items-start gap-1">
 									{#if actorGroups.length}
 										{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
@@ -221,9 +290,9 @@
 							</div>
 						{/if}
 
-						{#if entityType !== 'references'}
-							<div class="linked-event-field">
-								<div class="linked-event-field__label">References</div>
+						{#if entityType !== 'references' && entityType !== 'objects'}
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">References</div>
 								<div class="linked-event-field__value d-flex flex-column align-items-start gap-1">
 									{#if link.references?.length}
 										{#each link.references as reference (`${link.id}-${reference.id}`)}
@@ -236,18 +305,22 @@
 							</div>
 						{/if}
 
-						<div class="linked-event-field">
-							<div class="linked-event-field__label">Notes</div>
-							<div class="linked-event-field__value text-break">{link.notes ?? '—'}</div>
-						</div>
-
-						<div class="linked-event-item__actions">
-							<div class="linked-event-field__label">Actions</div>
-							<div class="d-inline-flex flex-wrap gap-2 justify-content-start justify-content-lg-end">
-								<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
-								<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
+						{#if entityType !== 'objects'}
+							<div class="linked-event-field d-flex flex-column gap-2">
+								<div class="small fw-bold text-uppercase text-body-secondary">Notes</div>
+								<div class="linked-event-field__value text-break">{link.notes ?? '—'}</div>
 							</div>
-						</div>
+						{/if}
+
+						{#if entityType !== 'objects'}
+							<div class="linked-event-item__actions d-flex flex-column gap-2 align-items-start">
+								<div class="small fw-bold text-uppercase text-body-secondary">Actions</div>
+								<div class="d-inline-flex flex-wrap gap-2 justify-content-start justify-content-lg-end">
+									<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
+									<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
+								</div>
+							</div>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -292,27 +365,22 @@
 />
 
 	<style>
-		.linked-events-list {
-			display: flex;
-			flex-direction: column;
-			gap: 0.875rem;
-		}
-
 		.linked-event-item {
 			display: grid;
 			grid-template-columns: var(--linked-event-columns);
 			gap: 1rem;
-			align-items: start;
-			padding: 1rem;
-			border: 1px solid var(--bs-border-color);
-			border-radius: 0.875rem;
-			background: var(--bs-body-bg);
-			position: relative;
-			transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
 		}
 
 		.linked-event-item--objects {
-			--linked-event-columns: auto minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) minmax(8rem, 0.7fr) auto;
+			--linked-event-columns:
+				2rem
+				minmax(0, 1.35fr)
+				minmax(7rem, 0.7fr)
+				minmax(8rem, 0.85fr)
+				minmax(8rem, 0.85fr)
+				minmax(7rem, 0.7fr)
+				minmax(0, 1.1fr)
+				auto;
 		}
 
 		.linked-event-item--actors {
@@ -329,53 +397,30 @@
 			min-width: 0;
 		}
 
-		.linked-event-field {
-			display: flex;
-			flex-direction: column;
-			gap: 0.5rem;
-		}
-
-		.linked-event-field__label {
-			font-size: 0.72rem;
-			font-weight: 700;
-			letter-spacing: 0.06em;
-			text-transform: uppercase;
-			color: var(--bs-secondary-color);
-		}
-
 		.linked-event-field__value {
 			min-width: 0;
 		}
 
-		.linked-event-item__handle-col {
-			display: flex;
-			justify-content: center;
-			padding-top: 1.6rem;
-		}
-
 		.linked-event-item__handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 1.25rem;
+			margin-inline: 0.75rem;
 			cursor: grab;
+			user-select: none;
 		}
 
-		.linked-event-item__handle:disabled {
-			cursor: default;
+		.linked-event-item__handle i {
+			pointer-events: none;
 		}
 
 		.linked-event-item__actions {
-			display: flex;
-			flex-direction: column;
-			gap: 0.5rem;
-			align-items: flex-start;
+			justify-self: end;
 		}
 
-		:global(.linked-event-item-dragging) {
-			opacity: 0.55;
-			box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
-			cursor: grabbing;
-		}
-
-		:global(.linked-event-drop-target) {
-			background: color-mix(in srgb, var(--bs-primary) 4%, var(--bs-body-bg));
+		.linked-event-item__actions--inline {
+			justify-self: stretch;
 		}
 
 		:global(.linked-event-item.drop-before)::before,
@@ -398,7 +443,7 @@
 			bottom: -0.125rem;
 		}
 
-		@media (max-width: 1199.98px) {
+		@media (max-width: 991.98px) {
 			.linked-event-item--objects,
 			.linked-event-item--actors,
 			.linked-event-item--references {

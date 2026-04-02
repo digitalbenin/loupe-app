@@ -185,6 +185,7 @@ function buildCombinedActors(actorGroups) {
 function enrichRelationRow(row, maps) {
 	const objectId = row.objectId ?? null;
 	const objectRow = objectId ? maps.objectRows.get(objectId) : null;
+	const eventRow = maps.eventRows.get(row.eventId) ?? null;
 	const object = objectId
 		? {
 				id: objectId,
@@ -202,6 +203,10 @@ function enrichRelationRow(row, maps) {
 		id: row.id,
 		eventId: row.eventId,
 		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
+		eventType: eventRow?.type ?? null,
+		eventDateEdtf: eventRow?.dateEdtf ?? '',
+		eventLocationStart: eventRow?.locationStart ?? '',
+		eventLocationEnd: eventRow?.locationEnd ?? '',
 		objectId,
 		sortOrder: Number.isFinite(Number(row.sortOrder)) ? Number(row.sortOrder) : 0,
 		object,
@@ -267,6 +272,7 @@ async function getEnrichedObjectEventRows(projectId) {
 		objects: buildLabelMap(objectRows, 'title'),
 		objectRows: buildRowMap(objectRows),
 		events: buildLabelMap(eventRows, 'title'),
+		eventRows: buildRowMap(eventRows),
 		actors: buildLabelMap(actorRows, 'name'),
 		references: buildLabelMap(referenceRows, 'title'),
 		referenceRows: buildRowMap(referenceRows)
