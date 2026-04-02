@@ -14,6 +14,18 @@
 		wrap = false,
 		variant = 'inline'
 	} = $props();
+
+	function getInlineClasses() {
+		if (variant === 'inline-code') {
+			return `${wrap ? 'd-inline-flex flex-wrap align-items-center' : 'd-inline-flex align-items-center'} min-w-0 rounded-2 border border-primary-subtle bg-primary-subtle px-1 py-0 font-monospace text-black text-decoration-none`;
+		}
+
+		if (variant === 'text-link') {
+			return `${wrap ? 'd-inline-flex flex-wrap align-items-center w-100' : 'd-inline-flex align-items-center'} gap-1 min-w-0 text-black text-decoration-none user-select-auto pt-2 pb-0 mb-0`;
+		}
+
+		return `btn btn-link gap-1 p-0 text-start text-decoration-none text-black min-w-0 ${wrap ? 'd-inline-flex flex-wrap align-items-center w-100' : 'd-inline-flex align-items-center'}`;
+	}
 </script>
 
 {#if id}
@@ -31,27 +43,17 @@
 	{:else}
 		<a
 			href={resolve(`/projects/${projectId}/${entity}/${id}`)}
-			class={`btn btn-link gap-1 p-0 text-start text-decoration-none text-black min-w-0 ${wrap ? 'd-inline-block w-100' : 'd-inline-flex align-items-center'}`}
+			class={getInlineClasses()}
 		>
 			{#if showThumbnail}
 				<EntityListMediaPreview {media} size={thumbnailSize} />
 			{/if}
-			<span class:text-truncate={truncate} class:entity-mention-link__label--wrap={wrap} class="min-w-0">{label}</span>
-			<i class="bi bi-box-arrow-up-right small" class:entity-mention-link__icon--wrap={wrap}></i>
+			<span class:text-truncate={truncate && !wrap} class:text-break={wrap} class="min-w-0">{label}</span>
+			{#if variant === 'inline'}
+				<i class="bi bi-box-arrow-up-right small opacity-75"></i>
+			{/if}
 		</a>
 	{/if}
 {:else}
 	<span>{label}</span>
 {/if}
-
-<style>
-	.entity-mention-link__label--wrap {
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
-
-	.entity-mention-link__icon--wrap {
-		display: inline;
-		margin-left: 0.25rem;
-	}
-</style>
