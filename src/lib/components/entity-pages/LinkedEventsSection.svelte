@@ -145,6 +145,14 @@
 		};
 	}
 
+	function handleDragStart(linkId) {
+		document.body.classList.add('linked-events-dragging');
+	}
+
+	function handleDragEnd() {
+		document.body.classList.remove('linked-events-dragging');
+	}
+
 	function promptEdit(link) {
 		selectedLink = link;
 		showEditDialog = true;
@@ -249,7 +257,22 @@
 				{#each getDisplayedLinkedEvents() as link (link.id)}
 					{@const actorGroups = getActorGroups(link)}
 					<div
-						class="position-relative border rounded-4 bg-body p-3"
+						class="linked-event-item linked-event-drop-row position-relative border rounded-4 bg-body p-3"
+						use:draggable={
+							entityType === 'objects'
+								? {
+									container: link.id,
+									dragData: link,
+									handle: '.drag-handle',
+									disabled: reordering,
+									callbacks: {
+										onDragStart: () => handleDragStart(link.id),
+										onDragEnd: () => handleDragEnd()
+									},
+									attributes: { draggingClass: 'opacity-50 shadow-lg' }
+								}
+								: { container: link.id, dragData: link, disabled: true }
+						}
 						use:droppable={
 							entityType === 'objects'
 								? {
@@ -257,7 +280,7 @@
 									disabled: reordering,
 									direction: 'vertical',
 									callbacks: { onDrop: handleReorderDrop },
-									attributes: { dragOverClass: 'bg-primary-subtle border-primary shadow-sm' }
+									attributes: { dragOverClass: 'linked-event-drop-target' }
 								}
 								: { container: link.id, disabled: true }
 						}
@@ -267,18 +290,12 @@
 							<div class="d-flex flex-column flex-lg-row align-items-start gap-2">
 								<div class="d-flex align-items-center justify-content-center text-body-secondary fs-5 flex-shrink-0 pt-1">
 									<span
-										class="drag-handle d-inline-flex align-items-center justify-content-center user-select-none"
+										class="drag-handle linked-event-item__handle text-body-secondary"
 										role="presentation"
 										aria-hidden="true"
 										draggable="false"
-										use:draggable={{
-											container: link.id,
-											dragData: link,
-											disabled: reordering,
-											attributes: { draggingClass: 'opacity-50 shadow-lg' }
-										}}
 									>
-										<i class="bi bi-grip-vertical" draggable="false"></i>
+										<i class="bi bi-grip-vertical"></i>
 									</span>
 								</div>
 
@@ -499,3 +516,47 @@
 		showDeleteDialog = false;
 	}}
 />
+
+<style>
+	:global(body.linked-events-dragging),
+	:global(body.linked-events-dragging *) {
+		cursor: grabbing !important;
+	}
+
+	.linked-event-item__handle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.25rem;
+		cursor: grab;
+		user-select: none;
+	}
+
+	.linked-event-item__handle i {
+		pointer-events: none;
+	}
+
+	:global(.linked-event-drop-row.drop-before)::before,
+	:global(.linked-event-drop-row.drop-after)::after {
+		content: '';
+		position: absolute;
+		left: 0.875rem;
+		right: 0.875rem;
+		height: 3px;
+		background: var(--bs-primary);
+		border-radius: 999px;
+		pointer-events: none;
+	}
+
+	:global(.linked-event-drop-row.drop-before)::before {
+		top: -0.125rem;
+	}
+
+	:global(.linked-event-drop-row.drop-after)::after {
+		bottom: -0.125rem;
+	}
+
+	:global(.linked-event-drop-target) {
+		background: transparent;
+	}
+</style>
