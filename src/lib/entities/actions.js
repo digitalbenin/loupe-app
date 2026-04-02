@@ -368,19 +368,34 @@ export async function importObjectMediaRecords(projectId, assignments, options =
 	);
 }
 
-import { createRecords as createDbRecords, updateRecord, deleteRecord } from '$lib/db/queries.js';
+import {
+	createRecords as createDbRecords,
+	updateRecord,
+	deleteRecord,
+	getNextObjectEventSortOrder
+} from '$lib/db/queries.js';
 import { wrapDbCall } from '$lib/utils/db-utils.js';
 
 export async function createObjectEventLink(values) {
 	const timestamp = now();
 	const actorRoleValues = normalizeObjectEventActorRoleValues(values);
+	const objectId = normalizeOptionalValue(values.objectId);
+	const sortOrder = objectId
+		? await wrapDbCall(async () => getNextObjectEventSortOrder(values.projectId, objectId))
+		: { data: 0, error: null };
+
+	if (sortOrder?.error) {
+		throw new Error(sortOrder.error);
+	}
+
 	const payload = {
 		id: crypto.randomUUID(),
 		projectId: values.projectId,
-		objectId: normalizeOptionalValue(values.objectId),
+		objectId,
 		eventId: values.eventId,
 		...actorRoleValues,
 		referenceIds: normalizeIdArray(values.referenceIds),
+		sortOrder: sortOrder?.data ?? 0,
 		notes: normalizeOptionalValue(values.notes),
 		createdAt: timestamp,
 		updatedAt: timestamp
@@ -516,4 +531,27 @@ export async function deleteProjectRecord(id) {
 
 export async function deleteObjectEventLink(id) {
 	return deleteEntityRecord('object-events', id);
+}
+
+export async function reorderObjectEventLinks(objectId, orderedLinkIds) {
+	const linkIds = Array.from(new Set((orderedLinkIds ?? []).filter(Boolean)));
+
+	if (!objectId) {
+		throw new Error('An object is required to reorder linked events.');
+	}
+
+	for (const [index, linkId] of linkIds.entries()) {
+		const result = await wrapDbCall(async () =>
+			updateRecord('object-events', linkId, {
+				sortOrder: index,
+				updatedAt: now()
+			})
+		);
+
+		if (result.error) {
+			throw new Error(result.error);
+		}
+	}
+
+	return linkIds;
 }

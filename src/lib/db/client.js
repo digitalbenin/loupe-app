@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS object_events (
 	target_actor_ids jsonb,
 	intermediate_actor_ids jsonb,
 	reference_ids jsonb,
+	sort_order integer NOT NULL DEFAULT 0,
 	notes text,
 	created_at text NOT NULL,
 	updated_at text NOT NULL
@@ -198,6 +199,24 @@ async function createClient() {
 
 	try {
 		await client.exec('ALTER TABLE object_events ADD COLUMN intermediate_actor_ids jsonb;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec('ALTER TABLE object_events ADD COLUMN sort_order integer NOT NULL DEFAULT 0;');
+		await client.exec(`
+			WITH ordered_links AS (
+				SELECT
+					id,
+					ROW_NUMBER() OVER (PARTITION BY object_id ORDER BY created_at, id) - 1 AS sort_order
+				FROM object_events
+			)
+			UPDATE object_events
+			SET sort_order = ordered_links.sort_order
+			FROM ordered_links
+			WHERE object_events.id = ordered_links.id;
+		`);
 	} catch (e) {
 		// Ignore if column already exists
 	}

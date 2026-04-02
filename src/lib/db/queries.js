@@ -203,6 +203,7 @@ function enrichRelationRow(row, maps) {
 		eventId: row.eventId,
 		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
 		objectId,
+		sortOrder: Number.isFinite(Number(row.sortOrder)) ? Number(row.sortOrder) : 0,
 		object,
 		objects: object ? [object] : [],
 		sourceActorIds: actorGroupByKey.source?.actorIds ?? [],
@@ -228,6 +229,24 @@ function enrichRelationRow(row, maps) {
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt
 	};
+}
+
+function compareObjectEventSortOrder(left, right) {
+	const leftOrder = Number.isFinite(Number(left?.sortOrder)) ? Number(left.sortOrder) : Number.MAX_SAFE_INTEGER;
+	const rightOrder = Number.isFinite(Number(right?.sortOrder)) ? Number(right.sortOrder) : Number.MAX_SAFE_INTEGER;
+
+	if (leftOrder !== rightOrder) {
+		return leftOrder - rightOrder;
+	}
+
+	const leftCreatedAt = String(left?.createdAt ?? '');
+	const rightCreatedAt = String(right?.createdAt ?? '');
+
+	if (leftCreatedAt !== rightCreatedAt) {
+		return leftCreatedAt.localeCompare(rightCreatedAt);
+	}
+
+	return String(left?.id ?? '').localeCompare(String(right?.id ?? ''));
 }
 
 async function getEnrichedObjectEventRows(projectId) {
@@ -409,7 +428,7 @@ export async function getRelatedRecords(entity, id, projectId) {
 	const relationRows = await getEnrichedObjectEventRows(projectId);
 
 	if (entity === 'objects') {
-		return relationRows.filter((row) => row.objectId === id);
+		return relationRows.filter((row) => row.objectId === id).sort(compareObjectEventSortOrder);
 	}
 
 	if (entity === 'actors') {
@@ -429,6 +448,16 @@ export async function getRelatedRecords(entity, id, projectId) {
 	}
 
 	return [];
+}
+
+export async function getNextObjectEventSortOrder(projectId, objectId) {
+	const db = await getDb();
+	const [result] = await db
+		.select({ maxSortOrder: sql`coalesce(max(${objectEvents.sortOrder}), -1)` })
+		.from(objectEvents)
+		.where(and(eq(objectEvents.projectId, projectId), eq(objectEvents.objectId, objectId)));
+
+	return Number(result?.maxSortOrder ?? -1) + 1;
 }
 
 export async function getProjectSelection(projectId) {

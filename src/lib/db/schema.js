@@ -1,4 +1,4 @@
-import { jsonb, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { integer, jsonb, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 
@@ -89,6 +89,7 @@ export const objectEvents = pgTable('object_events', {
 	targetActorIds: jsonb('target_actor_ids'),
 	intermediateActorIds: jsonb('intermediate_actor_ids'),
 	referenceIds: jsonb('reference_ids'),
+	sortOrder: integer('sort_order').notNull().default(0),
 	notes: text('notes'),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()
