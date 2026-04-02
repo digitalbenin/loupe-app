@@ -63,7 +63,7 @@
 												<EntityListMediaPreview media={record.media ?? []} />
 											{/key}
 										{/if}
-										<button onclick={(e) => { e.preventDefault(); onOpen(record); }} class="text-start btn btn-link text-dark">{formatValue(record[column], column)}</button>
+										<button onclick={(e) => { e.preventDefault(); onOpen(record); }} class="text-start btn btn-link text-dark">{formatValue(record[column] || record.id, column)}</button>
 									</div>
 								{:else}
 									{formatValue(record[column], column)}

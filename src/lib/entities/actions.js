@@ -46,10 +46,10 @@ function parseJsonField(value, fallback) {
 	return JSON.parse(value);
 }
 
-function normalizeOptionalValue(value) {
+function normalizeOptionalValue(value, { preserveEmptyString = false } = {}) {
 	if (typeof value === 'string') {
 		const trimmed = value.trim();
-		return trimmed || null;
+		return trimmed || (preserveEmptyString ? '' : null);
 	}
 
 	return value ? value : null;
@@ -75,7 +75,9 @@ function normalizeUrlListValue(value) {
 	return Array.from(
 		new Set(
 			items
-				.map((entry) => normalizeOptionalValue(entry))
+				.map((entry) =>
+					normalizeOptionalValue(typeof entry === 'string' ? entry : entry?.value)
+				)
 				.filter(Boolean)
 		)
 	);
@@ -102,7 +104,9 @@ function normalizeFieldValue(field, value) {
 		return normalizeEdtfValue(value);
 	}
 
-	return normalizeOptionalValue(value);
+	return normalizeOptionalValue(value, {
+		preserveEmptyString: field.preserveEmpty === true
+	});
 }
 
 function normalizeObjectEventActorRoleValues(values) {
@@ -209,7 +213,7 @@ function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 	if (entity === 'events') {
 		return {
 			...commonFields,
-			title: record.title,
+			title: normalizeOptionalValue(record.title, { preserveEmptyString: true }),
 			type: record.type,
 			dateEdtf: normalizeOptionalValue(record.dateEdtf),
 			locationStart: normalizeOptionalValue(record.locationStart),

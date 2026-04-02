@@ -17,7 +17,7 @@
 
 <EntityPageHeader
 	eyebrow={data.config.singular}
-	title={data.record[data.config.titleField] ?? data.record.id}
+	title={data.record[data.config.titleField] || data.record.id}
 	icon={data.config.icon}
 >
 	{#snippet actions()}

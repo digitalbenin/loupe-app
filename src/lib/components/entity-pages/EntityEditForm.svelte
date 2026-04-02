@@ -5,7 +5,7 @@
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
-	import { jsonValueToEntries, urlListValueToText } from './form-utils.js';
+	import { jsonValueToEntries, urlListValueToEntries } from './form-utils.js';
 
 	let { record, config, entity, selectOptions, projectId } = $props();
 
@@ -20,7 +20,7 @@
 					f.type === 'json'
 						? jsonValueToEntries(record[f.name])
 						: f.type === 'url-list'
-							? urlListValueToText(record[f.name])
+							? urlListValueToEntries(record[f.name])
 							: (record[f.name] ?? '')
 				];
 			})

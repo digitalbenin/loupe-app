@@ -3,6 +3,7 @@
 	import BaseKeyValueEditor from '$lib/components/base/BaseKeyValueEditor.svelte';
 	import BaseSelect from '$lib/components/base/BaseSelect.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import BaseUrlListEditor from '$lib/components/base/BaseUrlListEditor.svelte';
 	import EdtfIntervalField from './EdtfIntervalField.svelte';
 	import EntityMediaField from './EntityMediaField.svelte';
 
@@ -35,15 +36,11 @@
 			customClass="w-100"
 		/>
 	{:else if field.type === 'url-list'}
-		<BaseTextArea
-			id={field.name}
-			rows={4}
-			bind:value
-			{required}
-			placeholder={field.placeholder ?? 'One URL per line'}
-			aria-invalid={Boolean(error)}
-			aria-describedby={error ? `${field.name}-error` : undefined}
-			customClass="w-100 font-monospace"
+		<BaseUrlListEditor
+			bind:entries={value}
+			valueLabel={field.label}
+			valueType={field.inputType ?? 'url'}
+			valuePlaceholder={field.placeholder ?? 'https://example.org'}
 		/>
 	{:else if field.type === 'json'}
 		<BaseKeyValueEditor

@@ -48,7 +48,7 @@ function hasTextContent(value) {
 
 function toUrlList(value) {
 	if (Array.isArray(value)) {
-		return value.map((entry) => toTrimmedString(entry)).filter(Boolean);
+		return value.map((entry) => toUrlListEntry(entry)).filter(Boolean);
 	}
 
 	if (typeof value === 'string') {
@@ -60,7 +60,7 @@ function toUrlList(value) {
 
 	if (value && typeof value === 'object') {
 		return Object.values(value)
-			.map((entry) => toTrimmedString(entry))
+			.map((entry) => toUrlListEntry(entry))
 			.filter(Boolean);
 	}
 
@@ -71,8 +71,32 @@ function isUrlField(field) {
 	return field.type === 'url' || field.inputType === 'url' || field.validation === 'url';
 }
 
+function isFieldRequired(entity, field) {
+	if (field.required === false) {
+		return false;
+	}
+
+	if (field.required === true) {
+		return true;
+	}
+
+	return getRequiredFields(entity).has(field.name);
+}
+
+function toUrlListEntry(entry) {
+	if (typeof entry === 'string') {
+		return toTrimmedString(entry);
+	}
+
+	if (entry && typeof entry === 'object') {
+		return toTrimmedString(entry.value);
+	}
+
+	return '';
+}
+
 function createFieldSchema(entity, field) {
-	const required = getRequiredFields(entity).has(field.name);
+	const required = isFieldRequired(entity, field);
 	const allowedOptions = new Set((field.options ?? []).map((option) => option.value));
 
 	if (field.type === 'json') {
@@ -166,7 +190,7 @@ function createFieldSchema(entity, field) {
 			if (hasInvalidUrl) {
 				ctx.addIssue({
 					code: 'custom',
-					message: 'Enter one valid URL per line.'
+					message: 'Enter a valid URL for every populated row.'
 				});
 			}
 		});
@@ -193,7 +217,13 @@ function createFieldSchema(entity, field) {
 }
 
 export function isEntityFieldRequired(entity, fieldName) {
-	return getRequiredFields(entity).has(fieldName);
+	const field = getEntityConfig(entity)?.fields.find((entry) => entry.name === fieldName);
+
+	if (!field) {
+		return getRequiredFields(entity).has(fieldName);
+	}
+
+	return isFieldRequired(entity, field);
 }
 
 export function validateEntityForm(entity, values, config = getEntityConfig(entity)) {

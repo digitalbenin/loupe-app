@@ -69,7 +69,7 @@ const ENTITY_IMPORT_CONFIG = {
 			'Use one row per event.',
 			'Include every standard event column in the header.',
 			'Additional columns are not supported.',
-			'The type column must use one of the supported event type values.'
+			'Unsupported type values are imported as unknown.'
 		],
 		allowedValues: EVENT_TYPE_VALUES
 	},
@@ -145,6 +145,13 @@ function normalizeEventType(value) {
 	return EVENT_TYPE_LOOKUP.get(normalized) ?? null;
 }
 
+function isImportTitleRequired(entity) {
+	const titleField = ENTITY_IMPORT_CONFIG[entity]?.titleField;
+	const field = getEntityConfig(entity)?.fields.find((entry) => entry.name === titleField);
+
+	return field?.required !== false;
+}
+
 function parseObjectRecord(rowMap, headers, standardFields) {
 	const link = normalizeOptionalCell(rowMap.link);
 	assertValidUrl(link, 'link');
@@ -176,11 +183,7 @@ function parseActorRecord(rowMap) {
 }
 
 function parseEventRecord(rowMap) {
-	const type = normalizeEventType(rowMap.type);
-
-	if (!type) {
-		throw new Error(`type must be one of: ${EVENT_TYPE_VALUES.join(', ')}`);
-	}
+	const type = normalizeEventType(rowMap.type) ?? 'unknown';
 
 	const dateEdtf = normalizeOptionalCell(rowMap.dateEdtf);
 	if (dateEdtf) {
@@ -191,7 +194,7 @@ function parseEventRecord(rowMap) {
 	}
 
 	return {
-		title: rowMap.title,
+		title: normalizeOptionalCell(rowMap.title) ?? '',
 		type,
 		dateEdtf,
 		locationStart: normalizeOptionalCell(rowMap.locationStart),
@@ -412,7 +415,7 @@ export function parseEntityImportCsv(entity, source) {
 			headers.map((header, headerIndex) => [header, normalizeCell(row[headerIndex] ?? '')])
 		);
 
-		if (!rowMap[ENTITY_IMPORT_CONFIG[entity].titleField]) {
+		if (isImportTitleRequired(entity) && !rowMap[ENTITY_IMPORT_CONFIG[entity].titleField]) {
 			rowErrors.push(
 				`Row ${rowNumber} is missing ${ENTITY_IMPORT_CONFIG[entity].titleField}.`
 			);

@@ -14,17 +14,20 @@ export function jsonValueToEntries(value) {
 	}));
 }
 
-export function urlListValueToText(value) {
-	if (Array.isArray(value)) {
-		return value.map((entry) => String(entry ?? '').trim()).filter(Boolean).join('\n');
-	}
+export function urlListValueToEntries(value) {
+	const items = Array.isArray(value)
+		? value.map((entry) => (typeof entry === 'string' ? entry : entry?.value))
+		: value && typeof value === 'object'
+			? Object.values(value).map((entry) => (typeof entry === 'string' ? entry : entry?.value))
+			: typeof value === 'string'
+				? value.split(/\r?\n/)
+				: [];
 
-	if (value && typeof value === 'object') {
-		return Object.values(value)
-			.map((entry) => String(entry ?? '').trim())
-			.filter(Boolean)
-			.join('\n');
-	}
-
-	return typeof value === 'string' ? value : '';
+	return items
+		.map((entry) => String(entry ?? '').trim())
+		.filter(Boolean)
+		.map((entry) => ({
+			id: crypto.randomUUID(),
+			value: entry
+		}));
 }

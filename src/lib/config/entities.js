@@ -68,7 +68,7 @@ export const ENTITY_CONFIG = {
 				name: 'links',
 				label: 'Links',
 				type: 'url-list',
-				placeholder: 'https://example.org\nhttps://example.com/profile'
+				placeholder: 'https://example.org/profile'
 			}
 		],
 		detailFields: ['name', 'description', 'viafId', 'wikidataId', 'links', 'createdAt', 'updatedAt']
@@ -83,7 +83,7 @@ export const ENTITY_CONFIG = {
 		createTitle: 'Create Event',
 		listColumns: ['title', 'type', 'dateEdtf', 'locationStart', 'updatedAt'],
 		fields: [
-			{ name: 'title', label: 'Title', type: 'text', required: true },
+			{ name: 'title', label: 'Title', type: 'text', required: false, preserveEmpty: true },
 			{
 				name: 'type',
 				label: 'Type',

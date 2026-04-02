@@ -16,8 +16,17 @@
 			&& media.some((path) => /\.(avif|png|jpe?g|gif|webp)$/i.test(String(path ?? '')));
 	}
 
+	function hasPdfMedia(media) {
+		return Array.isArray(media)
+			&& media.some((path) => /\.pdf$/i.test(String(path ?? '')));
+	}
+
 	function shouldShowThumbnail(entity, item) {
 		return thumbnailEntities.has(entity) && hasImageMedia(item?.media);
+	}
+
+	function shouldShowPdfIcon(entity, item) {
+		return entity === 'references' && !hasImageMedia(item?.media) && hasPdfMedia(item?.media);
 	}
 </script>
 
@@ -75,9 +84,13 @@
 							>
 								{#if shouldShowThumbnail(entity, item)}
 									<EntityListMediaPreview media={item.media ?? []} />
+								{:else if shouldShowPdfIcon(entity, item)}
+									<span class="d-flex align-items-center justify-content-center flex-shrink-0 rounded bg-white" style="width:40px;height:40px;">
+										<i class="bi bi-file-pdf-fill text-danger fs-5"></i>
+									</span>
 								{/if}
 								<span class="text-truncate small" style="max-width: 140px;">
-									{item[config.titleField]}
+									{item[config.titleField] || item.id}
 								</span>
 							</a>
 						{/each}
