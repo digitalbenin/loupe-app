@@ -5,7 +5,7 @@
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
-	import { jsonValueToEntries, urlListValueToEntries } from './form-utils.js';
+	import { jsonValueToEntries, urlListValueToEntries } from '../../utils/form-utils.js';
 
 	let { record, config, entity, selectOptions, projectId } = $props();
 

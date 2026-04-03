@@ -6,7 +6,8 @@
 	import { EVENT_TYPE_LABELS } from '$lib/config/event-types.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
-	import EntityMentionLink from './EntityMentionLink.svelte';
+	import LinkedEventsObjectCard from './LinkedEventsObjectCard.svelte';
+	import LinkedEventsRelatedCard from './LinkedEventsRelatedCard.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/entities/actions.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
@@ -256,8 +257,9 @@
 			<div class="d-flex flex-column gap-3">
 				{#each getDisplayedLinkedEvents() as link (link.id)}
 					{@const actorGroups = getActorGroups(link)}
+					{@const eventDateLabel = getEventDateLabel(link.eventDateEdtf)}
 					<div
-						class="linked-event-item linked-event-drop-row position-relative border rounded-4 bg-body p-3"
+						class="linked-event-drop-row position-relative border rounded-4 bg-body p-3"
 						use:draggable={
 							entityType === 'objects'
 								? {
@@ -287,192 +289,32 @@
 						animate:flip={{ duration: 180 }}
 					>
 						{#if entityType === 'objects'}
-							<div class="d-flex flex-column flex-lg-row align-items-start gap-2">
-								<div class="d-flex align-items-center justify-content-center text-body-secondary fs-5 flex-shrink-0 pt-1">
-									<span
-										class="drag-handle linked-event-item__handle text-body-secondary"
-										role="presentation"
-										aria-hidden="true"
-										draggable="false"
-									>
-										<i class="bi bi-grip-vertical"></i>
-									</span>
-								</div>
-
-								<div class="d-flex flex-column gap-2 flex-grow-1 min-w-0">
-									<div class="d-flex flex-column flex-xl-row align-items-start justify-content-between gap-2">
-										<div class="min-w-0 flex-grow-1">
-											<div class="fw-bold text-black text-break">
-												<EntityMentionLink projectId={projectId} entity="events" id={link.eventId} label={link.eventTitle ?? '—'} wrap={true} variant="text-link" />
-											</div>
-										</div>
-
-										<div class="d-inline-flex flex-wrap gap-2 flex-shrink-0">
-											<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
-											<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
-										</div>
-									</div>
-
-									<p class="mb-0 fw-normal text-black lh-base text-break">
-										{getEventIntro(link.eventType)}, dated {getEventDatePhrase(link.eventDateEdtf)}, {getLocationPhrase(link)}, involving
-										{#if actorGroups.length}
-											{#each actorGroups as actorGroup, actorGroupIndex (`${link.id}-${actorGroup.key}`)}
-												{#if actorGroupIndex > 0}<span>; </span>{/if}
-												<span> {getActorGroupLabel(actorGroup.label)} </span>
-												{#each actorGroup.actors as actor, actorIndex (`${link.id}-${actorGroup.key}-${actor.id}`)}
-													{#if actorIndex > 0}<span>, </span>{/if}
-													<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} variant="inline-code" />
-												{/each}
-											{/each}
-										{:else}
-											<span> no named actors</span>
-										{/if}
-										.
-									</p>
-
-									<details
-										class="mt-0"
-										open={isDetailsOpen(link.id)}
-										ontoggle={(event) => handleDetailsToggle(link.id, event.currentTarget.open)}
-									>
-										<summary class="small text-body-secondary">{isDetailsOpen(link.id) ? 'hide details' : 'show details'}</summary>
-										<div class="d-flex flex-nowrap align-items-start gap-5 overflow-auto border rounded-3 bg-body-tertiary p-2 mt-1">
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">Date</div>
-												<div>{getEventDateLabel(link.eventDateEdtf)}</div>
-											</div>
-
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">Origin</div>
-												<div class="text-break">{link.eventLocationStart || '—'}</div>
-											</div>
-
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">Final Place</div>
-												<div class="text-break">{link.eventLocationEnd || '—'}</div>
-											</div>
-
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">Event Type</div>
-												<div class="text-break">{getEventTypeLabel(link.eventType)}</div>
-											</div>
-
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">Actors</div>
-												<div class="d-flex flex-column align-items-start gap-2">
-													{#if actorGroups.length}
-														{#each actorGroups as actorGroup (`${link.id}-details-${actorGroup.key}`)}
-															<div class="d-flex flex-column align-items-start gap-1">
-																<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
-																<div class="d-flex flex-wrap gap-1">
-																	{#each actorGroup.actors as actor (`${link.id}-details-${actorGroup.key}-${actor.id}`)}
-																		<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} variant="inline-code" />
-																	{/each}
-																</div>
-															</div>
-														{/each}
-													{:else}
-														<span>—</span>
-													{/if}
-												</div>
-											</div>
-
-											<div class="d-flex flex-column gap-1 flex-shrink-0">
-												<div class="small fw-bold text-uppercase text-body-secondary">References</div>
-												<div class="d-flex flex-wrap gap-1">
-													{#if link.references?.length}
-														{#each link.references as reference (`${link.id}-details-reference-${reference.id}`)}
-															<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} variant="inline-code" />
-														{/each}
-													{:else}
-														<span>—</span>
-													{/if}
-												</div>
-											</div>
-										</div>
-									</details>
-								</div>
-							</div>
+							<LinkedEventsObjectCard
+								{link}
+								{actorGroups}
+								{projectId}
+								detailsOpen={isDetailsOpen(link.id)}
+								onToggleDetails={handleDetailsToggle}
+								onEdit={promptEdit}
+								onDelete={promptDelete}
+								eventIntro={getEventIntro(link.eventType)}
+								eventDatePhrase={getEventDatePhrase(link.eventDateEdtf)}
+								locationPhrase={getLocationPhrase(link)}
+								{eventDateLabel}
+								eventTypeLabel={getEventTypeLabel(link.eventType)}
+								actorGroupLabel={getActorGroupLabel}
+							/>
 						{/if}
 
 						{#if entityType !== 'objects'}
-							<div class="row g-3 align-items-start">
-								<div class="col-12 col-lg-4">
-									<div class="d-flex flex-column gap-2 min-w-0">
-										<div class="small fw-bold text-uppercase text-body-secondary">Object</div>
-										<div class="min-w-0">
-											{#if link.object}
-												<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
-											{:else}
-												<span>—</span>
-											{/if}
-										</div>
-									</div>
-								</div>
-
-								<div class="col-12 col-lg-4">
-									<div class="d-flex flex-column gap-2 min-w-0">
-										<div class="small fw-bold text-uppercase text-body-secondary">Event</div>
-										<div class="min-w-0">
-											<EntityMentionLink projectId={projectId} entity="events" id={link.eventId} label={link.eventTitle ?? '—'} truncate={true} />
-										</div>
-									</div>
-								</div>
-
-								{#if entityType !== 'actors'}
-									<div class="col-12 col-lg-4">
-										<div class="d-flex flex-column gap-2 min-w-0">
-											<div class="small fw-bold text-uppercase text-body-secondary">Actors</div>
-											<div class="d-flex flex-column align-items-start gap-1 min-w-0">
-												{#if actorGroups.length}
-													{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
-														<div class="d-flex flex-column align-items-start gap-1 min-w-0">
-															<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
-															{#each actorGroup.actors as actor (`${link.id}-${actorGroup.key}-${actor.id}`)}
-																<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
-															{/each}
-														</div>
-													{/each}
-												{:else}
-													<span>—</span>
-												{/if}
-											</div>
-										</div>
-									</div>
-								{/if}
-
-								{#if entityType !== 'references'}
-									<div class="col-12 col-lg-6">
-										<div class="d-flex flex-column gap-2 min-w-0">
-											<div class="small fw-bold text-uppercase text-body-secondary">References</div>
-											<div class="d-flex flex-column align-items-start gap-1 min-w-0">
-												{#if link.references?.length}
-													{#each link.references as reference (`${link.id}-${reference.id}`)}
-														<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} media={reference.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
-													{/each}
-												{:else}
-													<span>—</span>
-												{/if}
-											</div>
-										</div>
-									</div>
-								{/if}
-
-								<div class="col-12 col-lg-6">
-									<div class="d-flex flex-column gap-2 min-w-0">
-										<div class="small fw-bold text-uppercase text-body-secondary">Notes</div>
-										<div class="text-break">{link.notes ?? '—'}</div>
-									</div>
-								</div>
-
-								<div class="col-12 d-flex flex-column gap-2 align-items-start align-items-lg-end">
-									<div class="small fw-bold text-uppercase text-body-secondary">Actions</div>
-									<div class="d-inline-flex flex-wrap gap-2 justify-content-start justify-content-lg-end">
-										<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
-										<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
-									</div>
-								</div>
-							</div>
+							<LinkedEventsRelatedCard
+								{entityType}
+								{link}
+								{actorGroups}
+								{projectId}
+								onEdit={promptEdit}
+								onDelete={promptDelete}
+							/>
 						{/if}
 					</div>
 				{/each}
@@ -521,19 +363,6 @@
 	:global(body.linked-events-dragging),
 	:global(body.linked-events-dragging *) {
 		cursor: grabbing !important;
-	}
-
-	.linked-event-item__handle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.25rem;
-		cursor: grab;
-		user-select: none;
-	}
-
-	.linked-event-item__handle i {
-		pointer-events: none;
 	}
 
 	:global(.linked-event-drop-row.drop-before)::before,

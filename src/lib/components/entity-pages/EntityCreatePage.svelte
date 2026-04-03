@@ -8,7 +8,7 @@
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
 	import EntityPageHeader from './EntityPageHeader.svelte';
-	import { jsonValueToEntries, urlListValueToEntries } from './form-utils.js';
+	import { jsonValueToEntries, urlListValueToEntries } from '../../utils/form-utils.js';
 
 	let { data } = $props();
 

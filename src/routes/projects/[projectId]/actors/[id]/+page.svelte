@@ -1,7 +1,7 @@
 <script>
-	import EntityDetailPage from '$lib/components/entity-pages/EntityDetailPage.svelte';
+	import ActorDetailPage from '$lib/components/entity-pages/ActorDetailPage.svelte';
 
 	let { data } = $props();
 </script>
 
-<EntityDetailPage {data} />
+<ActorDetailPage {data} />
