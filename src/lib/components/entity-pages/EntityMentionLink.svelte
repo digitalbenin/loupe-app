@@ -15,6 +15,16 @@
 		variant = 'inline'
 	} = $props();
 
+	const displayLabel = $derived.by(() => {
+		const normalizedLabel = String(label ?? '').trim();
+
+		if (entity === 'events') {
+			return normalizedLabel || 'untitled';
+		}
+
+		return normalizedLabel || '—';
+	});
+
 	function getInlineClasses() {
 		if (variant === 'inline-code') {
 			return `${wrap ? 'd-inline-flex flex-wrap align-items-center' : 'd-inline-flex align-items-center'} min-w-0 rounded-2 border border-primary-subtle bg-primary-subtle px-1 py-0 font-monospace text-black text-decoration-none`;
@@ -37,7 +47,7 @@
 			{#if showThumbnail}
 				<EntityListMediaPreview {media} />
 			{/if}
-			<span class:text-truncate={truncate} class="min-w-0 flex-grow-1">{label}</span>
+			<span class:text-truncate={truncate} class="min-w-0 flex-grow-1">{displayLabel}</span>
 			<i class="bi bi-box-arrow-up-right small flex-shrink-0"></i>
 		</a>
 	{:else}
@@ -48,12 +58,12 @@
 			{#if showThumbnail}
 				<EntityListMediaPreview {media} size={thumbnailSize} />
 			{/if}
-			<span class:text-truncate={truncate && !wrap} class:text-break={wrap} class="min-w-0">{label}</span>
+			<span class:text-truncate={truncate && !wrap} class:text-break={wrap} class="min-w-0">{displayLabel}</span>
 			{#if variant === 'inline'}
 				<i class="bi bi-box-arrow-up-right small opacity-75"></i>
 			{/if}
 		</a>
 	{/if}
 {:else}
-	<span>{label}</span>
+	<span>{displayLabel}</span>
 {/if}

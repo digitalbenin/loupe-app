@@ -43,7 +43,7 @@
 					{projectId}
 					entity="events"
 					id={link.eventId}
-					label={link.eventTitle ?? '—'}
+					label={link.eventTitle}
 					truncate={true}
 				/>
 			</div>

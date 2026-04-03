@@ -70,7 +70,7 @@
 				<td class="px-3 text-center align-middle">
 					<EntityListSelectionCheckbox
 						checked={isSelected(record.id)}
-						ariaLabel={`Select ${record.title || record.id}`}
+						ariaLabel={`Select ${String(record.title ?? '').trim() || 'untitled'}`}
 						onChange={(checked) => onToggleRecord(record.id, checked)}
 					/>
 				</td>
@@ -82,7 +82,7 @@
 						}}
 						class="btn btn-link p-0 d-block w-100 text-start text-dark text-decoration-none text-break"
 					>
-						{formatValue(record.title || record.id, 'title')}
+						{formatValue(String(record.title ?? '').trim() || 'untitled', 'title')}
 					</button>
 				</td>
 				<td class="align-middle">{formatValue(record.linkedObjectsCount, 'linkedObjectsCount')}</td>

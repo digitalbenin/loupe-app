@@ -40,7 +40,7 @@
 						{projectId}
 						entity="events"
 						id={link.eventId}
-						label={link.eventTitle ?? '—'}
+						label={link.eventTitle}
 						wrap={true}
 						variant="text-link"
 					/>

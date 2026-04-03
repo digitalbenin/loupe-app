@@ -216,8 +216,14 @@ async function addRelationCountsToRecords(entity, projectId, rows) {
 	}));
 }
 
-function buildLabelMap(rows, labelField) {
-	return new Map(rows.map((row) => [row.id, row[labelField] || row.id]));
+function buildLabelMap(rows, labelField, fallbackLabel = (row) => row.id) {
+	return new Map(
+		rows.map((row) => {
+			const label = String(row[labelField] ?? '').trim() || fallbackLabel(row);
+
+			return [row.id, label];
+		})
+	);
 }
 
 function buildRowMap(rows) {
@@ -289,7 +295,7 @@ function enrichRelationRow(row, maps) {
 	return {
 		id: row.id,
 		eventId: row.eventId,
-		eventTitle: maps.events.get(row.eventId) ?? row.eventId,
+		eventTitle: maps.events.get(row.eventId) ?? '',
 		eventType: eventRow?.type ?? null,
 		eventDateEdtf: eventRow?.dateEdtf ?? '',
 		eventLocationStart: eventRow?.locationStart ?? '',
@@ -358,7 +364,7 @@ async function getEnrichedObjectEventRows(projectId) {
 	const maps = {
 		objects: buildLabelMap(objectRows, 'title'),
 		objectRows: buildRowMap(objectRows),
-		events: buildLabelMap(eventRows, 'title'),
+		events: buildLabelMap(eventRows, 'title', () => 'untitled'),
 		eventRows: buildRowMap(eventRows),
 		actors: buildLabelMap(actorRows, 'name'),
 		references: buildLabelMap(referenceRows, 'title'),
@@ -886,7 +892,7 @@ export async function getEntityOptions(entity, projectId) {
 
 	return rows.map((row) => ({
 		value: row.id,
-		label: row[labelField] || row.id
+		label: entity === 'events' ? String(row[labelField] ?? '').trim() || 'untitled' : row[labelField] || row.id
 	}));
 }
 

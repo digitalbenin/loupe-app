@@ -20,6 +20,8 @@ const EVENT_TYPE_LOOKUP = new Map(
 	])
 );
 
+const DROP_EXTRA_HEADERS_ENTITIES = new Set(['actors', 'events', 'references']);
+
 const ENTITY_IMPORT_CONFIG = {
 	objects: {
 		label: 'Objects',
@@ -382,7 +384,7 @@ export function parseEntityImportCsv(entity, source) {
 	}
 
 	const unexpectedHeaders = headers.filter((header) => !allowedHeaders.includes(header));
-	if (!importDefinition.allowsCustomFields && unexpectedHeaders.length) {
+	if (!importDefinition.allowsCustomFields && unexpectedHeaders.length && !DROP_EXTRA_HEADERS_ENTITIES.has(entity)) {
 		throw new Error(
 			`Unexpected columns for ${importDefinition.label.toLowerCase()}: ${unexpectedHeaders.join(', ')}`
 		);

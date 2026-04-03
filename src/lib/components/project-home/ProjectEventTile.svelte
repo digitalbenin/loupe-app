@@ -9,7 +9,7 @@
 	const PASTEL_PALETTE = [...schemePastel1, ...schemePastel2];
 
 	const eventTypeLabel = $derived(EVENT_TYPE_LABELS[eventType] ?? eventType ?? 'Unknown');
-	const title = $derived(String(eventTitle ?? '').trim() || null);
+	const title = $derived(String(eventTitle ?? '').trim() || 'untitled');
 
 	function getEventDatePhrase(value) {
 		const label = value ? formatEdtfValueForDisplay(value) : '—';
@@ -49,9 +49,7 @@
 	style={tileStyle}
 >
 	<span class="small fw-semibold text-uppercase text-body-secondary text-break">{eventTypeLabel}</span>
-    {#if title}
-		<span class="small text-break">{title}</span>
-	{/if}
+	<span class="small text-break">{title}</span>
 	<span class="small text-body-secondary text-break pt-2">{eventDatePhrase}</span>
 </a>
 
