@@ -18,10 +18,10 @@
 	} = $props();
 
 	const SELECT_COLUMN_WIDTH = '3rem';
-	const COUNT_COLUMN_WIDTH = '4rem';
+	const COUNT_COLUMN_WIDTH = '5rem';
 	const COLLECTION_COLUMN_WIDTH = '16rem';
 	const INVENTORY_COLUMN_WIDTH = '8rem';
-	const UPDATED_AT_COLUMN_WIDTH = '12rem';
+	const UPDATED_AT_COLUMN_WIDTH = '10rem';
 	const ACTIONS_COLUMN_WIDTH = '6.75rem';
 	const TITLE_COLUMN_WIDTH = `calc(100% - ${SELECT_COLUMN_WIDTH} - ${COUNT_COLUMN_WIDTH} - ${COLLECTION_COLUMN_WIDTH} - ${INVENTORY_COLUMN_WIDTH} - ${UPDATED_AT_COLUMN_WIDTH} - ${ACTIONS_COLUMN_WIDTH})`;
 
@@ -52,12 +52,12 @@
 					onChange={onToggleAll}
 				/>
 			</th>
-			<th scope="col" class="text-start text-nowrap">{labelFor('title')}</th>
-			<th scope="col" class="text-start text-nowrap">{labelFor('linkedEventsCount')}</th>
-			<th scope="col" class="text-start text-nowrap">{labelFor('collection')}</th>
-			<th scope="col" class="text-start text-nowrap">{labelFor('inventoryNumber')}</th>
-			<th scope="col" class="text-start text-nowrap">{labelFor('updatedAt')}</th>
-			<th scope="col" class="text-start text-nowrap">Actions</th>
+			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('title')}</th>
+			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('linkedEventsCount')}</th>
+			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('collection')}</th>
+			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('inventoryNumber')}</th>
+			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('updatedAt')}</th>
+			<th scope="col" class="text-start text-wrap lh-sm">Actions</th>
 		</tr>
 	</thead>
 

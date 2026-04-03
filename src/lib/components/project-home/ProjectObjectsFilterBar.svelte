@@ -319,7 +319,7 @@
 			<div class="col-12 col-md-6 col-lg-3">
 				<ProjectFilterField label="Event dates" onOpen={openDateModal}>
 					{#if dateFilterSummary}
-						<ProjectFilterSelectedRow text={dateFilterSummary} />
+						<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
 					{:else}
 						<span class="text-black">Set date range</span>
 					{/if}

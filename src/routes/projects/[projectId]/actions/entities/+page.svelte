@@ -160,16 +160,25 @@
 		</div>
 
 		{#if currentStep === 0}
-			<div class="d-flex flex-row justify-content-start">
+			<div class="d-flex flex-column gap-3">
+				<div>
+					<h2 class="h4 mb-2">Choose what this CSV contains</h2>
+					<p class="mb-0 text-body-secondary">
+						Start by choosing whether this batch imports objects, actors, events, or references.
+					</p>
+				</div>
+
+				<div class="d-flex flex-row justify-content-start flex-wrap gap-2">
 					{#each data.importEntities as entity (entity)}
 						<BaseButton
 							type="button"
-							class="btn btn-outline-primary mx-2"
+							class="btn btn-outline-primary"
 							text={data.importDefinitions[entity].label}
 							icon={ENTITY_CONFIG[entity].icon}
 							onclick={() => handleSelectEntity(entity)}
 						/>
 					{/each}
+				</div>
 			</div>
 		{:else if currentStep === 1}
 			<div class="d-flex flex-column gap-3">
