@@ -44,7 +44,7 @@
 
 	{#each rows as row (row.id)}
 		<div class="row g-2 align-items-start">
-			<div class="col-12 col-md-11">
+			<div class="col-12 col-md-6">
 				<BaseInput
 					type={valueType}
 					value={row.value}
@@ -53,7 +53,7 @@
 					onInput={(event) => updateRow(row.id, event.currentTarget.value)}
 				/>
 			</div>
-			<div class="col-12 col-md-1 d-flex justify-content-md-end">
+			<div class="col-12 col-md-1 d-flex justify-content-md-start ms-2">
 				{#if row.id !== phantomEntry.id}
 					<BaseButton
 						class="btn btn-sm btn-outline-danger"
