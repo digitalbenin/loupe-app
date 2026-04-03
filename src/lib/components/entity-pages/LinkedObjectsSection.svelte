@@ -67,31 +67,31 @@
 		{:else if linkedObjects.length === 0}
 			<p class="mb-0 text-body-secondary">No linked relations found.</p>
 		{:else}
-			<div class="table-responsive">
-				<table class="table align-middle mb-0">
+			<div class="w-100 overflow-hidden">
+				<table class="table align-middle mb-0 linked-relations-table">
 					<thead>
 						<tr>
-							<th style="width: 24%;">Object</th>
+							<th style="width: 35%;">Object</th>
 							<th style="width: 18%;">Actors</th>
-							<th style="width: 24%;">References</th>
+							<th style="width: 18%;">References</th>
 							<th>Notes</th>
-							<th class="text-end">Actions</th>
+							<th class="text-end" style="width: 12%;">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each linkedObjects as link (link.id)}
 							{@const actorGroups = getActorGroups(link)}
 							<tr>
-								<td>
+								<td class="align-top">
 									<div class="d-flex flex-column align-items-start gap-1">
 										{#if link.object}
-											<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
+											<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} wrap={true} />
 										{:else}
 											<span>—</span>
 										{/if}
 									</div>
 								</td>
-								<td>
+								<td class="align-top">
 									<div class="d-flex flex-column align-items-start gap-1">
 										{#if actorGroups.length}
 											{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
@@ -107,20 +107,20 @@
 										{/if}
 									</div>
 								</td>
-								<td>
+								<td class="align-top">
 									<div class="d-flex flex-column align-items-start gap-1">
 										{#if link.references?.length}
 											{#each link.references as reference (`${link.id}-${reference.id}`)}
-												<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} media={reference.media ?? []} showThumbnail={true} thumbnailSize={28} truncate={true} />
+												<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} media={reference.media ?? []} showThumbnail={true} thumbnailSize={28} wrap={true} />
 											{/each}
 										{:else}
 											<span>—</span>
 										{/if}
 									</div>
 								</td>
-								<td class="text-break">{link.notes ?? '—'}</td>
-								<td class="text-end text-nowrap">
-									<div class="d-inline-flex gap-2">
+								<td class="text-break align-top">{link.notes ?? '—'}</td>
+								<td class="text-end align-top">
+									<div class="d-inline-flex flex-wrap justify-content-end gap-2">
 										<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
 										<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
 									</div>
@@ -165,3 +165,16 @@
 		showDeleteDialog = false;
 	}}
 />
+
+<style>
+	.linked-relations-table {
+		width: 100%;
+		table-layout: fixed;
+	}
+
+	.linked-relations-table td,
+	.linked-relations-table th {
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+</style>

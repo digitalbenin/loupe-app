@@ -1,7 +1,9 @@
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
+import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
+import { parseEdtfValueToModel } from '$lib/utils/edtf.js';
 
 import { getDb } from './client.js';
 import { actors, events, objectEvents, objects, projects, references } from './schema.js';
@@ -470,6 +472,408 @@ export async function getRecentItemsPerEntity(projectId, limit = 5) {
 		scopedEntities.map((entity) => listRecentRecords(entity, projectId, limit))
 	);
 	return Object.fromEntries(scopedEntities.map((entity, i) => [entity, results[i]]));
+}
+
+export async function listProjectObjectCollections(projectId) {
+	if (!projectId) {
+		return [];
+	}
+
+	const db = await getDb();
+	const rows = await db
+		.selectDistinct({ collection: objects.collection })
+		.from(objects)
+		.where(and(eq(objects.projectId, projectId), sql`coalesce(${objects.collection}, '') <> ''`))
+		.orderBy(asc(objects.collection));
+
+	return rows.map((row) => String(row.collection ?? '').trim()).filter(Boolean);
+}
+
+function isFourDigitYear(value) {
+	return /^\d{4}$/.test(String(value ?? ''));
+}
+
+function boundPartToNumber(part, fallback) {
+	if (!part || part === 'XX') {
+		return fallback;
+	}
+
+	const parsed = Number.parseInt(String(part), 10);
+	return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function createComparableDate(bound, edge) {
+	if (!bound || bound.kind !== 'known' || !isFourDigitYear(bound.year)) {
+		return null;
+	}
+
+	const year = Number.parseInt(bound.year, 10);
+	const isStart = edge === 'start';
+	const monthFallback = isStart ? 1 : 12;
+	const dayFallback = isStart ? 1 : 31;
+	const month = boundPartToNumber(bound.month, monthFallback);
+	const day = boundPartToNumber(bound.day, dayFallback);
+	const date = new Date(Date.UTC(year, Math.max(0, month - 1), day));
+
+	return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function toEventDateBounds(eventDateEdtf) {
+	const parsed = parseEdtfValueToModel(eventDateEdtf);
+
+	if (!parsed?.supported) {
+		return { start: null, end: null };
+	}
+
+	if (parsed.kind === 'single') {
+		const singleBound = parsed.models?.single?.date;
+		return {
+			start: createComparableDate(singleBound, 'start'),
+			end: createComparableDate(singleBound, 'end')
+		};
+	}
+
+	const period = parsed.models?.period;
+	if (!period) {
+		return { start: null, end: null };
+	}
+
+	return {
+		start: createComparableDate(period.start, 'start'),
+		end: createComparableDate(period.end, 'end')
+	};
+}
+
+function toFilterDate(value, edge) {
+	const trimmed = String(value ?? '').trim();
+	if (!trimmed) {
+		return null;
+	}
+
+	const date = new Date(`${trimmed}T00:00:00Z`);
+	if (!Number.isFinite(date.getTime())) {
+		return null;
+	}
+
+	if (edge === 'end') {
+		date.setUTCHours(23, 59, 59, 999);
+	}
+
+	return date;
+}
+
+function normalizeStringArray(values) {
+	if (Array.isArray(values)) {
+		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
+	}
+
+	const single = String(values ?? '').trim();
+	return single ? [single] : [];
+}
+
+function eventMatchesFilters(relation, filters) {
+	if (Array.isArray(filters.eventTypes) && filters.eventTypes.length > 0 && !filters.eventTypes.includes(relation.eventType)) {
+		return false;
+	}
+
+	if (!filters.eventDateFrom && !filters.eventDateTo) {
+		return true;
+	}
+
+	const eventBounds = toEventDateBounds(relation.eventDateEdtf);
+	if (!eventBounds.start || !eventBounds.end) {
+		return false;
+	}
+
+	if (filters.eventDateFrom && eventBounds.end < filters.eventDateFrom) {
+		return false;
+	}
+
+	if (filters.eventDateTo && eventBounds.start > filters.eventDateTo) {
+		return false;
+	}
+
+	return true;
+}
+
+function getRoleActorIds(relation, role) {
+	const ids = relation?.[role.idsField];
+	return Array.isArray(ids) ? ids.map((id) => String(id ?? '').trim()).filter(Boolean) : [];
+}
+
+function relationHasActor(relation, actorIds) {
+	if (!Array.isArray(actorIds) || actorIds.length === 0) {
+		return true;
+	}
+	const relationActorIds = new Set();
+
+	for (const role of OBJECT_EVENT_ACTOR_ROLES) {
+		for (const actorId of getRoleActorIds(relation, role)) {
+			relationActorIds.add(actorId);
+		}
+	}
+
+	return actorIds.some((actorId) => relationActorIds.has(actorId));
+}
+
+function relationMatchesFilters(relation, filters = {}) {
+	const relationFilters = {
+		eventTypes: normalizeStringArray(filters.eventTypes),
+		eventDateFrom: filters.eventDateFrom ?? null,
+		eventDateTo: filters.eventDateTo ?? null
+	};
+
+	return eventMatchesFilters(relation, relationFilters) && relationHasActor(relation, normalizeStringArray(filters.actorIds));
+}
+
+function objectHasMatchingRelation(relations, filters) {
+	const eventTypes = normalizeStringArray(filters.eventTypes);
+	const actorIds = normalizeStringArray(filters.actorIds);
+
+	if (eventTypes.length === 0 && !filters.eventDateFrom && !filters.eventDateTo && actorIds.length === 0) {
+		return true;
+	}
+
+	if (!Array.isArray(relations) || relations.length === 0) {
+		return false;
+	}
+
+	return relations.some((relation) => relationMatchesFilters(relation, {
+		...filters,
+		eventTypes,
+		actorIds
+	}));
+}
+
+function groupRelationsByObjectId(relationRows, objectIds) {
+	const grouped = new Map();
+
+	for (const relation of relationRows) {
+		if (!relation.objectId || !objectIds.has(relation.objectId)) {
+			continue;
+		}
+
+		if (!grouped.has(relation.objectId)) {
+			grouped.set(relation.objectId, []);
+		}
+
+		grouped.get(relation.objectId).push(relation);
+	}
+
+	return grouped;
+}
+
+export async function listProjectObjectsWithEvents(projectId, options = {}) {
+	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
+	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
+	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
+	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
+	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const [objectRows, relationRows] = await Promise.all([
+		listRecords('objects', projectId),
+		getEnrichedObjectEventRows(projectId)
+	]);
+
+	const filteredObjects = collectionFilters.length > 0
+		? objectRows.filter((row) => collectionFilters.includes(String(row.collection ?? '').trim()))
+		: objectRows;
+	const candidateObjectIds = new Set(filteredObjects.map((row) => row.id));
+	const eventFilters = {
+		eventTypes: eventTypeFilters,
+		eventDateFrom,
+		eventDateTo,
+		actorIds: actorIdFilters
+	};
+	const hasRelationFilters = Boolean(eventTypeFilters.length > 0 || eventDateFrom || eventDateTo || actorIdFilters.length > 0);
+	const matchedObjectIds = new Set();
+
+	for (const relation of relationRows) {
+		if (!relation.objectId || !candidateObjectIds.has(relation.objectId)) {
+			continue;
+		}
+
+		if (!hasRelationFilters || relationMatchesFilters(relation, eventFilters)) {
+			matchedObjectIds.add(relation.objectId);
+		}
+	}
+
+	const selectedObjectIds = hasRelationFilters ? matchedObjectIds : candidateObjectIds;
+	const linkedEventsByObjectId = new Map();
+
+	for (const relation of relationRows) {
+		if (!relation.objectId || !selectedObjectIds.has(relation.objectId)) {
+			continue;
+		}
+
+		if (hasRelationFilters && !relationMatchesFilters(relation, eventFilters)) {
+			continue;
+		}
+
+		if (!linkedEventsByObjectId.has(relation.objectId)) {
+			linkedEventsByObjectId.set(relation.objectId, []);
+		}
+
+		linkedEventsByObjectId.get(relation.objectId).push(relation);
+	}
+
+	for (const linkedEvents of linkedEventsByObjectId.values()) {
+		linkedEvents.sort(compareObjectEventSortOrder);
+	}
+
+	const objectsWithEvents = filteredObjects.map((objectRow) => ({
+		...objectRow,
+		linkedEvents: linkedEventsByObjectId.get(objectRow.id) ?? []
+	}));
+
+	return hasRelationFilters
+		? objectsWithEvents.filter((objectRow) => selectedObjectIds.has(objectRow.id))
+		: objectsWithEvents;
+}
+
+export async function getProjectObjectFilterFacets(projectId, options = {}) {
+	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
+	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
+	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
+	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
+	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const [objectRows, relationRows, actorRows] = await Promise.all([
+		listRecords('objects', projectId),
+		getEnrichedObjectEventRows(projectId),
+		listRecords('actors', projectId)
+	]);
+	const allObjectIds = new Set(objectRows.map((row) => row.id));
+	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
+	const collectionFacetCounts = {};
+	const eventTypeFacetCounts = Object.fromEntries(EVENT_TYPE_VALUES.map((eventType) => [eventType, 0]));
+	const actorFacetById = new Map(
+		actorRows.map((actor) => [
+			actor.id,
+			{
+				id: actor.id,
+				name: actor.name || actor.id,
+				totalCount: 0,
+				roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.key, 0]))
+			}
+		])
+	);
+
+	function objectPassesCollection(objectRow, forcedCollections = null) {
+		const expectedCollections = forcedCollections ?? collectionFilters;
+		if (!Array.isArray(expectedCollections) || expectedCollections.length === 0) {
+			return true;
+		}
+
+		return expectedCollections.includes(String(objectRow.collection ?? '').trim());
+	}
+
+	function objectPassesRelation(objectRow, forcedRelationFilters = {}) {
+		const relations = relationsByObjectId.get(objectRow.id) ?? [];
+		return objectHasMatchingRelation(relations, {
+			eventTypes: forcedRelationFilters.eventTypes ?? eventTypeFilters,
+			eventDateFrom: forcedRelationFilters.eventDateFrom ?? eventDateFrom,
+			eventDateTo: forcedRelationFilters.eventDateTo ?? eventDateTo,
+			actorIds: forcedRelationFilters.actorIds ?? actorIdFilters
+		});
+	}
+
+	for (const objectRow of objectRows) {
+		const objectCollection = String(objectRow.collection ?? '').trim();
+		const relations = relationsByObjectId.get(objectRow.id) ?? [];
+
+		if (objectPassesRelation(objectRow)) {
+			collectionFacetCounts[objectCollection] = (collectionFacetCounts[objectCollection] ?? 0) + 1;
+		}
+
+		if (objectPassesCollection(objectRow) && objectPassesRelation(objectRow, { eventTypes: [] })) {
+			const relationTypesForObject = new Set(
+				relations
+					.filter((relation) =>
+						relationMatchesFilters(relation, {
+							eventTypes: [],
+							eventDateFrom,
+							eventDateTo,
+							actorIds: actorIdFilters
+						})
+					)
+					.map((relation) => String(relation.eventType ?? '').trim())
+					.filter(Boolean)
+			);
+
+			for (const eventType of relationTypesForObject) {
+				eventTypeFacetCounts[eventType] = (eventTypeFacetCounts[eventType] ?? 0) + 1;
+			}
+		}
+
+		if (!objectPassesCollection(objectRow) || !objectPassesRelation(objectRow, { actorIds: [] })) {
+			continue;
+		}
+
+		const actorCountsForObject = new Map();
+		for (const relation of relations) {
+			if (
+				!relationMatchesFilters(relation, {
+					eventTypes: eventTypeFilters,
+					eventDateFrom,
+					eventDateTo,
+					actorIds: []
+				})
+			) {
+				continue;
+			}
+
+			for (const role of OBJECT_EVENT_ACTOR_ROLES) {
+				for (const actorId of getRoleActorIds(relation, role)) {
+					if (!actorFacetById.has(actorId)) {
+						actorFacetById.set(actorId, {
+							id: actorId,
+							name: actorId,
+							totalCount: 0,
+							roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map((entry) => [entry.key, 0]))
+						});
+					}
+
+					if (!actorCountsForObject.has(actorId)) {
+						actorCountsForObject.set(
+							actorId,
+							Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map((entry) => [entry.key, false]))
+						);
+					}
+
+					actorCountsForObject.get(actorId)[role.key] = true;
+				}
+			}
+		}
+
+		for (const [actorId, roleMap] of actorCountsForObject.entries()) {
+			const actorFacet = actorFacetById.get(actorId);
+			if (!actorFacet) {
+				continue;
+			}
+
+			actorFacet.totalCount += 1;
+			for (const role of OBJECT_EVENT_ACTOR_ROLES) {
+				if (roleMap[role.key]) {
+					actorFacet.roleCounts[role.key] += 1;
+				}
+			}
+		}
+	}
+
+	const actorFacetItems = Array.from(actorFacetById.values())
+		.filter((facet) => facet.totalCount > 0)
+		.sort((left, right) => {
+			if (right.totalCount !== left.totalCount) {
+				return right.totalCount - left.totalCount;
+			}
+
+			return String(left.name ?? '').localeCompare(String(right.name ?? ''));
+		});
+
+	return {
+		collectionFacetCounts,
+		eventTypeFacetCounts,
+		actorFacetItems
+	};
 }
 
 export async function getProjectById(id) {
