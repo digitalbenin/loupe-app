@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
+import { PROJECT_HOME_SEARCH_FIELD_DEFINITIONS } from '$lib/config/project-home-search-fields.js';
 import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 import { parseEdtfValueToModel } from '$lib/utils/edtf.js';
 
@@ -226,6 +227,167 @@ function buildLabelMap(rows, labelField, fallbackLabel = (row) => row.id) {
 	);
 }
 
+function normalizeSearchRows(searchFields, searchTerms) {
+	const fields = Array.isArray(searchFields) ? searchFields : [searchFields];
+	const terms = Array.isArray(searchTerms) ? searchTerms : [searchTerms];
+	const rowCount = Math.max(fields.length, terms.length);
+	const rows = [];
+
+	for (let index = 0; index < rowCount; index += 1) {
+		const field = String(fields[index] ?? '').trim() || 'all';
+		const term = String(terms[index] ?? '').trim();
+
+		if (!term) {
+			continue;
+		}
+
+		rows.push({ field, term: term.toLowerCase() });
+	}
+
+	return rows;
+}
+
+function stringifySearchValue(value) {
+	if (value == null) {
+		return '';
+	}
+
+	if (Array.isArray(value)) {
+		return value.map((entry) => stringifySearchValue(entry)).filter(Boolean).join(' ');
+	}
+
+	if (typeof value === 'object') {
+		try {
+			return JSON.stringify(value);
+		} catch {
+			return String(value);
+		}
+	}
+
+	return String(value);
+}
+
+function getObjectSearchText(objectRow, field) {
+	switch (field) {
+		case 'title':
+		case 'inventoryNumber':
+		case 'link':
+			return stringifySearchValue(objectRow?.[field]);
+		case 'metadata':
+			return stringifySearchValue(objectRow?.metadata);
+		case 'all':
+			return [objectRow?.title, objectRow?.inventoryNumber, objectRow?.link, objectRow?.metadata]
+				.map((value) => stringifySearchValue(value))
+				.filter(Boolean)
+				.join(' ');
+		default:
+			return '';
+	}
+}
+
+function getRelationSearchText(relation, field) {
+	switch (field) {
+		case 'title':
+			return stringifySearchValue(relation?.eventTitle);
+		case 'description':
+			return stringifySearchValue(relation?.eventDescription);
+		case 'notes':
+			return stringifySearchValue(relation?.eventNotes);
+		case 'price':
+			return stringifySearchValue(relation?.eventPrice);
+		case 'currency':
+			return stringifySearchValue(relation?.eventCurrency);
+		case 'locationStart':
+			return stringifySearchValue(relation?.eventLocationStart);
+		case 'locationEnd':
+			return stringifySearchValue(relation?.eventLocationEnd);
+		case 'all':
+			return [
+				relation?.eventTitle,
+				relation?.eventDescription,
+				relation?.eventNotes,
+				relation?.eventPrice,
+				relation?.eventCurrency,
+				relation?.eventLocationStart,
+				relation?.eventLocationEnd
+			]
+				.map((value) => stringifySearchValue(value))
+				.filter(Boolean)
+				.join(' ');
+		default:
+			return '';
+	}
+}
+
+function matchesSearchText(text, term) {
+	return String(text ?? '').toLowerCase().includes(term);
+}
+
+function hasEventScopedSearchRows(searchRows) {
+	return searchRows.some((searchRow) => {
+		const definition =
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS[searchRow.field] ??
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS.all;
+
+		return definition?.scope === 'events';
+	});
+}
+
+function relationMatchesSearchRows(relation, searchRows) {
+	if (!Array.isArray(searchRows) || searchRows.length === 0) {
+		return true;
+	}
+
+	const applicableRows = searchRows.filter((searchRow) => {
+		const definition =
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS[searchRow.field] ??
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS.all;
+
+		return definition?.scope === 'events';
+	});
+
+	if (applicableRows.length === 0) {
+		return true;
+	}
+
+	return applicableRows.some((searchRow) => {
+		const definition =
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS[searchRow.field] ??
+			PROJECT_HOME_SEARCH_FIELD_DEFINITIONS.all;
+
+		if (!definition) {
+			return true;
+		}
+
+		return matchesSearchText(getRelationSearchText(relation, definition.field ?? 'all'), searchRow.term);
+	});
+}
+
+function objectMatchesSearchRows(objectRow, relations, searchRows) {
+	if (!Array.isArray(searchRows) || searchRows.length === 0) {
+		return true;
+	}
+
+	return searchRows.some((searchRow) => {
+		const definition = PROJECT_HOME_SEARCH_FIELD_DEFINITIONS[searchRow.field] ?? PROJECT_HOME_SEARCH_FIELD_DEFINITIONS.all;
+
+		if (!definition) {
+			return true;
+		}
+
+		if (definition.scope === 'objects') {
+			return matchesSearchText(getObjectSearchText(objectRow, definition.field ?? 'all'), searchRow.term);
+		}
+
+		if (definition.scope === 'events') {
+			return Array.isArray(relations) && relations.some((relation) => matchesSearchText(getRelationSearchText(relation, definition.field ?? 'all'), searchRow.term));
+		}
+
+		return matchesSearchText(getObjectSearchText(objectRow, 'all'), searchRow.term)
+			|| (Array.isArray(relations) && relations.some((relation) => matchesSearchText(getRelationSearchText(relation, 'all'), searchRow.term)));
+	});
+}
+
 function buildRowMap(rows) {
 	return new Map(rows.map((row) => [row.id, row]));
 }
@@ -300,6 +462,10 @@ function enrichRelationRow(row, maps) {
 		eventDateEdtf: eventRow?.dateEdtf ?? '',
 		eventLocationStart: eventRow?.locationStart ?? '',
 		eventLocationEnd: eventRow?.locationEnd ?? '',
+		eventDescription: eventRow?.description ?? '',
+		eventNotes: eventRow?.notes ?? '',
+		eventPrice: eventRow?.price ?? '',
+		eventCurrency: eventRow?.currency ?? '',
 		objectId,
 		sortOrder: Number.isFinite(Number(row.sortOrder)) ? Number(row.sortOrder) : 0,
 		object,
@@ -623,20 +789,36 @@ function relationHasActor(relation, actorIds) {
 }
 
 function relationMatchesFilters(relation, filters = {}) {
+	const searchRows = Array.isArray(filters.searchRows)
+		? filters.searchRows
+		: normalizeSearchRows(filters.searchFields, filters.searchTerms);
 	const relationFilters = {
 		eventTypes: normalizeStringArray(filters.eventTypes),
 		eventDateFrom: filters.eventDateFrom ?? null,
 		eventDateTo: filters.eventDateTo ?? null
 	};
 
-	return eventMatchesFilters(relation, relationFilters) && relationHasActor(relation, normalizeStringArray(filters.actorIds));
+	return (
+		eventMatchesFilters(relation, relationFilters)
+		&& relationHasActor(relation, normalizeStringArray(filters.actorIds))
+		&& relationMatchesSearchRows(relation, searchRows)
+	);
 }
 
 function objectHasMatchingRelation(relations, filters) {
 	const eventTypes = normalizeStringArray(filters.eventTypes);
 	const actorIds = normalizeStringArray(filters.actorIds);
+	const searchRows = Array.isArray(filters.searchRows)
+		? filters.searchRows
+		: normalizeSearchRows(filters.searchFields, filters.searchTerms);
 
-	if (eventTypes.length === 0 && !filters.eventDateFrom && !filters.eventDateTo && actorIds.length === 0) {
+	if (
+		eventTypes.length === 0
+		&& !filters.eventDateFrom
+		&& !filters.eventDateTo
+		&& actorIds.length === 0
+		&& !hasEventScopedSearchRows(searchRows)
+	) {
 		return true;
 	}
 
@@ -647,7 +829,8 @@ function objectHasMatchingRelation(relations, filters) {
 	return relations.some((relation) => relationMatchesFilters(relation, {
 		...filters,
 		eventTypes,
-		actorIds
+		actorIds,
+		searchRows
 	}));
 }
 
@@ -675,35 +858,34 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
 	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 	const [objectRows, relationRows] = await Promise.all([
 		listRecords('objects', projectId),
 		getEnrichedObjectEventRows(projectId)
 	]);
+	const allObjectIds = new Set(objectRows.map((row) => row.id));
+	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
 
 	const filteredObjects = collectionFilters.length > 0
 		? objectRows.filter((row) => collectionFilters.includes(String(row.collection ?? '').trim()))
 		: objectRows;
-	const candidateObjectIds = new Set(filteredObjects.map((row) => row.id));
 	const eventFilters = {
 		eventTypes: eventTypeFilters,
 		eventDateFrom,
 		eventDateTo,
-		actorIds: actorIdFilters
+		actorIds: actorIdFilters,
+		searchRows
 	};
-	const hasRelationFilters = Boolean(eventTypeFilters.length > 0 || eventDateFrom || eventDateTo || actorIdFilters.length > 0);
-	const matchedObjectIds = new Set();
+	const hasRelationFilters = Boolean(
+		eventTypeFilters.length > 0 || eventDateFrom || eventDateTo || actorIdFilters.length > 0 || hasEventScopedSearchRows(searchRows)
+	);
+	const selectedObjectRows = filteredObjects.filter((objectRow) => {
+		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 
-	for (const relation of relationRows) {
-		if (!relation.objectId || !candidateObjectIds.has(relation.objectId)) {
-			continue;
-		}
-
-		if (!hasRelationFilters || relationMatchesFilters(relation, eventFilters)) {
-			matchedObjectIds.add(relation.objectId);
-		}
-	}
-
-	const selectedObjectIds = hasRelationFilters ? matchedObjectIds : candidateObjectIds;
+		return objectMatchesSearchRows(objectRow, relations, searchRows)
+			&& objectHasMatchingRelation(relations, eventFilters);
+	});
+	const selectedObjectIds = new Set(selectedObjectRows.map((row) => row.id));
 	const linkedEventsByObjectId = new Map();
 
 	for (const relation of relationRows) {
@@ -726,14 +908,12 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 		linkedEvents.sort(compareObjectEventSortOrder);
 	}
 
-	const objectsWithEvents = filteredObjects.map((objectRow) => ({
+	const objectsWithEvents = selectedObjectRows.map((objectRow) => ({
 		...objectRow,
 		linkedEvents: linkedEventsByObjectId.get(objectRow.id) ?? []
 	}));
 
-	return hasRelationFilters
-		? objectsWithEvents.filter((objectRow) => selectedObjectIds.has(objectRow.id))
-		: objectsWithEvents;
+	return objectsWithEvents;
 }
 
 export async function getProjectObjectFilterFacets(projectId, options = {}) {
@@ -742,6 +922,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
 	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 	const [objectRows, relationRows, actorRows] = await Promise.all([
 		listRecords('objects', projectId),
 		getEnrichedObjectEventRows(projectId),
@@ -772,13 +953,19 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 		return expectedCollections.includes(String(objectRow.collection ?? '').trim());
 	}
 
+	function objectPassesSearch(objectRow) {
+		const relations = relationsByObjectId.get(objectRow.id) ?? [];
+		return objectMatchesSearchRows(objectRow, relations, searchRows);
+	}
+
 	function objectPassesRelation(objectRow, forcedRelationFilters = {}) {
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 		return objectHasMatchingRelation(relations, {
 			eventTypes: forcedRelationFilters.eventTypes ?? eventTypeFilters,
 			eventDateFrom: forcedRelationFilters.eventDateFrom ?? eventDateFrom,
 			eventDateTo: forcedRelationFilters.eventDateTo ?? eventDateTo,
-			actorIds: forcedRelationFilters.actorIds ?? actorIdFilters
+			actorIds: forcedRelationFilters.actorIds ?? actorIdFilters,
+			searchRows
 		});
 	}
 
@@ -786,11 +973,11 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 		const objectCollection = String(objectRow.collection ?? '').trim();
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 
-		if (objectPassesRelation(objectRow)) {
+		if (objectPassesSearch(objectRow) && objectPassesRelation(objectRow)) {
 			collectionFacetCounts[objectCollection] = (collectionFacetCounts[objectCollection] ?? 0) + 1;
 		}
 
-		if (objectPassesCollection(objectRow) && objectPassesRelation(objectRow, { eventTypes: [] })) {
+		if (objectPassesCollection(objectRow) && objectPassesSearch(objectRow) && objectPassesRelation(objectRow, { eventTypes: [] })) {
 			const relationTypesForObject = new Set(
 				relations
 					.filter((relation) =>
@@ -798,7 +985,8 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 							eventTypes: [],
 							eventDateFrom,
 							eventDateTo,
-							actorIds: actorIdFilters
+							actorIds: actorIdFilters,
+							searchRows
 						})
 					)
 					.map((relation) => String(relation.eventType ?? '').trim())
@@ -810,7 +998,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 			}
 		}
 
-		if (!objectPassesCollection(objectRow) || !objectPassesRelation(objectRow, { actorIds: [] })) {
+		if (!objectPassesCollection(objectRow) || !objectPassesSearch(objectRow) || !objectPassesRelation(objectRow, { actorIds: [] })) {
 			continue;
 		}
 
@@ -821,7 +1009,8 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 					eventTypes: eventTypeFilters,
 					eventDateFrom,
 					eventDateTo,
-					actorIds: []
+					actorIds: [],
+					searchRows
 				})
 			) {
 				continue;

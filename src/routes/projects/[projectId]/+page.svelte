@@ -15,13 +15,23 @@
 		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
 	}
 
+	function normalizeOrderedValues(values) {
+		if (!Array.isArray(values)) {
+			return [];
+		}
+
+		return values.map((value) => String(value ?? '').trim());
+	}
+
 	function handleFiltersChange(filters = {}) {
 		const nextUrl = new URL(page.url);
-		const collections = normalizeArrayValues(filters.collections);
-		const eventTypes = normalizeArrayValues(filters.eventTypes);
-		const eventDateFrom = String(filters.eventDateFrom ?? '').trim();
-		const eventDateTo = String(filters.eventDateTo ?? '').trim();
-		const actorIds = normalizeArrayValues(filters.actorIds);
+		const collections = normalizeArrayValues(filters.collections ?? data.selectedCollections);
+		const eventTypes = normalizeArrayValues(filters.eventTypes ?? data.selectedEventTypes);
+		const eventDateFrom = String(filters.eventDateFrom ?? data.selectedEventDateFrom ?? '').trim();
+		const eventDateTo = String(filters.eventDateTo ?? data.selectedEventDateTo ?? '').trim();
+		const actorIds = normalizeArrayValues(filters.actorIds ?? data.selectedActorIds);
+		const searchFields = normalizeOrderedValues(filters.searchFields ?? data.selectedSearchFields);
+		const searchTerms = normalizeOrderedValues(filters.searchTerms ?? data.selectedSearchTerms);
 
 		nextUrl.searchParams.delete('collection');
 		for (const collection of collections) {
@@ -48,6 +58,21 @@
 		nextUrl.searchParams.delete('actorId');
 		for (const actorId of actorIds) {
 			nextUrl.searchParams.append('actorId', actorId);
+		}
+
+		nextUrl.searchParams.delete('searchField');
+		nextUrl.searchParams.delete('searchTerm');
+		const searchRowCount = Math.max(searchFields.length, searchTerms.length);
+		for (let index = 0; index < searchRowCount; index += 1) {
+			const field = String(searchFields[index] ?? '').trim();
+			const term = String(searchTerms[index] ?? '').trim();
+
+			if (!term) {
+				continue;
+			}
+
+			nextUrl.searchParams.append('searchField', field || 'all');
+			nextUrl.searchParams.append('searchTerm', term);
 		}
 
 		goto(resolve(`${nextUrl.pathname}${nextUrl.search}`), {
@@ -83,6 +108,8 @@
 		selectedEventDateFrom={data.selectedEventDateFrom}
 		selectedEventDateTo={data.selectedEventDateTo}
 		selectedActorIds={data.selectedActorIds}
+		selectedSearchFields={data.selectedSearchFields}
+		selectedSearchTerms={data.selectedSearchTerms}
 		onFiltersChange={handleFiltersChange}
 	/>
 

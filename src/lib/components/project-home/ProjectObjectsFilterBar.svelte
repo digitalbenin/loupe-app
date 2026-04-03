@@ -2,6 +2,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import { EVENT_TYPE_SELECT_ITEMS } from '$lib/config/event-types.js';
+	import ProjectHomeSearchFilters from './ProjectHomeSearchFilters.svelte';
 	import ProjectFilterField from './ProjectFilterField.svelte';
 	import ProjectFilterSelectedRow from './ProjectFilterSelectedRow.svelte';
 
@@ -15,6 +16,8 @@
 		selectedEventDateFrom = '',
 		selectedEventDateTo = '',
 		selectedActorIds = [],
+		selectedSearchFields = [],
+		selectedSearchTerms = [],
 		onFiltersChange = () => {}
 	} = $props();
 
@@ -177,6 +180,8 @@
 			eventDateFrom: selectedFromValue,
 			eventDateTo: selectedToValue,
 			actorIds: normalizedSelectedActorIds,
+			searchFields: selectedSearchFields,
+			searchTerms: selectedSearchTerms,
 			...nextValues
 		});
 	}
@@ -277,7 +282,16 @@
 
 <section class="card border-secondary-subtle">
 	<div class="card-body">
-		<div class="row g-2 align-items-start">
+		<div class="d-flex flex-column gap-3">
+			{#key JSON.stringify([selectedSearchFields, selectedSearchTerms])}
+				<ProjectHomeSearchFilters
+					{selectedSearchFields}
+					{selectedSearchTerms}
+					onSearchesChange={updateFilters}
+				/>
+			{/key}
+
+			<div class="row g-2 align-items-start">
 			<div class="col-12 col-md-6 col-lg-3">
 				<ProjectFilterField label="Object collection" onOpen={openCollectionModal}>
 					{#if selectedCollectionRows.length === 0}
@@ -322,6 +336,7 @@
 						{/each}
 					{/if}
 				</ProjectFilterField>
+			</div>
 			</div>
 		</div>
 	</div>
