@@ -30,6 +30,7 @@
 		const eventDateFrom = String(filters.eventDateFrom ?? data.selectedEventDateFrom ?? '').trim();
 		const eventDateTo = String(filters.eventDateTo ?? data.selectedEventDateTo ?? '').trim();
 		const actorIds = normalizeArrayValues(filters.actorIds ?? data.selectedActorIds);
+		const actorRoleFilters = normalizeArrayValues(filters.actorRoles ?? data.selectedActorRoleFilters);
 		const searchFields = normalizeOrderedValues(filters.searchFields ?? data.selectedSearchFields);
 		const searchTerms = normalizeOrderedValues(filters.searchTerms ?? data.selectedSearchTerms);
 
@@ -58,6 +59,11 @@
 		nextUrl.searchParams.delete('actorId');
 		for (const actorId of actorIds) {
 			nextUrl.searchParams.append('actorId', actorId);
+		}
+
+		nextUrl.searchParams.delete('actorRole');
+		for (const actorRoleFilter of actorRoleFilters) {
+			nextUrl.searchParams.append('actorRole', actorRoleFilter);
 		}
 
 		nextUrl.searchParams.delete('searchField');
@@ -108,6 +114,7 @@
 		selectedEventDateFrom={data.selectedEventDateFrom}
 		selectedEventDateTo={data.selectedEventDateTo}
 		selectedActorIds={data.selectedActorIds}
+		selectedActorRoleFilters={data.selectedActorRoleFilters}
 		selectedSearchFields={data.selectedSearchFields}
 		selectedSearchTerms={data.selectedSearchTerms}
 		onFiltersChange={handleFiltersChange}

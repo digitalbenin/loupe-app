@@ -5,6 +5,10 @@ import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { PROJECT_HOME_SEARCH_FIELD_DEFINITIONS } from '$lib/config/project-home-search-fields.js';
 import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 import { parseEdtfValueToModel } from '$lib/utils/edtf.js';
+import {
+	normalizeObjectEventActorRoleFilters,
+	parseObjectEventActorRoleFilter
+} from '$lib/utils/object-event-actor-filters.js';
 
 import { getDb } from './client.js';
 import { actors, events, objectEvents, objects, projects, references } from './schema.js';
@@ -773,19 +777,34 @@ function getRoleActorIds(relation, role) {
 	return Array.isArray(ids) ? ids.map((id) => String(id ?? '').trim()).filter(Boolean) : [];
 }
 
-function relationHasActor(relation, actorIds) {
-	if (!Array.isArray(actorIds) || actorIds.length === 0) {
+function relationMatchesActorFilters(relation, actorIds, actorRoleFilters) {
+	const normalizedActorIds = normalizeStringArray(actorIds);
+	const normalizedActorRoleFilters = normalizeObjectEventActorRoleFilters(actorRoleFilters);
+
+	if (normalizedActorIds.length === 0 && normalizedActorRoleFilters.length === 0) {
 		return true;
 	}
+
 	const relationActorIds = new Set();
+	const relationActorIdsByRole = new Map();
 
 	for (const role of OBJECT_EVENT_ACTOR_ROLES) {
-		for (const actorId of getRoleActorIds(relation, role)) {
+		const idsForRole = getRoleActorIds(relation, role);
+		relationActorIdsByRole.set(role.key, new Set(idsForRole));
+
+		for (const actorId of idsForRole) {
 			relationActorIds.add(actorId);
 		}
 	}
 
-	return actorIds.some((actorId) => relationActorIds.has(actorId));
+	if (normalizedActorIds.some((actorId) => relationActorIds.has(actorId))) {
+		return true;
+	}
+
+	return normalizedActorRoleFilters.some((filterValue) => {
+		const parsedFilter = parseObjectEventActorRoleFilter(filterValue);
+		return Boolean(parsedFilter && relationActorIdsByRole.get(parsedFilter.roleKey)?.has(parsedFilter.actorId));
+	});
 }
 
 function relationMatchesFilters(relation, filters = {}) {
@@ -800,7 +819,7 @@ function relationMatchesFilters(relation, filters = {}) {
 
 	return (
 		eventMatchesFilters(relation, relationFilters)
-		&& relationHasActor(relation, normalizeStringArray(filters.actorIds))
+		&& relationMatchesActorFilters(relation, filters.actorIds, filters.actorRoles)
 		&& relationMatchesSearchRows(relation, searchRows)
 	);
 }
@@ -808,6 +827,7 @@ function relationMatchesFilters(relation, filters = {}) {
 function objectHasMatchingRelation(relations, filters) {
 	const eventTypes = normalizeStringArray(filters.eventTypes);
 	const actorIds = normalizeStringArray(filters.actorIds);
+	const actorRoles = normalizeObjectEventActorRoleFilters(filters.actorRoles);
 	const searchRows = Array.isArray(filters.searchRows)
 		? filters.searchRows
 		: normalizeSearchRows(filters.searchFields, filters.searchTerms);
@@ -817,6 +837,7 @@ function objectHasMatchingRelation(relations, filters) {
 		&& !filters.eventDateFrom
 		&& !filters.eventDateTo
 		&& actorIds.length === 0
+		&& actorRoles.length === 0
 		&& !hasEventScopedSearchRows(searchRows)
 	) {
 		return true;
@@ -830,6 +851,7 @@ function objectHasMatchingRelation(relations, filters) {
 		...filters,
 		eventTypes,
 		actorIds,
+		actorRoles,
 		searchRows
 	}));
 }
@@ -856,6 +878,7 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
+	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
 	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
 	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
@@ -874,10 +897,11 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 		eventDateFrom,
 		eventDateTo,
 		actorIds: actorIdFilters,
+		actorRoles: actorRoleFilters,
 		searchRows
 	};
 	const hasRelationFilters = Boolean(
-		eventTypeFilters.length > 0 || eventDateFrom || eventDateTo || actorIdFilters.length > 0 || hasEventScopedSearchRows(searchRows)
+		eventTypeFilters.length > 0 || eventDateFrom || eventDateTo || actorIdFilters.length > 0 || actorRoleFilters.length > 0 || hasEventScopedSearchRows(searchRows)
 	);
 	const selectedObjectRows = filteredObjects.filter((objectRow) => {
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
@@ -920,6 +944,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
+	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
 	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
 	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
@@ -965,6 +990,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 			eventDateFrom: forcedRelationFilters.eventDateFrom ?? eventDateFrom,
 			eventDateTo: forcedRelationFilters.eventDateTo ?? eventDateTo,
 			actorIds: forcedRelationFilters.actorIds ?? actorIdFilters,
+			actorRoles: forcedRelationFilters.actorRoles ?? actorRoleFilters,
 			searchRows
 		});
 	}
@@ -986,6 +1012,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 							eventDateFrom,
 							eventDateTo,
 							actorIds: actorIdFilters,
+							actorRoles: actorRoleFilters,
 							searchRows
 						})
 					)
@@ -998,7 +1025,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 			}
 		}
 
-		if (!objectPassesCollection(objectRow) || !objectPassesSearch(objectRow) || !objectPassesRelation(objectRow, { actorIds: [] })) {
+		if (!objectPassesCollection(objectRow) || !objectPassesSearch(objectRow) || !objectPassesRelation(objectRow, { actorIds: [], actorRoles: [] })) {
 			continue;
 		}
 
@@ -1010,6 +1037,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 					eventDateFrom,
 					eventDateTo,
 					actorIds: [],
+					actorRoles: [],
 					searchRows
 				})
 			) {

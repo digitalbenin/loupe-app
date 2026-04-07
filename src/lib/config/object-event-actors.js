@@ -13,7 +13,7 @@ export const OBJECT_EVENT_ACTOR_ROLES = [
 	},
 	{
 		key: 'intermediate',
-		label: 'Intermediate',
+		label: 'Intermediary',
 		idsField: 'intermediateActorIds',
 		actorsField: 'intermediateActors'
 	}
