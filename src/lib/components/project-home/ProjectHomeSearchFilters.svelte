@@ -132,6 +132,6 @@
 
 	<div class="d-flex flex-wrap gap-3 align-items-center">
 		<BaseButton class="btn btn-sm btn-primary" icon="search" iconPosition="right" text="Search" type="submit" />
-		<BaseButton class="btn btn-link btn-sm p-0 text-decoration-none text-dark" icon="plus-square" text="Add new search" onClick={addRow} />
+		<BaseButton class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none text-primary" text="+ add new search" onClick={addRow} />
 	</div>
 </form>

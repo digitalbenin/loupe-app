@@ -295,11 +295,12 @@
 			<div class="col-12 col-md-6 col-lg-3">
 				<ProjectFilterField label="Object collection" onOpen={openCollectionModal}>
 					{#if selectedCollectionRows.length === 0}
-						<span class="text-black">All collections</span>
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{:else}
 						{#each selectedCollectionRows as row (row.value)}
 							<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedCollection(row.value)} />
 						{/each}
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{/if}
 				</ProjectFilterField>
 			</div>
@@ -307,11 +308,12 @@
 			<div class="col-12 col-md-6 col-lg-3">
 				<ProjectFilterField label="Event type" onOpen={openEventTypeModal}>
 					{#if selectedEventTypeRows.length === 0}
-						<span class="text-black">All event types</span>
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{:else}
 						{#each selectedEventTypeRows as row (row.value)}
 							<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedEventType(row.value)} />
 						{/each}
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{/if}
 				</ProjectFilterField>
 			</div>
@@ -321,7 +323,7 @@
 					{#if dateFilterSummary}
 						<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
 					{:else}
-						<span class="text-black">Set date range</span>
+						<span class="small fw-semibold text-primary">+ add date range</span>
 					{/if}
 				</ProjectFilterField>
 			</div>
@@ -329,11 +331,12 @@
 			<div class="col-12 col-md-6 col-lg-3">
 				<ProjectFilterField label="Actor" onOpen={openActorModal}>
 					{#if selectedActorRows.length === 0}
-						<span class="text-black">Select actors</span>
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{:else}
 						{#each selectedActorRows as row (row.id)}
 							<ProjectFilterSelectedRow text={`${row.name} (${row.totalCount})`} onRemove={() => removeSelectedActor(row.id)} />
 						{/each}
+						<span class="small fw-semibold text-primary">+ add filter</span>
 					{/if}
 				</ProjectFilterField>
 			</div>
