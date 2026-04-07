@@ -19,6 +19,17 @@
 		onRemoveExisting = () => {},
 		onRemoveFile = () => {}
 	} = $props();
+
+	const entitySelectItems = $derived.by(() => {
+		if (field.type !== 'entity-select' || required) {
+			return selectItems;
+		}
+
+		return [
+			{ value: '', label: field.clearLabel ?? `No ${String(field.label ?? 'selection').toLowerCase()}` },
+			...selectItems
+		];
+	});
 </script>
 
 <div>
@@ -54,8 +65,8 @@
 		<BaseSelect
 			id={field.name}
 			bind:value
-			items={selectItems}
-			placeholder={`Select ${field.label}...`}
+			items={entitySelectItems}
+			placeholder={field.placeholder ?? `Select ${field.label}...`}
 			inputClass="w-100"
 		/>
 	{:else if field.type === 'select'}

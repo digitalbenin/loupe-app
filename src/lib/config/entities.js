@@ -24,14 +24,21 @@ export const ENTITY_CONFIG = {
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Object',
-		listColumns: ['title', 'linkedEventsCount', 'collection', 'inventoryNumber', 'updatedAt'],
+		listColumns: ['title', 'linkedEventsCount', 'inventoryNumber', 'updatedAt'],
 		listColumnLabels: {
 			linkedEventsCount: 'Events'
 		},
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
-			{ name: 'collection', label: 'Collection', type: 'text' },
 			{ name: 'inventoryNumber', label: 'Inventory Number', type: 'text' },
+			{
+				name: 'ownerId',
+				label: 'Owner',
+				type: 'entity-select',
+				entity: 'actors',
+				placeholder: 'Select owner...',
+				clearLabel: 'No owner'
+			},
 			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url' },
 			{
 				name: 'metadata',
@@ -44,8 +51,8 @@ export const ENTITY_CONFIG = {
 		],
 		detailFields: [
 			'title',
-			'collection',
 			'inventoryNumber',
+			'ownerId',
 			'link',
 			'metadata',
 			'media',

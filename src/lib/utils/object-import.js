@@ -21,6 +21,9 @@ const EVENT_TYPE_LOOKUP = new Map(
 );
 
 const DROP_EXTRA_HEADERS_ENTITIES = new Set(['actors', 'events', 'references']);
+const NON_IMPORTABLE_HEADERS_BY_ENTITY = {
+	objects: new Set(['ownerId'])
+};
 
 const ENTITY_IMPORT_CONFIG = {
 	objects: {
@@ -29,7 +32,7 @@ const ENTITY_IMPORT_CONFIG = {
 		titleField: 'title',
 		allowsCustomFields: true,
 		optionalFields: ['media'],
-		previewColumns: ['title', 'collection', 'inventoryNumber', 'link', 'importMedia', 'metadata'],
+		previewColumns: ['title', 'inventoryNumber', 'link', 'importMedia', 'metadata'],
 		notes: [
 			'Use one row per object.',
 			'Include every standard object column in the header.',
@@ -98,7 +101,14 @@ function getStandardFields(entity) {
 	}
 
 	return config.fields
-		.filter((field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'json')
+		.filter(
+			(field) =>
+				field.name !== 'id'
+				&& field.name !== 'projectId'
+				&& field.type !== 'json'
+				&& field.type !== 'files'
+				&& field.type !== 'entity-select'
+		)
 		.map((field) => field.name);
 }
 
@@ -159,7 +169,6 @@ function parseObjectRecord(rowMap, headers, standardFields) {
 
 	return {
 		title: rowMap.title,
-		collection: normalizeOptionalCell(rowMap.collection),
 		inventoryNumber: normalizeOptionalCell(rowMap.inventoryNumber),
 		link,
 		importMedia: parseMediaList(rowMap.media),
@@ -384,6 +393,16 @@ export function parseEntityImportCsv(entity, source) {
 	}
 
 	const unexpectedHeaders = headers.filter((header) => !allowedHeaders.includes(header));
+	const explicitlyDisallowedHeaders = headers.filter((header) =>
+		NON_IMPORTABLE_HEADERS_BY_ENTITY[entity]?.has(header)
+	);
+
+	if (explicitlyDisallowedHeaders.length) {
+		throw new Error(
+			`Unsupported columns for ${importDefinition.label.toLowerCase()}: ${explicitlyDisallowedHeaders.join(', ')}`
+		);
+	}
+
 	if (!importDefinition.allowsCustomFields && unexpectedHeaders.length && !DROP_EXTRA_HEADERS_ENTITIES.has(entity)) {
 		throw new Error(
 			`Unexpected columns for ${importDefinition.label.toLowerCase()}: ${unexpectedHeaders.join(', ')}`

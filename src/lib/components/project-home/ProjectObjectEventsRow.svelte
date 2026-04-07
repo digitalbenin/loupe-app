@@ -6,7 +6,6 @@
 	let { projectId, objectRow, isLast = false } = $props();
 
 	const objectTitle = $derived(String(objectRow?.title ?? '').trim() || objectRow?.id || 'Untitled object');
-	const collectionLabel = $derived(String(objectRow?.collection ?? '').trim());
 	const linkedEvents = $derived(Array.isArray(objectRow?.linkedEvents) ? objectRow.linkedEvents : []);
 </script>
 
@@ -21,9 +20,6 @@
 			>
 				{objectTitle}
 			</a>
-			{#if collectionLabel}
-				<div class="small text-body-secondary text-break">{collectionLabel}</div>
-			{/if}
 		</div>
 	</header>
 

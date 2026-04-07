@@ -650,21 +650,6 @@ export async function getRecentItemsPerEntity(projectId, limit = 5) {
 	return Object.fromEntries(scopedEntities.map((entity, i) => [entity, results[i]]));
 }
 
-export async function listProjectObjectCollections(projectId) {
-	if (!projectId) {
-		return [];
-	}
-
-	const db = await getDb();
-	const rows = await db
-		.selectDistinct({ collection: objects.collection })
-		.from(objects)
-		.where(and(eq(objects.projectId, projectId), sql`coalesce(${objects.collection}, '') <> ''`))
-		.orderBy(asc(objects.collection));
-
-	return rows.map((row) => String(row.collection ?? '').trim()).filter(Boolean);
-}
-
 function isFourDigitYear(value) {
 	return /^\d{4}$/.test(String(value ?? ''));
 }
@@ -875,7 +860,7 @@ function groupRelationsByObjectId(relationRows, objectIds) {
 }
 
 export async function listProjectObjectsWithEvents(projectId, options = {}) {
-	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
+	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
@@ -889,8 +874,8 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 	const allObjectIds = new Set(objectRows.map((row) => row.id));
 	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
 
-	const filteredObjects = collectionFilters.length > 0
-		? objectRows.filter((row) => collectionFilters.includes(String(row.collection ?? '').trim()))
+	const filteredObjects = ownerIdFilters.length > 0
+		? objectRows.filter((row) => ownerIdFilters.includes(String(row.ownerId ?? '').trim()))
 		: objectRows;
 	const eventFilters = {
 		eventTypes: eventTypeFilters,
@@ -941,7 +926,7 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 }
 
 export async function getProjectObjectFilterFacets(projectId, options = {}) {
-	const collectionFilters = normalizeStringArray(options.collections ?? options.collection);
+	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
@@ -955,8 +940,17 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	]);
 	const allObjectIds = new Set(objectRows.map((row) => row.id));
 	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
-	const collectionFacetCounts = {};
 	const eventTypeFacetCounts = Object.fromEntries(EVENT_TYPE_VALUES.map((eventType) => [eventType, 0]));
+	const ownerFacetById = new Map(
+		actorRows.map((actor) => [
+			actor.id,
+			{
+				id: actor.id,
+				name: actor.name || actor.id,
+				totalCount: 0
+			}
+		])
+	);
 	const actorFacetById = new Map(
 		actorRows.map((actor) => [
 			actor.id,
@@ -969,13 +963,13 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 		])
 	);
 
-	function objectPassesCollection(objectRow, forcedCollections = null) {
-		const expectedCollections = forcedCollections ?? collectionFilters;
-		if (!Array.isArray(expectedCollections) || expectedCollections.length === 0) {
+	function objectPassesOwner(objectRow, forcedOwnerIds = null) {
+		const expectedOwnerIds = forcedOwnerIds ?? ownerIdFilters;
+		if (!Array.isArray(expectedOwnerIds) || expectedOwnerIds.length === 0) {
 			return true;
 		}
 
-		return expectedCollections.includes(String(objectRow.collection ?? '').trim());
+		return expectedOwnerIds.includes(String(objectRow.ownerId ?? '').trim());
 	}
 
 	function objectPassesSearch(objectRow) {
@@ -996,14 +990,25 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	}
 
 	for (const objectRow of objectRows) {
-		const objectCollection = String(objectRow.collection ?? '').trim();
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 
-		if (objectPassesSearch(objectRow) && objectPassesRelation(objectRow)) {
-			collectionFacetCounts[objectCollection] = (collectionFacetCounts[objectCollection] ?? 0) + 1;
+		if (objectPassesSearch(objectRow) && objectPassesRelation(objectRow) && objectPassesOwner(objectRow, [])) {
+			const ownerId = String(objectRow.ownerId ?? '').trim();
+
+			if (ownerId) {
+				if (!ownerFacetById.has(ownerId)) {
+					ownerFacetById.set(ownerId, {
+						id: ownerId,
+						name: ownerId,
+						totalCount: 0
+					});
+				}
+
+				ownerFacetById.get(ownerId).totalCount += 1;
+			}
 		}
 
-		if (objectPassesCollection(objectRow) && objectPassesSearch(objectRow) && objectPassesRelation(objectRow, { eventTypes: [] })) {
+		if (objectPassesOwner(objectRow) && objectPassesSearch(objectRow) && objectPassesRelation(objectRow, { eventTypes: [] })) {
 			const relationTypesForObject = new Set(
 				relations
 					.filter((relation) =>
@@ -1025,7 +1030,7 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 			}
 		}
 
-		if (!objectPassesCollection(objectRow) || !objectPassesSearch(objectRow) || !objectPassesRelation(objectRow, { actorIds: [], actorRoles: [] })) {
+		if (!objectPassesOwner(objectRow) || !objectPassesSearch(objectRow) || !objectPassesRelation(objectRow, { actorIds: [], actorRoles: [] })) {
 			continue;
 		}
 
@@ -1091,9 +1096,16 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 
 			return String(left.name ?? '').localeCompare(String(right.name ?? ''));
 		});
+	const ownerFacetItems = Array.from(ownerFacetById.values()).sort((left, right) => {
+		if (right.totalCount !== left.totalCount) {
+			return right.totalCount - left.totalCount;
+		}
+
+		return String(left.name ?? '').localeCompare(String(right.name ?? ''));
+	});
 
 	return {
-		collectionFacetCounts,
+		ownerFacetItems,
 		eventTypeFacetCounts,
 		actorFacetItems
 	};

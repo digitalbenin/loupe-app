@@ -37,20 +37,6 @@ CREATE TABLE IF NOT EXISTS projects (
   updated_at text NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS objects (
-  id uuid PRIMARY KEY,
-  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  title text NOT NULL,
-	collection text,
-  inventory_number text,
-  link text,
-  metadata jsonb,
-  media jsonb,
-  import_media jsonb,
-  created_at text NOT NULL,
-  updated_at text NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS actors (
   id uuid PRIMARY KEY,
   project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -61,6 +47,20 @@ CREATE TABLE IF NOT EXISTS actors (
   links jsonb,
   created_at text NOT NULL,
   updated_at text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS objects (
+	id uuid PRIMARY KEY,
+	project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+	title text NOT NULL,
+	inventory_number text,
+	owner_id uuid REFERENCES actors(id) ON DELETE SET NULL,
+	link text,
+	metadata jsonb,
+	media jsonb,
+	import_media jsonb,
+	created_at text NOT NULL,
+	updated_at text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -158,7 +158,9 @@ async function createClient() {
 	}
 
 	try {
-		await client.exec('ALTER TABLE objects ADD COLUMN collection text;');
+		await client.exec(
+			'ALTER TABLE objects ADD COLUMN owner_id uuid REFERENCES actors(id) ON DELETE SET NULL;'
+		);
 	} catch (e) {
 		// Ignore if column already exists
 	}

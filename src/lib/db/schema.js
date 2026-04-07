@@ -12,22 +12,6 @@ export const projects = pgTable('projects', {
 	updatedAt: text('updated_at').notNull()
 });
 
-export const objects = pgTable('objects', {
-	id: uuid('id').primaryKey(),
-	projectId: uuid('project_id')
-		.notNull()
-		.references(() => projects.id, { onDelete: 'cascade' }),
-	title: text('title').notNull(),
-	collection: text('collection'),
-	inventoryNumber: text('inventory_number'),
-	link: text('link'),
-	metadata: jsonb('metadata'),
-	media: jsonb('media'),
-	importMedia: jsonb('import_media'),
-	createdAt: text('created_at').notNull(),
-	updatedAt: text('updated_at').notNull()
-});
-
 export const actors = pgTable('actors', {
 	id: uuid('id').primaryKey(),
 	projectId: uuid('project_id')
@@ -38,6 +22,22 @@ export const actors = pgTable('actors', {
 	viafId: text('viaf_id'),
 	wikidataId: text('wikidata_id'),
 	links: jsonb('links'),
+	createdAt: text('created_at').notNull(),
+	updatedAt: text('updated_at').notNull()
+});
+
+export const objects = pgTable('objects', {
+	id: uuid('id').primaryKey(),
+	projectId: uuid('project_id')
+		.notNull()
+		.references(() => projects.id, { onDelete: 'cascade' }),
+	title: text('title').notNull(),
+	inventoryNumber: text('inventory_number'),
+	ownerId: uuid('owner_id').references(() => actors.id, { onDelete: 'set null' }),
+	link: text('link'),
+	metadata: jsonb('metadata'),
+	media: jsonb('media'),
+	importMedia: jsonb('import_media'),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()
 });

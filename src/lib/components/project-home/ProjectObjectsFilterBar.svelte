@@ -12,11 +12,10 @@
 	import ProjectHomeSearchFilters from './ProjectHomeSearchFilters.svelte';
 
 	let {
-		collections = [],
-		collectionFacetCounts = {},
+		ownerFacetItems = [],
 		eventTypeFacetCounts = {},
 		actorFacetItems = [],
-		selectedCollections = [],
+		selectedOwnerIds = [],
 		selectedEventTypes = [],
 		selectedEventDateFrom = '',
 		selectedEventDateTo = '',
@@ -48,7 +47,7 @@
 		return options.filter((option) => selectedValueSet.has(option.value));
 	}
 
-	const normalizedSelectedCollections = $derived(normalizeArrayValues(selectedCollections));
+	const normalizedSelectedOwnerIds = $derived(normalizeArrayValues(selectedOwnerIds));
 	const normalizedSelectedEventTypes = $derived(normalizeArrayValues(selectedEventTypes));
 	const normalizedSelectedActorIds = $derived(normalizeArrayValues(selectedActorIds));
 	const normalizedSelectedActorRoleFilters = $derived(
@@ -57,17 +56,17 @@
 	const selectedFromValue = $derived(String(selectedEventDateFrom ?? '').trim());
 	const selectedToValue = $derived(String(selectedEventDateTo ?? '').trim());
 
-	let isCollectionModalOpen = $state(false);
+	let isOwnerModalOpen = $state(false);
 	let isEventTypeModalOpen = $state(false);
 	let isActorModalOpen = $state(false);
 	let isDateModalOpen = $state(false);
 
-	const collectionOptions = $derived(
-		collections
-			.map((collection) => ({
-				value: collection,
-				label: collection,
-				count: Number(collectionFacetCounts?.[collection] ?? 0)
+	const ownerOptions = $derived(
+		ownerFacetItems
+			.map((ownerFacet) => ({
+				value: ownerFacet.id,
+				label: ownerFacet.name,
+				count: Number(ownerFacet.totalCount ?? 0)
 			}))
 			.sort(compareFacetRows)
 	);
@@ -101,9 +100,7 @@
 	});
 
 	const actorFacetById = $derived(new Map(actorFacetItems.map((actorFacet) => [actorFacet.id, actorFacet])));
-	const selectedCollectionRows = $derived(
-		getSelectedOptionRows(collectionOptions, normalizedSelectedCollections)
-	);
+	const selectedOwnerRows = $derived(getSelectedOptionRows(ownerOptions, normalizedSelectedOwnerIds));
 	const selectedEventTypeRows = $derived(
 		getSelectedOptionRows(eventTypeOptions, normalizedSelectedEventTypes)
 	);
@@ -161,7 +158,7 @@
 
 	function updateFilters(nextValues = {}) {
 		onFiltersChange({
-			collections: normalizedSelectedCollections,
+			ownerIds: normalizedSelectedOwnerIds,
 			eventTypes: normalizedSelectedEventTypes,
 			eventDateFrom: selectedFromValue,
 			eventDateTo: selectedToValue,
@@ -173,8 +170,8 @@
 		});
 	}
 
-	function clearCollectionFilter() {
-		updateFilters({ collections: [] });
+	function clearOwnerFilter() {
+		updateFilters({ ownerIds: [] });
 	}
 
 	function clearEventTypeFilter() {
@@ -189,10 +186,10 @@
 		updateFilters({ eventDateFrom: '', eventDateTo: '' });
 	}
 
-	function removeSelectedCollection(value) {
+	function removeSelectedOwner(value) {
 		const normalizedValue = String(value ?? '').trim();
 		updateFilters({
-			collections: normalizedSelectedCollections.filter((entry) => entry !== normalizedValue)
+			ownerIds: normalizedSelectedOwnerIds.filter((entry) => entry !== normalizedValue)
 		});
 	}
 
@@ -230,54 +227,54 @@
 			{/key}
 
 			<div class="row g-2 align-items-start">
-			<div class="col-12 col-md-6 col-lg-3">
-				<ProjectFilterField label="Object collection" onOpen={() => (isCollectionModalOpen = true)}>
-					{#if selectedCollectionRows.length === 0}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{:else}
-						{#each selectedCollectionRows as row (row.value)}
-							<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedCollection(row.value)} />
-						{/each}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{/if}
-				</ProjectFilterField>
-			</div>
+				<div class="col-12 col-md-6 col-lg-3">
+					<ProjectFilterField label="Owner" onOpen={() => (isOwnerModalOpen = true)}>
+						{#if selectedOwnerRows.length === 0}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{:else}
+							{#each selectedOwnerRows as row (row.value)}
+								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedOwner(row.value)} />
+							{/each}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
 
-			<div class="col-12 col-md-6 col-lg-3">
-				<ProjectFilterField label="Event type" onOpen={() => (isEventTypeModalOpen = true)}>
-					{#if selectedEventTypeRows.length === 0}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{:else}
-						{#each selectedEventTypeRows as row (row.value)}
-							<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedEventType(row.value)} />
-						{/each}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{/if}
-				</ProjectFilterField>
-			</div>
+				<div class="col-12 col-md-6 col-lg-3">
+					<ProjectFilterField label="Event type" onOpen={() => (isEventTypeModalOpen = true)}>
+						{#if selectedEventTypeRows.length === 0}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{:else}
+							{#each selectedEventTypeRows as row (row.value)}
+								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedEventType(row.value)} />
+							{/each}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
 
-			<div class="col-12 col-md-6 col-lg-3">
-				<ProjectFilterField label="Event dates" onOpen={() => (isDateModalOpen = true)}>
-					{#if dateFilterSummary}
-						<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
-					{:else}
-						<span class="small fw-semibold text-primary">+ add date range</span>
-					{/if}
-				</ProjectFilterField>
-			</div>
+				<div class="col-12 col-md-6 col-lg-3">
+					<ProjectFilterField label="Event dates" onOpen={() => (isDateModalOpen = true)}>
+						{#if dateFilterSummary}
+							<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
+						{:else}
+							<span class="small fw-semibold text-primary">+ add date range</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
 
-			<div class="col-12 col-md-6 col-lg-3">
-				<ProjectFilterField label="Actor" onOpen={() => (isActorModalOpen = true)}>
-					{#if selectedActorFilterRows.length === 0}
+				<div class="col-12 col-md-6 col-lg-3">
+					<ProjectFilterField label="Actor" onOpen={() => (isActorModalOpen = true)}>
+						{#if selectedActorFilterRows.length === 0}
 						<span class="small fw-semibold text-primary">+ add filter</span>
 					{:else}
-						{#each selectedActorFilterRows as row (row.key)}
-							<ProjectFilterSelectedRow
-								text={row.text}
-								onRemove={row.type === 'actor'
-									? () => removeSelectedActor(row.removeValue)
-									: () => removeSelectedActorRole(row.removeValue)}
-							/>
+							{#each selectedActorFilterRows as row (row.key)}
+								<ProjectFilterSelectedRow
+									text={row.text}
+									onRemove={row.type === 'actor'
+										? () => removeSelectedActor(row.removeValue)
+										: () => removeSelectedActorRole(row.removeValue)}
+								/>
 						{/each}
 						<span class="small fw-semibold text-primary">+ add filter</span>
 					{/if}
@@ -289,14 +286,14 @@
 </section>
 
 <ProjectFilterMultiSelectModal
-	bind:isOpen={isCollectionModalOpen}
-	title="Collection Filter"
-	searchPlaceholder="Search collections"
-	emptyMessage="No collections match this search."
-	options={collectionOptions}
-	selectedValues={normalizedSelectedCollections}
-	onApply={(values) => updateFilters({ collections: values })}
-	onClear={clearCollectionFilter}
+	bind:isOpen={isOwnerModalOpen}
+	title="Owner Filter"
+	searchPlaceholder="Search owners"
+	emptyMessage="No owners match this search."
+	options={ownerOptions}
+	selectedValues={normalizedSelectedOwnerIds}
+	onApply={(values) => updateFilters({ ownerIds: values })}
+	onClear={clearOwnerFilter}
 />
 
 <ProjectFilterMultiSelectModal

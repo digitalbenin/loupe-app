@@ -25,7 +25,7 @@
 
 	function handleFiltersChange(filters = {}) {
 		const nextUrl = new URL(page.url);
-		const collections = normalizeArrayValues(filters.collections ?? data.selectedCollections);
+		const ownerIds = normalizeArrayValues(filters.ownerIds ?? data.selectedOwnerIds);
 		const eventTypes = normalizeArrayValues(filters.eventTypes ?? data.selectedEventTypes);
 		const eventDateFrom = String(filters.eventDateFrom ?? data.selectedEventDateFrom ?? '').trim();
 		const eventDateTo = String(filters.eventDateTo ?? data.selectedEventDateTo ?? '').trim();
@@ -34,9 +34,9 @@
 		const searchFields = normalizeOrderedValues(filters.searchFields ?? data.selectedSearchFields);
 		const searchTerms = normalizeOrderedValues(filters.searchTerms ?? data.selectedSearchTerms);
 
-		nextUrl.searchParams.delete('collection');
-		for (const collection of collections) {
-			nextUrl.searchParams.append('collection', collection);
+		nextUrl.searchParams.delete('ownerId');
+		for (const ownerId of ownerIds) {
+			nextUrl.searchParams.append('ownerId', ownerId);
 		}
 
 		nextUrl.searchParams.delete('eventType');
@@ -94,22 +94,16 @@
 	<title>{data.project.title} - Object Event Map</title>
 </svelte:head>
 
-
-{#if data.collectionsError}
-	<div class="alert alert-danger">{data.collectionsError}</div>
-{/if}
-
 {#if data.facetsError}
 	<div class="alert alert-danger">{data.facetsError}</div>
 {/if}
 
 <div class="d-flex flex-column gap-3">
 	<ProjectObjectsFilterBar
-		collections={data.collections}
-		collectionFacetCounts={data.collectionFacetCounts}
+		ownerFacetItems={data.ownerFacetItems}
 		eventTypeFacetCounts={data.eventTypeFacetCounts}
 		actorFacetItems={data.actorFacetItems}
-		selectedCollections={data.selectedCollections}
+		selectedOwnerIds={data.selectedOwnerIds}
 		selectedEventTypes={data.selectedEventTypes}
 		selectedEventDateFrom={data.selectedEventDateFrom}
 		selectedEventDateTo={data.selectedEventDateTo}

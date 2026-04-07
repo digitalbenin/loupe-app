@@ -190,7 +190,6 @@ function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 		return {
 			...commonFields,
 			title: record.title,
-			collection: normalizeOptionalValue(record.collection),
 			inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
 			link: normalizeOptionalValue(record.link),
 			metadata: record.metadata ?? {},

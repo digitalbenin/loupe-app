@@ -7,7 +7,6 @@ import {
 	deleteRecord,
 	getRelatedRecords,
 	getRecentItemsPerEntity,
-	listProjectObjectCollections,
 	listProjectObjectsWithEvents,
 	getProjectObjectFilterFacets
 } from '$lib/db/queries.js';
@@ -44,10 +43,6 @@ export function getProjectRelations(projectId) {
 
 export function getProjectRecentItems(projectId, limit = 5) {
 	return wrapDbCall(async () => getRecentItemsPerEntity(projectId, limit));
-}
-
-export function getProjectCollections(projectId) {
-	return wrapDbCall(async () => listProjectObjectCollections(projectId));
 }
 
 export function getProjectObjectsWithEvents(projectId, options = {}) {

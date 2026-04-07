@@ -19,11 +19,10 @@
 
 	const SELECT_COLUMN_WIDTH = '3rem';
 	const COUNT_COLUMN_WIDTH = '5rem';
-	const COLLECTION_COLUMN_WIDTH = '16rem';
 	const INVENTORY_COLUMN_WIDTH = '8rem';
 	const UPDATED_AT_COLUMN_WIDTH = '10rem';
 	const ACTIONS_COLUMN_WIDTH = '6.75rem';
-	const TITLE_COLUMN_WIDTH = `calc(100% - ${SELECT_COLUMN_WIDTH} - ${COUNT_COLUMN_WIDTH} - ${COLLECTION_COLUMN_WIDTH} - ${INVENTORY_COLUMN_WIDTH} - ${UPDATED_AT_COLUMN_WIDTH} - ${ACTIONS_COLUMN_WIDTH})`;
+	const TITLE_COLUMN_WIDTH = `calc(100% - ${SELECT_COLUMN_WIDTH} - ${COUNT_COLUMN_WIDTH} - ${INVENTORY_COLUMN_WIDTH} - ${UPDATED_AT_COLUMN_WIDTH} - ${ACTIONS_COLUMN_WIDTH})`;
 
 	function isSelected(recordId) {
 		return selectedIds.includes(recordId);
@@ -35,7 +34,6 @@
 		<col style={`width: ${SELECT_COLUMN_WIDTH};`} />
 		<col style={`width: ${TITLE_COLUMN_WIDTH};`} />
 		<col style={`width: ${COUNT_COLUMN_WIDTH};`} />
-		<col style={`width: ${COLLECTION_COLUMN_WIDTH};`} />
 		<col style={`width: ${INVENTORY_COLUMN_WIDTH};`} />
 		<col style={`width: ${UPDATED_AT_COLUMN_WIDTH};`} />
 		<col style={`width: ${ACTIONS_COLUMN_WIDTH};`} />
@@ -54,7 +52,6 @@
 			</th>
 			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('title')}</th>
 			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('linkedEventsCount')}</th>
-			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('collection')}</th>
 			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('inventoryNumber')}</th>
 			<th scope="col" class="text-start text-wrap lh-sm">{labelFor('updatedAt')}</th>
 			<th scope="col" class="text-start text-wrap lh-sm">Actions</th>
@@ -90,7 +87,6 @@
 					</div>
 				</td>
 				<td class="align-middle">{formatValue(record.linkedEventsCount, 'linkedEventsCount')}</td>
-				<td class="align-middle text-break">{formatValue(record.collection, 'collection')}</td>
 				<td class="align-middle text-break">{formatValue(record.inventoryNumber, 'inventoryNumber')}</td>
 				<td class="align-middle text-break">{formatValue(record.updatedAt, 'updatedAt')}</td>
 				<td class="align-middle">
