@@ -8,7 +8,8 @@ import {
 	getRelatedRecords,
 	getRecentItemsPerEntity,
 	listProjectObjectsWithEvents,
-	getProjectObjectFilterFacets
+	getProjectObjectFilterFacets,
+	getProjectContextOptions as getProjectContextOptionsQuery
 } from '$lib/db/queries.js';
 
 import { wrapDbCall } from './db-utils.js';
@@ -51,4 +52,8 @@ export function getProjectObjectsWithEvents(projectId, options = {}) {
 
 export function getProjectFilterFacets(projectId, options = {}) {
 	return wrapDbCall(async () => getProjectObjectFilterFacets(projectId, options));
+}
+
+export function getProjectContextOptions(projectId) {
+	return wrapDbCall(async () => getProjectContextOptionsQuery(projectId));
 }

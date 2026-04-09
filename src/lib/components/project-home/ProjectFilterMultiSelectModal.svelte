@@ -91,7 +91,9 @@
 							onclick={() => (draftSelectedValues = toggleArrayValue(draftSelectedValues, option.value))}
 						>
 							<span class="text-black">{option.label}</span>
-							<span class="badge text-bg-light text-dark border">{option.count}</span>
+							{#if Number.isFinite(Number(option.count))}
+								<span class="badge text-bg-light text-dark border">{option.count}</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -105,3 +107,10 @@
 		<BaseButton class="btn btn-primary btn-sm" text="Apply" onClick={handleApply} />
 	{/snippet}
 </BaseModal>
+
+<style>
+	.btn.bg-transparent:hover,
+	.btn.bg-transparent:focus-visible {
+		background-color: var(--bs-light) !important;
+	}
+</style>

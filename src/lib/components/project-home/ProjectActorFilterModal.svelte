@@ -133,15 +133,15 @@
 
 <BaseModal bind:isOpen size="lg">
 	{#snippet header()}
-		Actor Filter
+		Event Actors Filter
 	{/snippet}
 
 	{#snippet body()}
 		<div class="d-flex flex-column gap-2">
-			<input type="text" class="form-control" placeholder="Search actors" bind:value={actorSearchTerm} />
+			<input type="text" class="form-control" placeholder="Search event actors" bind:value={actorSearchTerm} />
 
 			{#if actorOptions.length === 0}
-				<div class="small text-body-secondary">No actors match this search.</div>
+				<div class="small text-body-secondary">No event actors match this search.</div>
 			{:else}
 				<div class="d-flex flex-column gap-2" style="max-height: 50vh; overflow: auto;">
 					{#each actorOptions as actorFacet (actorFacet.id)}
@@ -188,6 +188,11 @@
 			background-color 0.15s ease,
 			border-color 0.15s ease,
 			color 0.15s ease;
+	}
+
+	.btn.bg-transparent:hover,
+	.btn.bg-transparent:focus-visible {
+		background-color: var(--bs-light) !important;
 	}
 
 	.actor-role-button[aria-pressed='false']:hover,

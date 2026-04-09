@@ -860,6 +860,7 @@ function groupRelationsByObjectId(relationRows, objectIds) {
 }
 
 export async function listProjectObjectsWithEvents(projectId, options = {}) {
+	const objectIdFilters = normalizeStringArray(options.objectIds ?? options.objectId);
 	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
@@ -874,9 +875,20 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 	const allObjectIds = new Set(objectRows.map((row) => row.id));
 	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
 
-	const filteredObjects = ownerIdFilters.length > 0
-		? objectRows.filter((row) => ownerIdFilters.includes(String(row.ownerId ?? '').trim()))
-		: objectRows;
+	const filteredObjects = objectRows.filter((row) => {
+		const objectId = String(row.id ?? '').trim();
+		const ownerId = String(row.ownerId ?? '').trim();
+
+		if (objectIdFilters.length > 0 && !objectIdFilters.includes(objectId)) {
+			return false;
+		}
+
+		if (ownerIdFilters.length > 0 && !ownerIdFilters.includes(ownerId)) {
+			return false;
+		}
+
+		return true;
+	});
 	const eventFilters = {
 		eventTypes: eventTypeFilters,
 		eventDateFrom,
@@ -926,6 +938,7 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 }
 
 export async function getProjectObjectFilterFacets(projectId, options = {}) {
+	const objectIdFilters = normalizeStringArray(options.objectIds ?? options.objectId);
 	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
@@ -972,6 +985,14 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 		return expectedOwnerIds.includes(String(objectRow.ownerId ?? '').trim());
 	}
 
+	function objectPassesObjectSelection(objectRow) {
+		if (objectIdFilters.length === 0) {
+			return true;
+		}
+
+		return objectIdFilters.includes(String(objectRow.id ?? '').trim());
+	}
+
 	function objectPassesSearch(objectRow) {
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 		return objectMatchesSearchRows(objectRow, relations, searchRows);
@@ -990,6 +1011,10 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	}
 
 	for (const objectRow of objectRows) {
+		if (!objectPassesObjectSelection(objectRow)) {
+			continue;
+		}
+
 		const relations = relationsByObjectId.get(objectRow.id) ?? [];
 
 		if (objectPassesSearch(objectRow) && objectPassesRelation(objectRow) && objectPassesOwner(objectRow, [])) {

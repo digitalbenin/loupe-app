@@ -1,4 +1,5 @@
 import {
+	getProjectContextOptions,
 	getProjectFilterFacets,
 	getProjectObjectsWithEvents
 } from '$lib/utils/projects.js';
@@ -13,6 +14,7 @@ function normalizeOrderedQueryValues(values) {
 }
 
 export async function load({ params, url }) {
+	const selectedObjectIds = normalizeQueryValues(url.searchParams.getAll('objectId'));
 	const selectedOwnerIds = normalizeQueryValues(url.searchParams.getAll('ownerId'));
 	const selectedEventTypes = normalizeQueryValues(url.searchParams.getAll('eventType'));
 	const selectedEventDateFrom = String(url.searchParams.get('eventDateFrom') ?? '').trim();
@@ -21,8 +23,9 @@ export async function load({ params, url }) {
 	const selectedActorRoleFilters = normalizeObjectEventActorRoleFilters(url.searchParams.getAll('actorRole'));
 	const selectedSearchFields = normalizeOrderedQueryValues(url.searchParams.getAll('searchField'));
 	const selectedSearchTerms = normalizeOrderedQueryValues(url.searchParams.getAll('searchTerm'));
-	const [objectsWithEventsResult, facetsResult] = await Promise.all([
+	const [objectsWithEventsResult, facetsResult, contextOptionsResult] = await Promise.all([
 		getProjectObjectsWithEvents(params.projectId, {
+			objectIds: selectedObjectIds,
 			ownerIds: selectedOwnerIds,
 			eventTypes: selectedEventTypes,
 			eventDateFrom: selectedEventDateFrom,
@@ -33,6 +36,7 @@ export async function load({ params, url }) {
 			searchTerms: selectedSearchTerms
 		}),
 		getProjectFilterFacets(params.projectId, {
+			objectIds: selectedObjectIds,
 			ownerIds: selectedOwnerIds,
 			eventTypes: selectedEventTypes,
 			eventDateFrom: selectedEventDateFrom,
@@ -41,17 +45,21 @@ export async function load({ params, url }) {
 			actorRoles: selectedActorRoleFilters,
 			searchFields: selectedSearchFields,
 			searchTerms: selectedSearchTerms
-		})
+		}),
+		getProjectContextOptions(params.projectId)
 	]);
 
 	return {
 		projectId: params.projectId,
 		objectsWithEvents: objectsWithEventsResult.data ?? [],
 		objectsWithEventsError: objectsWithEventsResult.error,
+		objectOptions: contextOptionsResult.data?.objects ?? [],
+		objectOptionsError: contextOptionsResult.error,
 		ownerFacetItems: facetsResult.data?.ownerFacetItems ?? [],
 		eventTypeFacetCounts: facetsResult.data?.eventTypeFacetCounts ?? {},
 		actorFacetItems: facetsResult.data?.actorFacetItems ?? [],
 		facetsError: facetsResult.error,
+		selectedObjectIds,
 		selectedOwnerIds,
 		selectedEventTypes,
 		selectedEventDateFrom,

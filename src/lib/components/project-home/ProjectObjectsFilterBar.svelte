@@ -12,9 +12,11 @@
 	import ProjectHomeSearchFilters from './ProjectHomeSearchFilters.svelte';
 
 	let {
+		objectOptions = [],
 		ownerFacetItems = [],
 		eventTypeFacetCounts = {},
 		actorFacetItems = [],
+		selectedObjectIds = [],
 		selectedOwnerIds = [],
 		selectedEventTypes = [],
 		selectedEventDateFrom = '',
@@ -47,6 +49,7 @@
 		return options.filter((option) => selectedValueSet.has(option.value));
 	}
 
+	const normalizedSelectedObjectIds = $derived(normalizeArrayValues(selectedObjectIds));
 	const normalizedSelectedOwnerIds = $derived(normalizeArrayValues(selectedOwnerIds));
 	const normalizedSelectedEventTypes = $derived(normalizeArrayValues(selectedEventTypes));
 	const normalizedSelectedActorIds = $derived(normalizeArrayValues(selectedActorIds));
@@ -56,10 +59,20 @@
 	const selectedFromValue = $derived(String(selectedEventDateFrom ?? '').trim());
 	const selectedToValue = $derived(String(selectedEventDateTo ?? '').trim());
 
+	let isObjectModalOpen = $state(false);
 	let isOwnerModalOpen = $state(false);
 	let isEventTypeModalOpen = $state(false);
 	let isActorModalOpen = $state(false);
 	let isDateModalOpen = $state(false);
+
+	const normalizedObjectOptions = $derived(
+		objectOptions
+			.map((option) => ({
+				value: String(option.value ?? '').trim(),
+				label: String(option.label ?? option.value ?? '').trim()
+			}))
+			.filter((option) => option.value && option.label)
+	);
 
 	const ownerOptions = $derived(
 		ownerFacetItems
@@ -70,6 +83,7 @@
 			}))
 			.sort(compareFacetRows)
 	);
+	const selectedObjectRows = $derived(getSelectedOptionRows(normalizedObjectOptions, normalizedSelectedObjectIds));
 
 	const eventTypeOptions = $derived.by(() => {
 		const labelByValue = new Map(
@@ -158,6 +172,7 @@
 
 	function updateFilters(nextValues = {}) {
 		onFiltersChange({
+			objectIds: normalizedSelectedObjectIds,
 			ownerIds: normalizedSelectedOwnerIds,
 			eventTypes: normalizedSelectedEventTypes,
 			eventDateFrom: selectedFromValue,
@@ -168,6 +183,10 @@
 			searchTerms: selectedSearchTerms,
 			...nextValues
 		});
+	}
+
+	function clearObjectFilter() {
+		updateFilters({ objectIds: [] });
 	}
 
 	function clearOwnerFilter() {
@@ -190,6 +209,13 @@
 		const normalizedValue = String(value ?? '').trim();
 		updateFilters({
 			ownerIds: normalizedSelectedOwnerIds.filter((entry) => entry !== normalizedValue)
+		});
+	}
+
+	function removeSelectedObject(value) {
+		const normalizedValue = String(value ?? '').trim();
+		updateFilters({
+			objectIds: normalizedSelectedObjectIds.filter((entry) => entry !== normalizedValue)
 		});
 	}
 
@@ -227,20 +253,7 @@
 			{/key}
 
 			<div class="row g-2 align-items-start">
-				<div class="col-12 col-md-6 col-lg-3">
-					<ProjectFilterField label="Owner" onOpen={() => (isOwnerModalOpen = true)}>
-						{#if selectedOwnerRows.length === 0}
-							<span class="small fw-semibold text-primary">+ add filter</span>
-						{:else}
-							{#each selectedOwnerRows as row (row.value)}
-								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedOwner(row.value)} />
-							{/each}
-							<span class="small fw-semibold text-primary">+ add filter</span>
-						{/if}
-					</ProjectFilterField>
-				</div>
-
-				<div class="col-12 col-md-6 col-lg-3">
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event type" onOpen={() => (isEventTypeModalOpen = true)}>
 						{#if selectedEventTypeRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -253,7 +266,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-lg-3">
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event dates" onOpen={() => (isDateModalOpen = true)}>
 						{#if dateFilterSummary}
 							<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
@@ -263,11 +276,11 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-lg-3">
-					<ProjectFilterField label="Actor" onOpen={() => (isActorModalOpen = true)}>
+				<div class="col-12 col-md-6 col-xl">
+					<ProjectFilterField label="Event actors" onOpen={() => (isActorModalOpen = true)}>
 						{#if selectedActorFilterRows.length === 0}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{:else}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{:else}
 							{#each selectedActorFilterRows as row (row.key)}
 								<ProjectFilterSelectedRow
 									text={row.text}
@@ -275,21 +288,58 @@
 										? () => removeSelectedActor(row.removeValue)
 										: () => removeSelectedActorRole(row.removeValue)}
 								/>
-						{/each}
-						<span class="small fw-semibold text-primary">+ add filter</span>
-					{/if}
-				</ProjectFilterField>
-			</div>
+							{/each}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
+
+				<div class="col-12 col-md-6 col-xl">
+					<ProjectFilterField label="Objects" onOpen={() => (isObjectModalOpen = true)}>
+						{#if selectedObjectRows.length === 0}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{:else}
+							{#each selectedObjectRows as row (row.value)}
+								<ProjectFilterSelectedRow text={row.label} onRemove={() => removeSelectedObject(row.value)} />
+							{/each}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
+
+				<div class="col-12 col-md-6 col-xl">
+					<ProjectFilterField label="Object ownership" onOpen={() => (isOwnerModalOpen = true)}>
+						{#if selectedOwnerRows.length === 0}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{:else}
+							{#each selectedOwnerRows as row (row.value)}
+								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedOwner(row.value)} />
+							{/each}
+							<span class="small fw-semibold text-primary">+ add filter</span>
+						{/if}
+					</ProjectFilterField>
+				</div>
 			</div>
 		</div>
 	</div>
 </section>
 
 <ProjectFilterMultiSelectModal
+	bind:isOpen={isObjectModalOpen}
+	title="Objects Filter"
+	searchPlaceholder="Search objects"
+	emptyMessage="No objects match this search."
+	options={normalizedObjectOptions}
+	selectedValues={normalizedSelectedObjectIds}
+	onApply={(values) => updateFilters({ objectIds: values })}
+	onClear={clearObjectFilter}
+/>
+
+<ProjectFilterMultiSelectModal
 	bind:isOpen={isOwnerModalOpen}
-	title="Owner Filter"
-	searchPlaceholder="Search owners"
-	emptyMessage="No owners match this search."
+	title="Object Ownership Filter"
+	searchPlaceholder="Search object ownership"
+	emptyMessage="No object ownership values match this search."
 	options={ownerOptions}
 	selectedValues={normalizedSelectedOwnerIds}
 	onApply={(values) => updateFilters({ ownerIds: values })}
