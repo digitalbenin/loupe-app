@@ -10,7 +10,12 @@
 	import LinkedEventsRelatedCard from './LinkedEventsRelatedCard.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/entities/actions.js';
-	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
+	import {
+		getEventDateLabel,
+		getEventDatePhrase,
+		getEventIntro,
+		getLocationPhrase
+	} from '$lib/utils/event-sentences.js';
 
 	let { linkedEvents = [], linkedDataError = '', sourceId, projectId, selectOptions, entityType } = $props();
 
@@ -41,86 +46,6 @@
 
 	function getEventTypeLabel(value) {
 		return value ? (EVENT_TYPE_LABELS[value] ?? value) : '—';
-	}
-
-	function getEventDateLabel(value) {
-		if (!value) {
-			return '—';
-		}
-
-		return formatEdtfValueForDisplay(value);
-	}
-
-	function getEventDatePhrase(value) {
-		const label = getEventDateLabel(value);
-
-		return label === '—' ? 'an unknown date' : label;
-	}
-
-	function getLocationPhrase(link) {
-		const start = String(link?.eventLocationStart ?? '').trim();
-		const end = String(link?.eventLocationEnd ?? '').trim();
-
-		if (start && end) {
-			return start === end ? `in ${start}` : `from ${start} to ${end}`;
-		}
-
-		if (start) {
-			return `in ${start}`;
-		}
-
-		if (end) {
-			return `in ${end}`;
-		}
-
-		return 'at an unspecified location';
-	}
-
-	function getEventIntro(type) {
-		const intros = {
-			auction: 'An auction took place',
-			barter: 'A barter took place',
-			bequest: 'The item passed by bequest',
-			'catalogued-for-auction': 'The item was catalogued for auction',
-			celebration: 'A celebration took place',
-			ceremony: 'A ceremony took place',
-			collected: 'The item was collected',
-			collection: 'The item entered a collection',
-			'colonial-exhibition': 'The item appeared in a colonial exhibition',
-			commission: 'The item was commissioned',
-			confiscated: 'The item was confiscated',
-			damage: 'The item was damaged',
-			destroyed: 'The item was destroyed',
-			donation: 'The item was donated',
-			endowment: 'The item became part of an endowment',
-			exchange: 'An exchange took place',
-			exhibition: 'The item was exhibited',
-			fair: 'The item was shown at a fair',
-			'field-collected': 'The item was collected in the field',
-			gift: 'The item was given as a gift',
-			inheritance: 'The item passed by inheritance',
-			loan: 'The item was loaned',
-			'long-term-loan': 'The item was placed on long-term loan',
-			looted: 'The item was looted',
-			lost: 'The item was lost',
-			masquerade: 'The item was used in a masquerade',
-			production: 'The item was produced',
-			'promised-gift': 'The item was promised as a gift',
-			purchase: 'The item was purchased',
-			rental: 'The item was rented',
-			recovered: 'The item was recovered',
-			rehoused: 'The item was rehoused',
-			restitution: 'The item was restituted',
-			'return-of-loan': 'The item was returned from loan',
-			'sacred-use': 'The item was used in a sacred context',
-			sale: 'The item was sold',
-			sequestered: 'The item was sequestered',
-			stolen: 'The item was stolen',
-			transfer: 'The item was transferred',
-			unknown: 'This event records an unspecified occurrence'
-		};
-
-		return intros[type] ?? `${getEventTypeLabel(type)} is documented here`;
 	}
 
 	function getDisplayedLinkedEvents() {
@@ -296,7 +221,7 @@
 								eventType={link.eventType}
 								eventIntro={getEventIntro(link.eventType)}
 								eventDatePhrase={getEventDatePhrase(link.eventDateEdtf)}
-								locationPhrase={getLocationPhrase(link)}
+								locationPhrase={getLocationPhrase(link.eventLocationStart, link.eventLocationEnd)}
 								{eventDateLabel}
 								eventTypeLabel={getEventTypeLabel(link.eventType)}
 							/>
