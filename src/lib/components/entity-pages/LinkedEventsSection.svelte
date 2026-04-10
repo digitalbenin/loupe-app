@@ -66,11 +66,11 @@
 		}
 
 		if (start) {
-			return `from ${start}`;
+			return `in ${start}`;
 		}
 
 		if (end) {
-			return `to ${end}`;
+			return `in ${end}`;
 		}
 
 		return 'at an unspecified location';
@@ -121,10 +121,6 @@
 		};
 
 		return intros[type] ?? `${getEventTypeLabel(type)} is documented here`;
-	}
-
-	function getActorGroupLabel(label) {
-		return String(label ?? 'Actors').toLowerCase();
 	}
 
 	function getDisplayedLinkedEvents() {
@@ -297,12 +293,12 @@
 								onToggleDetails={handleDetailsToggle}
 								onEdit={promptEdit}
 								onDelete={promptDelete}
+								eventType={link.eventType}
 								eventIntro={getEventIntro(link.eventType)}
 								eventDatePhrase={getEventDatePhrase(link.eventDateEdtf)}
 								locationPhrase={getLocationPhrase(link)}
 								{eventDateLabel}
 								eventTypeLabel={getEventTypeLabel(link.eventType)}
-								actorGroupLabel={getActorGroupLabel}
 							/>
 						{/if}
 

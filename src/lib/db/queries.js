@@ -859,7 +859,7 @@ function groupRelationsByObjectId(relationRows, objectIds) {
 	return grouped;
 }
 
-export async function listProjectObjectsWithEvents(projectId, options = {}) {
+async function buildProjectObjectsWithEvents(projectId, options = {}) {
 	const objectIdFilters = normalizeStringArray(options.objectIds ?? options.objectId);
 	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
@@ -935,6 +935,28 @@ export async function listProjectObjectsWithEvents(projectId, options = {}) {
 	}));
 
 	return objectsWithEvents;
+}
+
+export async function listProjectObjectsWithEvents(projectId, options = {}) {
+	return buildProjectObjectsWithEvents(projectId, options);
+}
+
+export async function listProjectObjectsWithEventsPage(projectId, options = {}) {
+	const allObjects = await buildProjectObjectsWithEvents(projectId, options);
+	const pagination = normalizePaginationOptions(options) ?? {
+		page: 1,
+		pageSize: 100,
+		offset: 0
+	};
+	const items = allObjects.slice(pagination.offset, pagination.offset + pagination.pageSize);
+
+	return {
+		items,
+		totalCount: allObjects.length,
+		page: pagination.page,
+		pageSize: pagination.pageSize,
+		hasMore: pagination.offset + items.length < allObjects.length
+	};
 }
 
 export async function getProjectObjectFilterFacets(projectId, options = {}) {

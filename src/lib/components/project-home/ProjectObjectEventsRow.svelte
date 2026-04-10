@@ -34,6 +34,9 @@
 					eventType={linkedEvent.eventType}
 					eventTitle={linkedEvent.eventTitle}
 					eventDateEdtf={linkedEvent.eventDateEdtf}
+					eventLocationStart={linkedEvent.eventLocationStart}
+					eventLocationEnd={linkedEvent.eventLocationEnd}
+					actorGroups={linkedEvent.actorGroups}
 				/>
 			{/each}
 		</div>

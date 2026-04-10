@@ -5,6 +5,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
 	import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
+	import { isImageMediaEntry, isPdfMediaEntry } from '$lib/utils/assets.js';
 
 	let { data } = $props();
 
@@ -12,13 +13,11 @@
 	const thumbnailEntities = new Set(['objects', 'references']);
 
 	function hasImageMedia(media) {
-		return Array.isArray(media)
-			&& media.some((path) => /\.(avif|png|jpe?g|gif|webp)$/i.test(String(path ?? '')));
+		return Array.isArray(media) && media.some((path) => isImageMediaEntry(path));
 	}
 
 	function hasPdfMedia(media) {
-		return Array.isArray(media)
-			&& media.some((path) => /\.pdf$/i.test(String(path ?? '')));
+		return Array.isArray(media) && media.some((path) => isPdfMediaEntry(path));
 	}
 
 	function shouldShowThumbnail(entity, item) {

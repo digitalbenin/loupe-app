@@ -1,6 +1,14 @@
 <script>
 	import { onDestroy, onMount } from 'svelte';
-	import { getThumbnailAssetPath, readAssetIfExists } from '$lib/utils/assets.js';
+	import {
+		getMediaExtension,
+		getMediaUrl,
+		getThumbnailAssetPath,
+		isImageMediaEntry,
+		isPdfMediaEntry,
+		isRemoteMedia,
+		readAssetIfExists
+	} from '$lib/utils/assets.js';
 
 	let { media = [], size = 40 } = $props();
 
@@ -16,35 +24,38 @@
 		return 'bi bi-image text-body-secondary opacity-25';
 	}
 
-	function isImagePath(path) {
-		return /\.(avif|png|jpe?g|gif|webp)$/i.test(String(path ?? ''));
-	}
-
 	onMount(async () => {
 		const firstAsset = Array.isArray(media) ? media[0] : null;
+		const firstAssetUrl = getMediaUrl(firstAsset);
 
-		if (!firstAsset) {
+		if (!firstAssetUrl) {
 			return;
 		}
 
-		if (/\.pdf$/i.test(firstAsset)) {
+		if (isPdfMediaEntry(firstAsset)) {
 			isPdf = true;
 			return;
 		}
 
-		if (!isImagePath(firstAsset)) {
+		if (!isImageMediaEntry(firstAsset)) {
+			return;
+		}
+
+		if (isRemoteMedia(firstAsset)) {
+			previewUrl = firstAssetUrl;
+			isImage = true;
 			return;
 		}
 
 		const thumbnailPath = getThumbnailAssetPath(firstAsset);
 		const thumbnailBuffer = thumbnailPath ? await readAssetIfExists(thumbnailPath) : null;
-		const assetBuffer = thumbnailBuffer ?? (await readAssetIfExists(firstAsset));
+		const assetBuffer = thumbnailBuffer ?? (await readAssetIfExists(firstAssetUrl));
 
 		if (!assetBuffer) {
 			return;
 		}
 
-		const extension = firstAsset.split('.').pop().toLowerCase();
+		const extension = getMediaExtension(firstAsset);
 		const mime = thumbnailBuffer
 			? 'image/avif'
 			: `image/${extension === 'jpg' ? 'jpeg' : extension}`;
@@ -53,7 +64,7 @@
 	});
 
 	onDestroy(() => {
-		if (previewUrl) {
+		if (previewUrl?.startsWith('blob:')) {
 			URL.revokeObjectURL(previewUrl);
 		}
 	});

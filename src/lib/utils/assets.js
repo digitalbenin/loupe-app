@@ -6,6 +6,26 @@ import { createWorker } from 'opfs-worker';
 
 let fileSystemPromise;
 
+function isRecord(value) {
+	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isRemoteUrl(value) {
+	return /^https?:\/\//i.test(String(value ?? ''));
+}
+
+function isMissingPathError(error, path) {
+	const message = String(error?.message ?? '');
+	const normalizedPath = String(path ?? '');
+
+	return (
+		error?.name === 'NotFoundError' ||
+		message.includes(`File not found: ${normalizedPath}`) ||
+		message.includes('A requested file or directory could not be found') ||
+		message.includes('The requested file or directory could not be found')
+	);
+}
+
 function getFileSystem() {
 	if (!fileSystemPromise) {
 		fileSystemPromise = createWorker({ root: '/db-provenance-tool' });
@@ -16,6 +36,114 @@ function getFileSystem() {
 
 function getBaseName(name) {
 	return String(name ?? '').split(/[\\/]/).pop() ?? '';
+}
+
+function getMediaPathname(value) {
+	const mediaUrl = getMediaUrl(value).trim();
+
+	if (!mediaUrl) {
+		return '';
+	}
+
+	try {
+		return new URL(mediaUrl, 'https://db-provenance-tool.local').pathname;
+	} catch {
+		return mediaUrl.split(/[?#]/, 1)[0] ?? '';
+	}
+}
+
+export function getMediaUrl(value) {
+	if (typeof value === 'string') {
+		return value;
+	}
+
+	if (isRecord(value) && typeof value.url === 'string') {
+		return value.url;
+	}
+
+	return '';
+}
+
+export function getMediaExtension(value) {
+	const pathname = getMediaPathname(value);
+	const baseName = getBaseName(pathname);
+	return baseName.split('.').pop()?.toLowerCase() ?? '';
+}
+
+export function isImageMediaEntry(value) {
+	return ['avif', 'png', 'jpg', 'jpeg', 'gif', 'webp'].includes(getMediaExtension(value));
+}
+
+export function isPdfMediaEntry(value) {
+	return getMediaExtension(value) === 'pdf';
+}
+
+export function isRemoteMedia(value) {
+	const mediaUrl = getMediaUrl(value);
+
+	if (!mediaUrl) {
+		return false;
+	}
+
+	if (isRecord(value) && 'remote' in value) {
+		return value.remote === true;
+	}
+
+	return isRemoteUrl(mediaUrl);
+}
+
+export function normalizeMediaEntry(value) {
+	const mediaUrl = getMediaUrl(value).trim();
+
+	if (!mediaUrl) {
+		return null;
+	}
+
+	const normalizedEntry = isRecord(value) ? { ...value, url: mediaUrl } : { url: mediaUrl };
+	normalizedEntry.remote = isRemoteMedia(value);
+
+	return normalizedEntry;
+}
+
+export function normalizeMediaEntries(values) {
+	if (!Array.isArray(values)) {
+		return [];
+	}
+
+	return values.map((value) => normalizeMediaEntry(value)).filter(Boolean);
+}
+
+export function createLocalMediaEntries(paths) {
+	return normalizeMediaEntries(
+		(paths ?? []).map((path) => ({
+			url: path,
+			remote: false
+		}))
+	);
+}
+
+export function mergeMediaEntries(...groups) {
+	const merged = [];
+	const seen = new Set();
+
+	for (const group of groups) {
+		for (const entry of normalizeMediaEntries(group)) {
+			const key = `${entry.remote ? 'remote' : 'local'}:${entry.url}`;
+
+			if (seen.has(key)) {
+				continue;
+			}
+
+			seen.add(key);
+			merged.push(entry);
+		}
+	}
+
+	return merged;
+}
+
+export function getExportableMediaEntries(values) {
+	return normalizeMediaEntries(values).filter((entry) => entry.remote === true);
 }
 
 function encodeOriginalFileName(name) {
@@ -104,7 +232,12 @@ function createThumbnailSource(imageData) {
 }
 
 export function getThumbnailAssetPath(path) {
-	const match = String(path ?? '').match(/^(.*\/)(asset-(\d+))(?:__[^/]+)?\.(avif|png|jpe?g|gif|webp)$/i);
+	if (isRemoteMedia(path)) {
+		return null;
+	}
+
+	const mediaUrl = getMediaUrl(path);
+	const match = String(mediaUrl ?? '').match(/^(.*\/)(asset-(\d+))(?:__[^/]+)?\.(avif|png|jpe?g|gif|webp)$/i);
 
 	if (!match) {
 		return null;
@@ -114,15 +247,17 @@ export function getThumbnailAssetPath(path) {
 }
 
 export function getAssetDisplayName(value) {
-	if (!value) {
+	const mediaUrl = getMediaUrl(value);
+
+	if (!mediaUrl) {
 		return '';
 	}
 
-	if (typeof value !== 'string') {
-		return value.name ?? '';
+	if (isRecord(value) && typeof value.name === 'string' && value.name.trim()) {
+		return value.name;
 	}
 
-	const baseName = getBaseName(value);
+	const baseName = getBaseName(getMediaPathname(value));
 	const match = baseName.match(/^asset-\d+__(.+)\.[^.]+$/i);
 
 	if (!match) {
@@ -215,7 +350,7 @@ export async function processAndStoreImages(
 		}
 	}
 
-	return storedPaths;
+	return createLocalMediaEntries(storedPaths);
 }
 
 export async function readAsset(path) {
@@ -233,11 +368,12 @@ export async function readAssetIfExists(path) {
 
 export async function removeProjectAssets(projectId) {
 	const fs = await getFileSystem();
+	const projectPath = `/projects/${projectId}`;
 
 	try {
-		await fs.rm(`/projects/${projectId}`, { recursive: true, force: true });
+		await fs.rm(projectPath, { recursive: true, force: true });
 	} catch (error) {
-		if (error?.message?.includes(`File not found: /projects/${projectId}`)) {
+		if (isMissingPathError(error, projectPath)) {
 			return;
 		}
 
@@ -245,13 +381,19 @@ export async function removeProjectAssets(projectId) {
 	}
 }
 
+export async function ensureProjectAssetsRoot(projectId) {
+	const fs = await getFileSystem();
+	await fs.mkdir(`/projects/${projectId}`, { recursive: true });
+}
+
 export async function removeAllAssets() {
 	const fs = await getFileSystem();
+	const projectsPath = '/projects';
 
 	try {
-		await fs.rm('/projects', { recursive: true, force: true });
+		await fs.rm(projectsPath, { recursive: true, force: true });
 	} catch (error) {
-		if (error?.message?.includes('File not found: /projects')) {
+		if (isMissingPathError(error, projectsPath)) {
 			return;
 		}
 

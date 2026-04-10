@@ -28,6 +28,26 @@ CREATE TABLE IF NOT EXISTS object_events (
 );
 `;
 
+const createIndexesSql = `
+CREATE INDEX IF NOT EXISTS actors_project_id_name_idx ON actors (project_id, name);
+CREATE INDEX IF NOT EXISTS actors_project_id_updated_at_idx ON actors (project_id, updated_at);
+
+CREATE INDEX IF NOT EXISTS objects_project_id_title_idx ON objects (project_id, title);
+CREATE INDEX IF NOT EXISTS objects_project_id_owner_id_idx ON objects (project_id, owner_id);
+CREATE INDEX IF NOT EXISTS objects_project_id_updated_at_idx ON objects (project_id, updated_at);
+
+CREATE INDEX IF NOT EXISTS events_project_id_title_idx ON events (project_id, title);
+CREATE INDEX IF NOT EXISTS events_project_id_type_idx ON events (project_id, type);
+CREATE INDEX IF NOT EXISTS events_project_id_updated_at_idx ON events (project_id, updated_at);
+
+CREATE INDEX IF NOT EXISTS references_project_id_title_idx ON "references" (project_id, title);
+CREATE INDEX IF NOT EXISTS references_project_id_updated_at_idx ON "references" (project_id, updated_at);
+
+CREATE INDEX IF NOT EXISTS object_events_project_id_updated_at_idx ON object_events (project_id, updated_at);
+CREATE INDEX IF NOT EXISTS object_events_project_id_object_id_sort_order_idx ON object_events (project_id, object_id, sort_order);
+CREATE INDEX IF NOT EXISTS object_events_project_id_event_id_idx ON object_events (project_id, event_id);
+`;
+
 const bootstrapSql = `
 CREATE TABLE IF NOT EXISTS projects (
   id uuid PRIMARY KEY,
@@ -312,6 +332,8 @@ async function createClient() {
 		// Ignore if the column is already not null
 	}
 
+	await client.exec(createIndexesSql);
+
 	return client;
 }
 
@@ -338,6 +360,8 @@ export async function resetDatabase() {
 		await client.exec(resetSql);
 		await client.exec(createEventTypeSql);
 		await client.exec(bootstrapSql);
+		await client.exec(createObjectEventsTableSql);
+		await client.exec(createIndexesSql);
 	} finally {
 		if (typeof client.close === 'function') {
 			await client.close();

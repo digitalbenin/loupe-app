@@ -1,4 +1,5 @@
 <script>
+	import { dev } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
@@ -19,7 +20,17 @@
 			label: 'Import media',
 			icon: 'images',
 			path: `/projects/${projectId}/actions/media`
-		}
+		},
+		...(dev
+			? [
+					{
+						key: 'provenance-research-seed',
+						label: 'Seed provenance sample',
+						icon: 'database-add',
+						path: `/projects/${projectId}/actions/provenance-research-seed`
+					}
+				]
+			: [])
 	]);
 
 	function isActiveEntity(entity) {

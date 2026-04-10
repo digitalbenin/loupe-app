@@ -127,25 +127,73 @@ function monthLabel(month) {
 	return MONTH_LABELS[Number(month) - 1] ?? month;
 }
 
+function formatMaskedYearLabel(year) {
+	const normalized = toTrimmedString(year);
+
+	if (/^\d{3}X$/.test(normalized)) {
+		return `${normalized.slice(0, 3)}0s`;
+	}
+
+	if (/^\d{2}XX$/.test(normalized)) {
+		const centuryNumber = Number.parseInt(normalized.slice(0, 2), 10) + 1;
+		const suffix =
+			centuryNumber % 100 >= 11 && centuryNumber % 100 <= 13
+				? 'th'
+				: centuryNumber % 10 === 1
+					? 'st'
+					: centuryNumber % 10 === 2
+						? 'nd'
+						: centuryNumber % 10 === 3
+							? 'rd'
+							: 'th';
+
+		return `${centuryNumber}${suffix} century`;
+	}
+
+	if (/^-\d{3}X$/.test(normalized)) {
+		return `${normalized.slice(1, 4)}0s BCE`;
+	}
+
+	if (/^-\d{2}XX$/.test(normalized)) {
+		const centuryNumber = Number.parseInt(normalized.slice(1, 3), 10);
+		const suffix =
+			centuryNumber % 100 >= 11 && centuryNumber % 100 <= 13
+				? 'th'
+				: centuryNumber % 10 === 1
+					? 'st'
+					: centuryNumber % 10 === 2
+						? 'nd'
+						: centuryNumber % 10 === 3
+							? 'rd'
+							: 'th';
+
+		return `${centuryNumber}${suffix} century BCE`;
+	}
+
+	return normalized;
+}
+
 function formatKnownBound(bound) {
 	if (!bound) {
 		return '';
 	}
 
-	let label = bound.year;
+	let label = formatMaskedYearLabel(bound.year);
 	if (bound.precision === 'month') {
-		label = bound.month === 'XX' ? `${bound.year} (unknown month)` : `${monthLabel(bound.month)} ${bound.year}`;
+		label = bound.month === 'XX'
+			? `${formatMaskedYearLabel(bound.year)} (unknown month)`
+			: `${monthLabel(bound.month)} ${formatMaskedYearLabel(bound.year)}`;
 	}
 
 	if (bound.precision === 'day') {
 		if (bound.month === 'XX' && bound.day === 'XX') {
-			label = `${bound.year} (unknown month and day)`;
+			label = `${formatMaskedYearLabel(bound.year)} (unknown month and day)`;
 		} else if (bound.month === 'XX') {
-			label = `${bound.year} (unknown month)`;
+			label = `${formatMaskedYearLabel(bound.year)} (unknown month)`;
 		} else if (bound.day === 'XX') {
-			label = `${monthLabel(bound.month)} ${bound.year} (unknown day)`;
+			label = `${monthLabel(bound.month)} ${formatMaskedYearLabel(bound.year)} (unknown day)`;
 		} else {
-			label = `${monthLabel(bound.month)} ${Number(bound.day)}, ${bound.year}`;
+			label = `${monthLabel(bound.month)} ${Number(bound.day)}, ${formatMaskedYearLabel(bound.year)}`;
 		}
 	}
 

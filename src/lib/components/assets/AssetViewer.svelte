@@ -1,6 +1,13 @@
 <script>
 	import { onDestroy, onMount } from 'svelte';
-	import { getAssetDisplayName, getThumbnailAssetPath, readAssetIfExists } from '$lib/utils/assets.js';
+	import {
+		getAssetDisplayName,
+		getMediaExtension,
+		getMediaUrl,
+		getThumbnailAssetPath,
+		isRemoteMedia,
+		readAssetIfExists
+	} from '$lib/utils/assets.js';
 	import ImagePreview from './ImagePreview.svelte';
 	import VideoPreview from './VideoPreview.svelte';
 	import AudioPreview from './AudioPreview.svelte';
@@ -13,10 +20,11 @@
 	let assetType = $state('');
 	let loadFailed = $state(false);
 	let isPdfModalOpen = $state(false);
+	let assetUrl = $derived(getMediaUrl(url));
 	let displayName = $derived(file?.name ?? getAssetDisplayName(url));
 
 	function getAssetTypeFromFileName(name) {
-		const ext = String(name ?? '').split('.').pop()?.toLowerCase() ?? '';
+		const ext = getMediaExtension(name);
 
 		if (['png', 'jpg', 'jpeg', 'avif', 'gif', 'webp'].includes(ext)) {
 			return { assetType: 'image', mime: `image/${ext === 'jpg' ? 'jpeg' : ext}` };
@@ -49,25 +57,32 @@
 			return;
 		}
 
-		if (url && url.startsWith('blob:')) {
-			objectUrl = url;
-			previewObjectUrl = url;
-			assetType = getAssetTypeFromFileName(url).assetType;
+		if (assetUrl && assetUrl.startsWith('blob:')) {
+			objectUrl = assetUrl;
+			previewObjectUrl = assetUrl;
+			assetType = getAssetTypeFromFileName(assetUrl).assetType;
 			return;
 		}
 
-		if (!url) {
+		if (!assetUrl) {
 			loadFailed = true;
 			return;
 		}
 
-		const buffer = await readAssetIfExists(url);
+		if (isRemoteMedia(url)) {
+			objectUrl = assetUrl;
+			previewObjectUrl = assetUrl;
+			assetType = getAssetTypeFromFileName(assetUrl).assetType;
+			return;
+		}
+
+		const buffer = await readAssetIfExists(assetUrl);
 		if (!buffer) {
 			loadFailed = true;
 			return;
 		}
 
-		const resolvedType = getAssetTypeFromFileName(url);
+		const resolvedType = getAssetTypeFromFileName(assetUrl);
 		assetType = resolvedType.assetType;
 
 		objectUrl = URL.createObjectURL(new Blob([buffer], { type: resolvedType.mime }));
@@ -87,7 +102,7 @@
 		if (previewObjectUrl && previewObjectUrl !== objectUrl) {
 			URL.revokeObjectURL(previewObjectUrl);
 		}
-		if (objectUrl && (!url || !String(url).startsWith('blob:'))) {
+		if (objectUrl && !isRemoteMedia(url) && (!assetUrl || !String(assetUrl).startsWith('blob:'))) {
 			URL.revokeObjectURL(objectUrl);
 		}
 	});

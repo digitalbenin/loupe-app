@@ -2,7 +2,12 @@ import { getEntityConfig } from '$lib/config/entities.js';
 import { assertValidEntityForm } from '$lib/entities/validation.js';
 import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 
-import { processAndStoreImages, removeProjectAssets } from '$lib/utils/assets.js';
+import {
+	mergeMediaEntries,
+	normalizeMediaEntries,
+	processAndStoreImages,
+	removeProjectAssets
+} from '$lib/utils/assets.js';
 import { createActor } from '$lib/utils/actors.js';
 import { createEvent } from '$lib/utils/events.js';
 import { createObjectEvent } from '$lib/utils/object-events.js';
@@ -157,14 +162,14 @@ export async function createEntityRecord(entity, values, files = []) {
 	}
 
 	if (files.length && projectId) {
-		const storedPaths = await processAndStoreImages(files, {
+		const storedMedia = await processAndStoreImages(files, {
 			projectId,
 			entity,
 			recordId
 		});
 
 		if ('media' in payload || config.fields.some((field) => field.name === 'media')) {
-			payload.media = storedPaths;
+			payload.media = storedMedia;
 		}
 	}
 
@@ -193,7 +198,7 @@ function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 			inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
 			link: normalizeOptionalValue(record.link),
 			metadata: record.metadata ?? {},
-			media: [],
+			media: normalizeMediaEntries(record.media),
 			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
 		};
 	}
@@ -230,7 +235,7 @@ function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 			title: record.title,
 			link: normalizeOptionalValue(record.link),
 			description: normalizeOptionalValue(record.description),
-			media: [],
+			media: normalizeMediaEntries(record.media),
 			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
 		};
 	}
@@ -303,7 +308,7 @@ export async function importEntityMediaRecords(projectId, entity, assignments, o
 			currentFileName: null
 		});
 
-		const storedPaths = await processAndStoreImages(assignment.files, {
+		const storedMedia = await processAndStoreImages(assignment.files, {
 			projectId,
 			entity,
 			recordId: assignment.recordId,
@@ -321,7 +326,7 @@ export async function importEntityMediaRecords(projectId, entity, assignments, o
 			}
 		});
 
-		const nextMedia = Array.from(new Set([...(assignment.currentMedia ?? []), ...storedPaths]));
+		const nextMedia = mergeMediaEntries(assignment.currentMedia ?? [], storedMedia);
 		const result = await wrapDbCall(async () =>
 			updateRecord(entity, assignment.recordId, {
 				media: nextMedia,
@@ -336,8 +341,8 @@ export async function importEntityMediaRecords(projectId, entity, assignments, o
 		imported.push({
 			recordId: assignment.recordId,
 			recordTitle: assignment.recordTitle,
-			count: storedPaths.length,
-			storedPaths
+			count: storedMedia.length,
+			storedPaths: storedMedia
 		});
 	}
 
@@ -466,7 +471,7 @@ export async function updateEntityRecord(entity, id, values, files = []) {
 	}
 
 	if (files.length && projectId) {
-		const storedPaths = await processAndStoreImages(files, {
+		const storedMedia = await processAndStoreImages(files, {
 			projectId,
 			entity,
 			recordId: id,
@@ -474,7 +479,7 @@ export async function updateEntityRecord(entity, id, values, files = []) {
 		});
 
 		if ('media' in payload || config.fields.some((field) => field.name === 'media')) {
-			payload.media = Array.from(new Set([...(payload.media || []), ...storedPaths]));
+			payload.media = mergeMediaEntries(payload.media || [], storedMedia);
 		}
 	}
 

@@ -8,6 +8,7 @@
 	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
 	import ProjectSideMenu from '$lib/components/entity-pages/ProjectSideMenu.svelte';
 	import { deleteProjectRecord } from '$lib/entities/actions.js';
+	import { downloadProjectBackup } from '$lib/utils/project-backup.js';
 
 	let { data, children } = $props();
 
@@ -16,12 +17,23 @@
 	let deleteError = $state('');
 	let deletingProject = $state(false);
 	let mobileMenuOpen = $state(false);
+	let exportingBackup = $state(false);
+	let backupError = $state('');
 
-	const menuItems = [
+	const menuItems = $derived([
 		{
 			label: 'Edit project',
 			icon: 'pencil-square',
 			onClick: () => goto(resolve(`/projects/${data.projectId}/edit`))
+		},
+		{
+			type: 'separator'
+		},
+		{
+			label: exportingBackup ? 'Preparing data backup...' : 'Download data backup',
+			icon: 'download',
+			disabled: exportingBackup,
+			onClick: handleDownloadBackup
 		},
 		{
 			type: 'separator'
@@ -39,9 +51,27 @@
 			icon: 'arrow-left-circle',
 			onClick: () => goto(resolve('/projects'))
 		}
-	];
+	]);
+
+	async function handleDownloadBackup() {
+		if (exportingBackup) {
+			return;
+		}
+
+		backupError = '';
+		exportingBackup = true;
+
+		try {
+			await downloadProjectBackup(data.projectId);
+		} catch (error) {
+			backupError = error instanceof Error ? error.message : String(error);
+		} finally {
+			exportingBackup = false;
+		}
+	}
 
 	function openDeleteDialog() {
+		backupError = '';
 		deleteConfirmation = '';
 		deleteError = '';
 		deleteDialogOpen = true;
@@ -108,6 +138,10 @@
 			</div>
 		</div>
 	</header>
+
+	{#if backupError}
+		<div class="alert alert-danger mx-4 mt-3 mb-0">{backupError}</div>
+	{/if}
 
 	<div class="project-shell__body row g-0 align-items-stretch flex-grow-1">
 		<div class="project-shell__sidebar-column col-md-12 col-xl-2 mt-0 ms-0 d-none d-md-flex">

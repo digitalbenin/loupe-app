@@ -10,9 +10,11 @@
 	import { getEntityConfig } from '$lib/config/entities.js';
 	import { createEntityRecord, deleteProjectRecord } from '$lib/entities/actions.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
+	import { importProjectBackupFile } from '$lib/utils/project-backup.js';
 
 	let { data } = $props();
 	const projectConfig = getEntityConfig('projects');
+	const projectImportInputId = 'project-import-file';
 
 	let createModalOpen = $state(false);
 	let formState = $state({
@@ -28,6 +30,55 @@
 	let deleteConfirmation = $state('');
 	let deleteError = $state('');
 	let deletingProject = $state(false);
+	let importError = $state('');
+	let importingProject = $state(false);
+	let importProgress = $state(null);
+	let importProgressPercent = $derived(
+		Math.max(0, Math.min(100, Math.round(Number(importProgress?.percent ?? 0))))
+	);
+
+	function openImportPicker() {
+		if (importingProject) {
+			return;
+		}
+
+		importError = '';
+		document.getElementById(projectImportInputId)?.click();
+	}
+
+	async function handleImportProject(event) {
+		const input = event.currentTarget;
+		const file = input.files?.[0] ?? null;
+
+		input.value = '';
+
+		if (!file || importingProject) {
+			return;
+		}
+
+		importError = '';
+		importingProject = true;
+		importProgress = {
+			phase: 'starting',
+			label: 'Starting import',
+			detail: file.name,
+			percent: 0
+		};
+
+		try {
+			const importedProject = await importProjectBackupFile(file, {
+				onProgress: (progress) => {
+					importProgress = progress;
+				}
+			});
+			await invalidateAll();
+			await goto(resolve(`/projects/${importedProject.id}`));
+		} catch (error) {
+			importError = error instanceof Error ? error.message : String(error);
+		} finally {
+			importingProject = false;
+		}
+	}
 
 	function openCreateModal() {
 		createModalOpen = true;
@@ -122,13 +173,64 @@
 		<h1 class="mb-0">Projects</h1>
 		<p class="mb-0 text-body-secondary">Choose a project to enter its provenance workspace.</p>
 	</div>
-	<BaseButton
-		class="btn btn-sm btn-primary"
-		icon="plus-circle"
-		text="Create project"
-		onClick={openCreateModal}
-	/>
+	<div class="d-flex flex-wrap gap-2">
+		<BaseButton
+			class="btn btn-sm btn-outline-secondary"
+			icon="file-earmark-arrow-up"
+			text={importingProject ? 'Importing project...' : 'Import project'}
+			onClick={openImportPicker}
+			disabled={importingProject}
+			loading={importingProject}
+		/>
+		<BaseButton
+			class="btn btn-sm btn-primary"
+			icon="plus-circle"
+			text="Create project"
+			onClick={openCreateModal}
+		/>
+	</div>
 </section>
+
+<input
+	id={projectImportInputId}
+	class="d-none"
+	type="file"
+	accept=".json,application/json"
+	onchange={handleImportProject}
+/>
+
+{#if importError}
+	<div class="alert alert-danger mx-4 mb-0">{importError}</div>
+{/if}
+
+{#if importingProject && importProgress}
+	<section class="card border-secondary-subtle mx-4 mb-0">
+		<div class="card-body d-flex flex-column gap-2">
+			<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
+				<div>
+					<p class="mb-1 fw-semibold">Importing project</p>
+					<p class="mb-0 text-body-secondary small">{importProgress.label}</p>
+				</div>
+				<div class="fw-semibold">{importProgressPercent}%</div>
+			</div>
+			<div
+				class="progress"
+				role="progressbar"
+				aria-valuenow={importProgressPercent}
+				aria-valuemin="0"
+				aria-valuemax="100"
+			>
+				<div
+					class="progress-bar progress-bar-striped progress-bar-animated"
+					style={`width: ${importProgressPercent}%`}
+				></div>
+			</div>
+			{#if importProgress.detail}
+				<p class="mb-0 small text-body-secondary">{importProgress.detail}</p>
+			{/if}
+		</div>
+	</section>
+{/if}
 
 {#if data.projectsError}
 	<div class="alert alert-danger">{data.projectsError}</div>
@@ -139,12 +241,22 @@
 			<p class="mb-0 text-body-secondary">
 				Create the first project to start organizing objects, actors, events and references.
 			</p>
-			<BaseButton
-				class="btn btn-sm btn-primary"
-				icon="plus-circle"
-				text="Create project"
-				onClick={openCreateModal}
-			/>
+			<div class="d-flex flex-wrap gap-2">
+				<BaseButton
+					class="btn btn-sm btn-outline-secondary"
+					icon="file-earmark-arrow-up"
+					text={importingProject ? 'Importing project...' : 'Import project'}
+					onClick={openImportPicker}
+					disabled={importingProject}
+					loading={importingProject}
+				/>
+				<BaseButton
+					class="btn btn-sm btn-primary"
+					icon="plus-circle"
+					text="Create project"
+					onClick={openCreateModal}
+				/>
+			</div>
 		</div>
 	</section>
 {:else}

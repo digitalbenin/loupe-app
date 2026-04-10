@@ -2,6 +2,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityListMediaPreview from './EntityListMediaPreview.svelte';
 	import EntityListSelectionCheckbox from './EntityListSelectionCheckbox.svelte';
+	import { getMediaUrl } from '$lib/utils/assets.js';
 
 	let {
 		records = [],
@@ -66,7 +67,7 @@
 				<td class="align-middle">
 					<div class="d-flex align-items-center gap-2">
 						{#if showMediaPreview}
-							{#key record.media?.[0] ?? ''}
+							{#key getMediaUrl(record.media?.[0])}
 								<EntityListMediaPreview media={record.media ?? []} />
 							{/key}
 						{/if}

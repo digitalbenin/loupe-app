@@ -1,9 +1,11 @@
 import {
 	getProjectContextOptions,
 	getProjectFilterFacets,
-	getProjectObjectsWithEvents
+	getProjectObjectsWithEventsPage
 } from '$lib/utils/projects.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
+
+const PROJECT_HOME_PAGE_SIZE = 100;
 
 function normalizeQueryValues(values) {
 	return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
@@ -24,7 +26,7 @@ export async function load({ params, url }) {
 	const selectedSearchFields = normalizeOrderedQueryValues(url.searchParams.getAll('searchField'));
 	const selectedSearchTerms = normalizeOrderedQueryValues(url.searchParams.getAll('searchTerm'));
 	const [objectsWithEventsResult, facetsResult, contextOptionsResult] = await Promise.all([
-		getProjectObjectsWithEvents(params.projectId, {
+		getProjectObjectsWithEventsPage(params.projectId, {
 			objectIds: selectedObjectIds,
 			ownerIds: selectedOwnerIds,
 			eventTypes: selectedEventTypes,
@@ -33,7 +35,9 @@ export async function load({ params, url }) {
 			actorIds: selectedActorIds,
 			actorRoles: selectedActorRoleFilters,
 			searchFields: selectedSearchFields,
-			searchTerms: selectedSearchTerms
+			searchTerms: selectedSearchTerms,
+			page: 1,
+			pageSize: PROJECT_HOME_PAGE_SIZE
 		}),
 		getProjectFilterFacets(params.projectId, {
 			objectIds: selectedObjectIds,
@@ -51,7 +55,10 @@ export async function load({ params, url }) {
 
 	return {
 		projectId: params.projectId,
-		objectsWithEvents: objectsWithEventsResult.data ?? [],
+		objectsWithEvents: objectsWithEventsResult.data?.items ?? [],
+		objectsWithEventsTotalCount: objectsWithEventsResult.data?.totalCount ?? 0,
+		objectsWithEventsHasMore: objectsWithEventsResult.data?.hasMore ?? false,
+		objectsPageSize: objectsWithEventsResult.data?.pageSize ?? PROJECT_HOME_PAGE_SIZE,
 		objectsWithEventsError: objectsWithEventsResult.error,
 		objectOptions: contextOptionsResult.data?.objects ?? [],
 		objectOptionsError: contextOptionsResult.error,

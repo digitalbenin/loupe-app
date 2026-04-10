@@ -10,13 +10,243 @@
 		onToggleDetails = () => {},
 		onEdit = () => {},
 		onDelete = () => {},
+		eventType = '',
 		eventIntro,
 		eventDatePhrase,
 		locationPhrase,
 		eventDateLabel,
-		eventTypeLabel,
-		actorGroupLabel = (label) => String(label ?? 'Actors').toLowerCase()
+		eventTypeLabel
 	} = $props();
+
+	const actorSentenceParts = $derived(buildActorSentenceParts(eventType, actorGroups));
+	const allActors = $derived(getAllActors(actorGroups));
+	const isUnknownEvent = $derived(String(eventType ?? '').trim() === 'unknown');
+
+	function getAllActors(groups) {
+		const actorsById = new Map();
+
+		for (const group of Array.isArray(groups) ? groups : []) {
+			for (const actor of Array.isArray(group?.actors) ? group.actors : []) {
+				if (!actor?.id || actorsById.has(actor.id)) {
+					continue;
+				}
+
+				actorsById.set(actor.id, actor);
+			}
+		}
+
+		return Array.from(actorsById.values());
+	}
+
+	function buildActorSentenceParts(type, groups) {
+		const groupsByKey = new Map((Array.isArray(groups) ? groups : []).map((group) => [group.key, group]));
+
+		const templatesByType = {
+			auction: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' via ', firstPrefix: ', with ' }
+			],
+			barter: [
+				{ key: 'source', prefix: ', between ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' and ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			bequest: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			'catalogued-for-auction': [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			collection: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' into ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			collected: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' with ', firstPrefix: ', with ' }
+			],
+			'field-collected': [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' with ', firstPrefix: ', with ' }
+			],
+			commission: [
+				{ key: 'source', prefix: ', commissioned by ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', carried out by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', through ', firstPrefix: ', with ' }
+			],
+			production: [
+				{ key: 'source', prefix: ', for ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ' by ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			donation: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			gift: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			'promised-gift': [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			endowment: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			exchange: [
+				{ key: 'source', prefix: ', between ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' and ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			exhibition: [
+				{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			fair: [
+				{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			'colonial-exhibition': [
+				{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			inheritance: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			loan: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			'long-term-loan': [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			'return-of-loan': [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			rental: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			purchase: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ' by ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			sale: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			transfer: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			restitution: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			recovered: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			rehoused: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			confiscated: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			looted: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ' by ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			stolen: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			sequestered: [
+				{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
+			],
+			celebration: [
+				{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			ceremony: [
+				{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			masquerade: [
+				{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
+			],
+			'sacred-use': [
+				{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
+				{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
+				{ key: 'intermediate', prefix: ', guided by ', firstPrefix: ', with ' }
+			]
+		};
+
+		const template = templatesByType[String(type ?? '').trim()] ?? [
+			{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
+			{ key: 'target', prefix: ', with ', firstPrefix: ', with ' },
+			{ key: 'intermediate', prefix: ', with ', firstPrefix: ', with ' }
+		];
+
+		return template.reduce((parts, entry) => {
+			const actors = groupsByKey.get(entry.key)?.actors ?? [];
+			if (!actors.length) {
+				return parts;
+			}
+
+			const isFirstVisiblePart = parts.length === 0;
+			parts.push({
+				prefix: isFirstVisiblePart
+					? (entry.key === 'source' ? entry.prefix : (entry.firstPrefix ?? entry.prefix))
+					: entry.prefix,
+				actors
+			});
+
+			return parts;
+		}, []);
+	}
 </script>
 
 <div class="d-flex flex-column flex-lg-row align-items-start gap-2">
@@ -54,12 +284,10 @@
 		</div>
 
 		<p class="mb-0 fw-normal text-black lh-base text-break">
-			{eventIntro}, dated {eventDatePhrase}, {locationPhrase}, involving
-			{#if actorGroups.length}
-				{#each actorGroups as actorGroup, actorGroupIndex (`${link.id}-${actorGroup.key}`)}
-					{#if actorGroupIndex > 0}<span>; </span>{/if}
-					<span> {actorGroupLabel(actorGroup.label)} </span>
-					{#each actorGroup.actors as actor, actorIndex (`${link.id}-${actorGroup.key}-${actor.id}`)}
+			{#if isUnknownEvent}
+				<span>The object is recorded in connection with </span>
+				{#if allActors.length}
+					{#each allActors as actor, actorIndex (`${link.id}-unknown-actor-${actor.id}`)}
 						{#if actorIndex > 0}<span>, </span>{/if}
 						<EntityMentionLink
 							{projectId}
@@ -69,11 +297,31 @@
 							variant="inline-code"
 						/>
 					{/each}
-				{/each}
+				{:else}
+					<span>no named actors</span>
+				{/if}
+				<span>, {locationPhrase}, dated {eventDatePhrase}.</span>
 			{:else}
-				<span> no named actors</span>
+				{eventIntro}, dated {eventDatePhrase}, {locationPhrase}
+				{#if actorSentenceParts.length}
+					{#each actorSentenceParts as actorPart, actorPartIndex (`${link.id}-actor-part-${actorPartIndex}`)}
+						<span>{actorPart.prefix}</span>
+						{#each actorPart.actors as actor, actorIndex (`${link.id}-${actorPartIndex}-${actor.id}`)}
+							{#if actorIndex > 0}<span>, </span>{/if}
+							<EntityMentionLink
+								{projectId}
+								entity="actors"
+								id={actor.id}
+								label={actor.name}
+								variant="inline-code"
+							/>
+						{/each}
+					{/each}
+				{:else}
+					<span>, with no named actors</span>
+				{/if}
+				.
 			{/if}
-			.
 		</p>
 
 		<details class="mt-0" open={detailsOpen} ontoggle={(event) => onToggleDetails(link.id, event.currentTarget.open)}>

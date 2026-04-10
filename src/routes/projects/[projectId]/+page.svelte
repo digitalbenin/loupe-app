@@ -5,9 +5,31 @@
 	import { page } from '$app/state';
 	import ProjectObjectEventsRow from '$lib/components/project-home/ProjectObjectEventsRow.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
+	import { getProjectObjectsWithEventsPage } from '$lib/utils/projects.js';
 
 	let { data } = $props();
 	const hasAnyObjects = $derived(data.objectOptions.length > 0);
+	const pageSize = $derived(data.objectsPageSize ?? 100);
+	const initialObjectRows = $derived(Array.isArray(data.objectsWithEvents) ? data.objectsWithEvents : []);
+	const routeStateKey = $derived(
+		JSON.stringify({
+			query: buildCurrentQueryKey(),
+			initialObjectIds: initialObjectRows.map((row) => row.id),
+			totalCount: data.objectsWithEventsTotalCount ?? initialObjectRows.length,
+			hasMore: Boolean(data.objectsWithEventsHasMore),
+			error: data.objectsWithEventsError ?? ''
+		})
+	);
+
+	let loadedObjectRows = $state([]);
+	let totalObjectCount = $state(0);
+	let currentPage = $state(1);
+	let hasMoreObjects = $state(false);
+	let loadingMoreObjects = $state(false);
+	let applyingFilters = $state(false);
+	let loadMoreError = $state('');
+	let loadMoreSentinel = $state(null);
+	let appliedRouteStateKey = $state('');
 
 	function normalizeArrayValues(values) {
 		if (!Array.isArray(values)) {
@@ -25,7 +47,7 @@
 		return values.map((value) => String(value ?? '').trim());
 	}
 
-	function handleFiltersChange(filters = {}) {
+	async function handleFiltersChange(filters = {}) {
 		const nextUrl = new URL(page.url);
 		const objectIds = normalizeArrayValues(filters.objectIds ?? data.selectedObjectIds);
 		const ownerIds = normalizeArrayValues(filters.ownerIds ?? data.selectedOwnerIds);
@@ -89,13 +111,174 @@
 			nextUrl.searchParams.append('searchTerm', term);
 		}
 
-		goto(resolve(`${nextUrl.pathname}${nextUrl.search}`), {
-			replaceState: true,
-			noScroll: true,
-			keepFocus: true,
-			invalidateAll: true
+		const nextPath = resolve(`${nextUrl.pathname}${nextUrl.search}`);
+		const currentPath = resolve(`${page.url.pathname}${page.url.search}`);
+
+		if (nextPath === currentPath) {
+			return;
+		}
+
+		applyingFilters = true;
+
+		try {
+			await goto(nextPath, {
+				replaceState: true,
+				noScroll: true,
+				keepFocus: true,
+				invalidateAll: true
+			});
+		} catch (error) {
+			applyingFilters = false;
+			throw error;
+		}
+	}
+
+	function buildCurrentQueryKey() {
+		return JSON.stringify({
+			projectId: data.projectId,
+			objectIds: data.selectedObjectIds,
+			ownerIds: data.selectedOwnerIds,
+			eventTypes: data.selectedEventTypes,
+			eventDateFrom: data.selectedEventDateFrom,
+			eventDateTo: data.selectedEventDateTo,
+			actorIds: data.selectedActorIds,
+			actorRoles: data.selectedActorRoleFilters,
+			searchFields: data.selectedSearchFields,
+			searchTerms: data.selectedSearchTerms
 		});
 	}
+
+	function buildPageOptions(nextPage) {
+		return {
+			objectIds: data.selectedObjectIds,
+			ownerIds: data.selectedOwnerIds,
+			eventTypes: data.selectedEventTypes,
+			eventDateFrom: data.selectedEventDateFrom,
+			eventDateTo: data.selectedEventDateTo,
+			actorIds: data.selectedActorIds,
+			actorRoles: data.selectedActorRoleFilters,
+			searchFields: data.selectedSearchFields,
+			searchTerms: data.selectedSearchTerms,
+			page: nextPage,
+			pageSize
+		};
+	}
+
+	function shouldPrefetchNextPage() {
+		if (
+			typeof window === 'undefined'
+			|| !loadMoreSentinel
+			|| !hasMoreObjects
+			|| loadingMoreObjects
+			|| data.objectsWithEventsError
+		) {
+			return false;
+		}
+
+		const sentinelRect = loadMoreSentinel.getBoundingClientRect();
+
+		return sentinelRect.top - window.innerHeight < 960;
+	}
+
+	async function loadNextObjectPage() {
+		if (loadingMoreObjects || !hasMoreObjects || data.objectsWithEventsError) {
+			return;
+		}
+
+		loadingMoreObjects = true;
+		loadMoreError = '';
+		const requestKey = buildCurrentQueryKey();
+		const nextPage = currentPage + 1;
+
+		try {
+			const result = await getProjectObjectsWithEventsPage(data.projectId, buildPageOptions(nextPage));
+
+			if (requestKey !== buildCurrentQueryKey()) {
+				return;
+			}
+
+			if (result.error) {
+				throw new Error(result.error);
+			}
+
+			const nextRows = Array.isArray(result.data?.items) ? result.data.items : [];
+			const existingIds = new Set(loadedObjectRows.map((row) => row.id));
+			loadedObjectRows = [...loadedObjectRows, ...nextRows.filter((row) => !existingIds.has(row.id))];
+			totalObjectCount = result.data?.totalCount ?? totalObjectCount;
+			hasMoreObjects = Boolean(result.data?.hasMore);
+			currentPage = result.data?.page ?? nextPage;
+
+			queueMicrotask(() => {
+				if (requestKey === buildCurrentQueryKey() && shouldPrefetchNextPage()) {
+					void loadNextObjectPage();
+				}
+			});
+		} catch (error) {
+			if (requestKey === buildCurrentQueryKey()) {
+				loadMoreError = error instanceof Error ? error.message : String(error);
+			}
+		} finally {
+			if (requestKey === buildCurrentQueryKey()) {
+				loadingMoreObjects = false;
+			}
+		}
+	}
+
+	$effect(() => {
+		const nextRouteStateKey = routeStateKey;
+
+		if (nextRouteStateKey === appliedRouteStateKey) {
+			return;
+		}
+
+		appliedRouteStateKey = nextRouteStateKey;
+		loadedObjectRows = [...initialObjectRows];
+		totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
+		currentPage = 1;
+		hasMoreObjects = Boolean(data.objectsWithEventsHasMore);
+		applyingFilters = false;
+		loadingMoreObjects = false;
+		loadMoreError = '';
+
+		queueMicrotask(() => {
+			if (shouldPrefetchNextPage()) {
+				void loadNextObjectPage();
+			}
+		});
+	});
+
+	$effect(() => {
+		if (!loadMoreSentinel || !hasMoreObjects || data.objectsWithEventsError) {
+			return;
+		}
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((entry) => entry.isIntersecting)) {
+					void loadNextObjectPage();
+				}
+			},
+			{ rootMargin: '960px 0px' }
+		);
+
+		observer.observe(loadMoreSentinel);
+
+		return () => {
+			observer.disconnect();
+		};
+	});
+
+	$effect(() => {
+		loadedObjectRows.length;
+		hasMoreObjects;
+		loadingMoreObjects;
+		loadMoreSentinel;
+		data.objectsWithEventsError;
+
+		if (shouldPrefetchNextPage()) {
+			void loadNextObjectPage();
+		}
+	});
 </script>
 
 <svelte:head>
@@ -195,22 +378,59 @@
 			onFiltersChange={handleFiltersChange}
 		/>
 
-		{#if data.objectsWithEventsError}
+		{#if applyingFilters}
+			<section class="bg-white border rounded p-4 d-flex align-items-center justify-content-center">
+				<div class="d-inline-flex align-items-center gap-3 text-body-secondary">
+					<span class="spinner-border" aria-hidden="true"></span>
+					<div class="d-flex flex-column gap-1">
+						<span class="fw-semibold text-body-emphasis">Updating object list</span>
+						<span class="small">Fetching filtered results...</span>
+					</div>
+				</div>
+			</section>
+		{:else if data.objectsWithEventsError}
 		<div class="alert alert-danger">{data.objectsWithEventsError}</div>
-		{:else if data.objectsWithEvents.length === 0}
+		{:else if loadedObjectRows.length === 0}
 		<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<div class="fw-semibold mt-3 mb-0">{data.objectsWithEvents.length} objects</div>
+			<div class="fw-semibold mt-3 mb-0">
+				{totalObjectCount} objects
+			</div>
 			<section class="bg-white border rounded p-3 d-flex flex-column gap-3">
 				<div class="d-flex flex-column">
-					{#each data.objectsWithEvents as objectRow, index (objectRow.id)}
+					{#each loadedObjectRows as objectRow, index (objectRow.id)}
 						<ProjectObjectEventsRow
 							projectId={data.projectId}
 							{objectRow}
-							isLast={index === data.objectsWithEvents.length - 1}
+							isLast={index === loadedObjectRows.length - 1}
 						/>
 					{/each}
 				</div>
+
+				{#if loadMoreError}
+					<div class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0">
+						<span>{loadMoreError}</span>
+						<BaseButton
+							class="btn btn-sm btn-outline-danger"
+							text="Retry"
+							onClick={loadNextObjectPage}
+							disabled={loadingMoreObjects}
+						/>
+					</div>
+				{/if}
+
+				{#if hasMoreObjects}
+					<div bind:this={loadMoreSentinel} class="d-flex align-items-center justify-content-center py-3">
+						{#if loadingMoreObjects}
+							<div class="d-inline-flex align-items-center gap-2 small text-body-secondary">
+								<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+								<span>Loading more objects...</span>
+							</div>
+						{:else}
+							<div class="small text-body-secondary">Scroll to load more</div>
+						{/if}
+					</div>
+				{/if}
 			</section>
 		{/if}
 	{/if}
