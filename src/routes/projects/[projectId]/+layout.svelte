@@ -27,6 +27,11 @@
 			onClick: () => goto(resolve(`/projects/${data.projectId}/edit`))
 		},
 		{
+			label: 'Export data',
+			icon: 'download',
+			onClick: () => goto(resolve(`/projects/${data.projectId}/actions/export`))
+		},
+		{
 			type: 'separator'
 		},
 		{

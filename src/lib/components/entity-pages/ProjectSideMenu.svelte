@@ -16,6 +16,12 @@
 			path: `/projects/${projectId}/actions/entities`
 		},
 		{
+			key: 'export',
+			label: 'Export',
+			icon: 'download',
+			path: `/projects/${projectId}/actions/export`
+		},
+		{
 			key: 'media',
 			label: 'Import media',
 			icon: 'images',

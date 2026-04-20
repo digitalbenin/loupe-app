@@ -1,0 +1,477 @@
+import { asc, eq } from 'drizzle-orm';
+import JSZip from 'jszip';
+
+import { getDb } from '$lib/db/client.js';
+import { objectEvents } from '$lib/db/schema.js';
+import { getProjectById, listRecords } from '$lib/db/queries.js';
+
+const MULTI_VALUE_SEPARATOR = '|';
+const MEDIA_RELATED_FIELDS = new Set(['media', 'importMedia']);
+const INTERNAL_EXPORT_FIELDS = new Set([
+	'id',
+	'projectId',
+	'ownerId',
+	'objectId',
+	'eventId',
+	'sourceActorIds',
+	'targetActorIds',
+	'intermediateActorIds',
+	'referenceIds',
+	'createdAt',
+	'updatedAt',
+	'sortOrder'
+]);
+const CSV_TABLE_ENTITIES = ['objects', 'actors', 'events', 'references', 'object-events'];
+
+export const PROJECT_EXPORT_FORMATS = [
+	{
+		key: 'flat-csv',
+		label: 'CSV',
+		icon: 'table',
+		description:
+			'Exports one CSV where each row is an object-event relation with object, event, and relation fields flattened together.'
+	},
+	{
+		key: 'zip-csv',
+		label: 'ZIP',
+		icon: 'file-earmark-zip',
+		description:
+			'Exports one ZIP archive containing separate CSV tables for objects, actors, events, references, and object-event relations.'
+	},
+	{
+		key: 'objects-json',
+		label: 'JSON',
+		icon: 'braces',
+		description:
+			'Exports one JSON array where each item is an object with its owner, linked events, linked actors, and linked references.'
+	}
+];
+
+const ZIP_FILE_NAMES = {
+	objects: 'objects.csv',
+	actors: 'actors.csv',
+	events: 'events.csv',
+	references: 'references.csv',
+	'object-events': 'object-event-relations.csv'
+};
+
+function nowDateStamp() {
+	return new Date().toISOString().slice(0, 10);
+}
+
+function sanitizeFileNameSegment(value) {
+	const normalized = String(value ?? '')
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+
+	return normalized || 'project';
+}
+
+function deepClone(value) {
+	return JSON.parse(JSON.stringify(value));
+}
+
+function stripMediaFields(value) {
+	if (Array.isArray(value)) {
+		return value.map((entry) => stripMediaFields(entry));
+	}
+
+	if (!value || typeof value !== 'object') {
+		return value;
+	}
+
+	const result = {};
+
+	for (const [key, entryValue] of Object.entries(value)) {
+		if (MEDIA_RELATED_FIELDS.has(key)) {
+			continue;
+		}
+
+		result[key] = stripMediaFields(entryValue);
+	}
+
+	return result;
+}
+
+function sanitizeSourceRow(row) {
+	return stripMediaFields(deepClone(row));
+}
+
+function buildRowMap(rows) {
+	return new Map(rows.map((row) => [row.id, row]));
+}
+
+function stripExportFields(value) {
+	if (Array.isArray(value)) {
+		return value.map((entry) => stripExportFields(entry));
+	}
+
+	if (!value || typeof value !== 'object') {
+		return value;
+	}
+
+	const result = {};
+
+	for (const [key, entryValue] of Object.entries(value)) {
+		if (MEDIA_RELATED_FIELDS.has(key) || INTERNAL_EXPORT_FIELDS.has(key)) {
+			continue;
+		}
+
+		result[key] = stripExportFields(entryValue);
+	}
+
+	return result;
+}
+
+function projectActorRow(actorRow) {
+	return stripExportFields(actorRow ?? {});
+}
+
+function projectEventRow(eventRow) {
+	return stripExportFields(eventRow ?? {});
+}
+
+function projectReferenceRow(referenceRow) {
+	return stripExportFields(referenceRow ?? {});
+}
+
+function projectObjectRow(objectRow, actorMap) {
+	const owner = objectRow?.ownerId ? actorMap.get(objectRow.ownerId) ?? null : null;
+
+	return stripExportFields({
+		...(objectRow ?? {}),
+		ownerName: owner?.name ?? ''
+	});
+}
+
+function projectRelationRow(relationRow, maps) {
+	const sourceActorIds = normalizeIdList(relationRow?.sourceActorIds);
+	const targetActorIds = normalizeIdList(relationRow?.targetActorIds);
+	const intermediateActorIds = normalizeIdList(relationRow?.intermediateActorIds);
+	const referenceIds = normalizeIdList(relationRow?.referenceIds);
+
+	return stripExportFields({
+		...(relationRow ?? {}),
+		objectTitle: maps.objects.get(relationRow?.objectId)?.title ?? '',
+		eventTitle: maps.events.get(relationRow?.eventId)?.title ?? '',
+		sourceActorNames: sourceActorIds
+			.map((actorId) => maps.actors.get(actorId)?.name ?? actorId)
+			.join(MULTI_VALUE_SEPARATOR),
+		targetActorNames: targetActorIds
+			.map((actorId) => maps.actors.get(actorId)?.name ?? actorId)
+			.join(MULTI_VALUE_SEPARATOR),
+		intermediateActorNames: intermediateActorIds
+			.map((actorId) => maps.actors.get(actorId)?.name ?? actorId)
+			.join(MULTI_VALUE_SEPARATOR),
+		referenceTitles: referenceIds
+			.map((referenceId) => maps.references.get(referenceId)?.title ?? referenceId)
+			.join(MULTI_VALUE_SEPARATOR)
+	});
+}
+
+function buildExportMaps(exportRows) {
+	return {
+		actors: buildRowMap(exportRows.actors),
+		objects: buildRowMap(exportRows.objects),
+		events: buildRowMap(exportRows.events),
+		references: buildRowMap(exportRows.references)
+	};
+}
+
+function buildZipTableRows(exportRows) {
+	const maps = buildExportMaps(exportRows);
+
+	return {
+		objects: exportRows.objects.map((row) => projectObjectRow(row, maps.actors)),
+		actors: exportRows.actors.map((row) => projectActorRow(row)),
+		events: exportRows.events.map((row) => projectEventRow(row)),
+		references: exportRows.references.map((row) => projectReferenceRow(row)),
+		objectEvents: exportRows.objectEvents.map((row) => projectRelationRow(row, maps))
+	};
+}
+
+function normalizeIdList(value) {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return value.map((entry) => String(entry ?? '').trim()).filter(Boolean);
+}
+
+function compareRelationRows(left, right) {
+	const leftObjectId = String(left?.objectId ?? '');
+	const rightObjectId = String(right?.objectId ?? '');
+
+	if (leftObjectId !== rightObjectId) {
+		return leftObjectId.localeCompare(rightObjectId);
+	}
+
+	const leftSortOrder = Number.isFinite(Number(left?.sortOrder)) ? Number(left.sortOrder) : Number.MAX_SAFE_INTEGER;
+	const rightSortOrder = Number.isFinite(Number(right?.sortOrder))
+		? Number(right.sortOrder)
+		: Number.MAX_SAFE_INTEGER;
+
+	if (leftSortOrder !== rightSortOrder) {
+		return leftSortOrder - rightSortOrder;
+	}
+
+	const leftCreatedAt = String(left?.createdAt ?? '');
+	const rightCreatedAt = String(right?.createdAt ?? '');
+
+	if (leftCreatedAt !== rightCreatedAt) {
+		return leftCreatedAt.localeCompare(rightCreatedAt);
+	}
+
+	return String(left?.id ?? '').localeCompare(String(right?.id ?? ''));
+}
+
+function formatObjectEntries(value) {
+	return Object.entries(value)
+		.map(([key, entryValue]) => {
+			const normalizedValue = formatPlainValue(entryValue);
+			return normalizedValue ? `${key}:${normalizedValue}` : key;
+		})
+		.filter(Boolean)
+		.join(MULTI_VALUE_SEPARATOR);
+}
+
+function formatPlainValue(value) {
+	if (value == null) {
+		return '';
+	}
+
+	if (Array.isArray(value)) {
+		return value.map((entry) => formatPlainValue(entry)).filter(Boolean).join(MULTI_VALUE_SEPARATOR);
+	}
+
+	if (typeof value === 'object') {
+		return formatObjectEntries(value);
+	}
+
+	return String(value);
+}
+
+function escapeCsvCell(value) {
+	const normalized = String(value ?? '');
+
+	if (!/[",\n\r]/.test(normalized)) {
+		return normalized;
+	}
+
+	return `"${normalized.replace(/"/g, '""')}"`;
+}
+
+function buildCsvColumns(rows) {
+	const columns = [];
+	const seen = new Set();
+
+	for (const row of rows) {
+		for (const key of Object.keys(row)) {
+			if (seen.has(key)) {
+				continue;
+			}
+
+			seen.add(key);
+			columns.push(key);
+		}
+	}
+
+	return columns;
+}
+
+function buildCsv(rows) {
+	if (!Array.isArray(rows) || rows.length === 0) {
+		return '';
+	}
+
+	const columns = buildCsvColumns(rows);
+	const header = columns.map((column) => escapeCsvCell(column)).join(',');
+	const body = rows.map((row) =>
+		columns
+			.map((column) => escapeCsvCell(formatPlainValue(row[column])))
+			.join(',')
+	);
+
+	return [header, ...body].join('\n');
+}
+
+function triggerDownload(blob, fileName) {
+	const objectUrl = URL.createObjectURL(blob);
+	const link = document.createElement('a');
+
+	link.href = objectUrl;
+	link.download = fileName;
+	document.body.append(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
+
+function buildExportBaseName(projectTitle) {
+	return `${sanitizeFileNameSegment(projectTitle)}-${nowDateStamp()}`;
+}
+
+async function loadProjectExportRows(projectId) {
+	const db = await getDb();
+	const [projectRow, actorRows, objectRows, eventRows, referenceRows, objectEventRows] = await Promise.all([
+		getProjectById(projectId),
+		listRecords('actors', projectId),
+		listRecords('objects', projectId),
+		listRecords('events', projectId),
+		listRecords('references', projectId),
+		db
+			.select()
+			.from(objectEvents)
+			.where(eq(objectEvents.projectId, projectId))
+			.orderBy(
+				asc(objectEvents.objectId),
+				asc(objectEvents.sortOrder),
+				asc(objectEvents.createdAt),
+				asc(objectEvents.id)
+			)
+	]);
+
+	if (!projectRow) {
+		throw new Error('Project not found.');
+	}
+
+	return {
+		project: sanitizeSourceRow(projectRow),
+		actors: actorRows.map((row) => sanitizeSourceRow(row)),
+		objects: objectRows.map((row) => sanitizeSourceRow(row)),
+		events: eventRows.map((row) => sanitizeSourceRow(row)),
+		references: referenceRows.map((row) => sanitizeSourceRow(row)),
+		objectEvents: objectEventRows.map((row) => sanitizeSourceRow(row)).sort(compareRelationRows)
+	};
+}
+
+function buildFlatRelationCsvRows(exportRows) {
+	const maps = buildExportMaps(exportRows);
+
+	return exportRows.objectEvents.map((relationRow) => {
+		const objectRow = projectObjectRow(maps.objects.get(relationRow.objectId) ?? {}, maps.actors);
+		const eventRow = projectEventRow(maps.events.get(relationRow.eventId) ?? {});
+		const relationExportRow = projectRelationRow(relationRow, maps);
+
+		return {
+			...Object.fromEntries(
+				Object.entries(objectRow).map(([key, value]) => [`object.${key}`, value])
+			),
+			...Object.fromEntries(
+				Object.entries(eventRow).map(([key, value]) => [`event.${key}`, value])
+			),
+			...Object.fromEntries(
+				Object.entries(relationExportRow)
+					.filter(([key]) => key !== 'objectTitle' && key !== 'eventTitle')
+					.map(([key, value]) => [`relation.${key}`, value])
+			)
+		};
+	});
+}
+
+function buildObjectExportJson(exportRows) {
+	const maps = buildExportMaps(exportRows);
+	const relationsByObjectId = new Map();
+
+	for (const relationRow of exportRows.objectEvents) {
+		if (!relationsByObjectId.has(relationRow.objectId)) {
+			relationsByObjectId.set(relationRow.objectId, []);
+		}
+
+		relationsByObjectId.get(relationRow.objectId).push(relationRow);
+	}
+
+	return exportRows.objects.map((objectRow) => {
+		const owner = objectRow.ownerId ? projectActorRow(maps.actors.get(objectRow.ownerId) ?? {}) : null;
+		const linkedEvents = (relationsByObjectId.get(objectRow.id) ?? []).map((relationRow) => ({
+			relation: projectRelationRow(relationRow, maps),
+			event: projectEventRow(maps.events.get(relationRow.eventId) ?? {}),
+			sourceActors: normalizeIdList(relationRow.sourceActorIds).map(
+				(actorId) => projectActorRow(maps.actors.get(actorId) ?? {})
+			),
+			targetActors: normalizeIdList(relationRow.targetActorIds).map(
+				(actorId) => projectActorRow(maps.actors.get(actorId) ?? {})
+			),
+			intermediateActors: normalizeIdList(relationRow.intermediateActorIds).map(
+				(actorId) => projectActorRow(maps.actors.get(actorId) ?? {})
+			),
+			references: normalizeIdList(relationRow.referenceIds).map(
+				(referenceId) => projectReferenceRow(maps.references.get(referenceId) ?? {})
+			)
+		}));
+
+		return {
+			...projectObjectRow(objectRow, maps.actors),
+			owner,
+			linkedEvents
+		};
+	});
+}
+
+async function downloadFlatCsvExport(exportRows) {
+	const fileName = `${buildExportBaseName(exportRows.project.title)}-object-event-relations.csv`;
+	const csvSource = buildCsv(buildFlatRelationCsvRows(exportRows));
+	const blob = new Blob([csvSource], { type: 'text/csv;charset=utf-8' });
+
+	triggerDownload(blob, fileName);
+
+	return {
+		fileName,
+		message: 'CSV export complete.'
+	};
+}
+
+async function downloadZipCsvExport(exportRows) {
+	const zip = new JSZip();
+	const zipTableRows = buildZipTableRows(exportRows);
+
+	for (const entity of CSV_TABLE_ENTITIES) {
+		const key = entity === 'object-events' ? 'objectEvents' : entity;
+		const rows = zipTableRows[key] ?? [];
+		zip.file(ZIP_FILE_NAMES[entity], buildCsv(rows));
+	}
+
+	const fileName = `${buildExportBaseName(exportRows.project.title)}-csv-export.zip`;
+	const blob = await zip.generateAsync({ type: 'blob' });
+
+	triggerDownload(blob, fileName);
+
+	return {
+		fileName,
+		message: 'ZIP export complete.'
+	};
+}
+
+async function downloadObjectsJsonExport(exportRows) {
+	const fileName = `${buildExportBaseName(exportRows.project.title)}-objects.json`;
+	const blob = new Blob([JSON.stringify(buildObjectExportJson(exportRows), null, 2)], {
+		type: 'application/json'
+	});
+
+	triggerDownload(blob, fileName);
+
+	return {
+		fileName,
+		message: 'JSON export complete.'
+	};
+}
+
+export async function downloadProjectExport(projectId, formatKey) {
+	const exportRows = await loadProjectExportRows(projectId);
+
+	if (formatKey === 'flat-csv') {
+		return downloadFlatCsvExport(exportRows);
+	}
+
+	if (formatKey === 'zip-csv') {
+		return downloadZipCsvExport(exportRows);
+	}
+
+	if (formatKey === 'objects-json') {
+		return downloadObjectsJsonExport(exportRows);
+	}
+
+	throw new Error('Choose a valid export format before continuing.');
+}
