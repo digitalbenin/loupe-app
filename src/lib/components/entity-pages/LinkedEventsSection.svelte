@@ -23,6 +23,8 @@
 	let showEditDialog = $state(false);
 	let showDeleteDialog = $state(false);
 	let selectedLink = $state(null);
+	let addDialogKey = $state(0);
+	let editDialogKey = $state(0);
 	let deleteError = $state('');
 	let deleting = $state(false);
 	let reorderError = $state('');
@@ -77,7 +79,13 @@
 
 	function promptEdit(link) {
 		selectedLink = link;
+		editDialogKey += 1;
 		showEditDialog = true;
+	}
+
+	function openAddDialog() {
+		addDialogKey += 1;
+		showAddDialog = true;
 	}
 
 	function promptDelete(link) {
@@ -164,7 +172,7 @@
 		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
 	>
 		<h2 class="h4 mb-0"><i class={`bi bi-${sourceLabels[entityType].icon} me-2`}></i>{sourceLabels[entityType].title}</h2>
-		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Link" onClick={() => (showAddDialog = true)} />
+		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Link" onClick={openAddDialog} />
 	</div>
 
 	<div class="card-body">
@@ -244,29 +252,34 @@
 	</div>
 </div>
 
-<ObjectEventLinkDialog
-	bind:open={showAddDialog}
-	{projectId}
-	{selectOptions}
-	fixedObjectId={entityType === 'objects' ? sourceId : null}
-	fixedActorId={entityType === 'actors' ? sourceId : null}
-	fixedReferenceId={entityType === 'references' ? sourceId : null}
-	onSaved={() => invalidateAll()}
-/>
+{#key addDialogKey}
+	<ObjectEventLinkDialog
+		bind:open={showAddDialog}
+		{projectId}
+		{selectOptions}
+		fixedObjectId={entityType === 'objects' ? sourceId : null}
+		fixedActorId={entityType === 'actors' ? sourceId : null}
+		fixedReferenceId={entityType === 'references' ? sourceId : null}
+		allowInlineEventCreate={entityType === 'objects'}
+		onSaved={() => invalidateAll()}
+	/>
+{/key}
 
-<ObjectEventLinkDialog
-	bind:open={showEditDialog}
-	{projectId}
-	{selectOptions}
-	fixedObjectId={entityType === 'objects' ? sourceId : null}
-	fixedActorId={entityType === 'actors' ? sourceId : null}
-	fixedReferenceId={entityType === 'references' ? sourceId : null}
-	link={selectedLink}
-	onSaved={() => {
-		selectedLink = null;
-		invalidateAll();
-	}}
-/>
+{#key editDialogKey}
+	<ObjectEventLinkDialog
+		bind:open={showEditDialog}
+		{projectId}
+		{selectOptions}
+		fixedObjectId={entityType === 'objects' ? sourceId : null}
+		fixedActorId={entityType === 'actors' ? sourceId : null}
+		fixedReferenceId={entityType === 'references' ? sourceId : null}
+		link={selectedLink}
+		onSaved={() => {
+			selectedLink = null;
+			invalidateAll();
+		}}
+	/>
+{/key}
 
 <DeleteEntityDialog
 	bind:open={showDeleteDialog}

@@ -17,7 +17,7 @@
 	{#each options as option (option.key)}
 		<BaseButton
 			type="button"
-			class={`btn ${selectedKey === option.key ? 'btn-primary' : 'btn-outline-primary'}`}
+			class={`btn btn-sm ${selectedKey === option.key ? 'btn-primary' : 'btn-outline-primary'}`}
 			icon={option.icon}
 			text={option.label}
 			onClick={() => handleSelect(option.key)}

@@ -1,10 +1,17 @@
 <script>
+	import { invalidateAll } from '$app/navigation';
 	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import BaseSelect from '$lib/components/base/BaseSelect.svelte';
-	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import { ENTITY_CONFIG } from '$lib/config/entities.js';
+	import {
+		createEntityRecord,
+		createObjectEventLink,
+		updateObjectEventLink
+	} from '$lib/entities/actions.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
-	import { createObjectEventLink, updateObjectEventLink } from '$lib/entities/actions.js';
+	import { validateEntityForm } from '$lib/entities/validation.js';
+	import ObjectEventInlineEventForm from './ObjectEventInlineEventForm.svelte';
+	import ObjectEventLinkFormPanel from './ObjectEventLinkFormPanel.svelte';
 
 	let {
 		open = $bindable(false),
@@ -16,11 +23,21 @@
 		fixedActorRole = 'intermediate',
 		fixedReferenceId = null,
 		link = null,
-		onSaved = () => {}
+		onSaved = () => {},
+		allowInlineEventCreate = false
 	} = $props();
+
+	const EVENT_CONFIG = ENTITY_CONFIG.events;
+	const EVENT_FIELDS = EVENT_CONFIG.fields.filter(
+		(field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'files'
+	);
 
 	let saving = $state(false);
 	let submitError = $state('');
+	let localSelectOptions = $state(cloneSelectOptions());
+	let dialogView = $state('link');
+	let eventSaving = $state(false);
+	let eventSubmitError = $state('');
 	let formState = $state({
 		objectId: '',
 		eventId: '',
@@ -31,6 +48,71 @@
 		notes: '',
 		projectId: ''
 	});
+	let eventFormState = $state(createInitialEventState());
+
+	const eventValidationState = $derived.by(() =>
+		validateEntityForm('events', eventFormState, EVENT_CONFIG)
+	);
+	const eventHasValidationErrors = $derived(eventValidationState.hasErrors);
+
+	function cloneSelectOptions(options = {}) {
+		return {
+			objects: [...(options.objects ?? [])],
+			events: [...(options.events ?? [])],
+			actors: [...(options.actors ?? [])],
+			references: [...(options.references ?? [])]
+		};
+	}
+
+	function createInitialEventState(currentProjectId = '') {
+		return Object.fromEntries([
+			['projectId', currentProjectId ?? ''],
+			...EVENT_FIELDS.map((field) => [field.name, ''])
+		]);
+	}
+
+	function createInitialEventStateFrom(getProjectId) {
+		return createInitialEventState(getProjectId());
+	}
+
+	function createInitialLinkState() {
+		return {
+			objectId: fixedObjectId ?? link?.objectId ?? '',
+			eventId: fixedEventId ?? link?.eventId ?? '',
+			...Object.fromEntries(
+				OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, getInitialActorIds(role)])
+			),
+			referenceIds: mergeFixedValue(link?.referenceIds ?? [], fixedReferenceId) ?? [],
+			notes: link?.notes ?? '',
+			projectId
+		};
+	}
+
+	function resetInlineEventState() {
+		eventSaving = false;
+		eventSubmitError = '';
+		eventFormState = createInitialEventState(projectId);
+	}
+
+	function getEventOptionLabel(record) {
+		return String(record?.title ?? '').trim() || 'untitled';
+	}
+
+	function upsertEventOption(option) {
+		const nextEvents = [...(localSelectOptions.events ?? [])];
+		const existingIndex = nextEvents.findIndex((item) => item.value === option.value);
+
+		if (existingIndex === -1) {
+			nextEvents.push(option);
+		} else {
+			nextEvents[existingIndex] = option;
+		}
+
+		localSelectOptions = {
+			...localSelectOptions,
+			events: nextEvents
+		};
+	}
 
 	function mergeFixedValue(list, fixedValue) {
 		return fixedValue ? Array.from(new Set([fixedValue, ...(Array.isArray(list) ? list : [])])) : list;
@@ -44,23 +126,23 @@
 		return mergeFixedValue(initialValues, fixedValue) ?? [];
 	}
 
-	$effect(() => {
-		if (!open) {
-			return;
-		}
+	formState = createInitialLinkState();
+	localSelectOptions = cloneSelectOptions((() => selectOptions)());
+	eventFormState = createInitialEventStateFrom(() => projectId);
 
-		formState = {
-			objectId: fixedObjectId ?? link?.objectId ?? '',
-			eventId: fixedEventId ?? link?.eventId ?? '',
-			...Object.fromEntries(
-				OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, getInitialActorIds(role)])
-			),
-			referenceIds: mergeFixedValue(link?.referenceIds ?? [], fixedReferenceId) ?? [],
-			notes: link?.notes ?? '',
-			projectId
-		};
-		submitError = '';
-	});
+	function openEventCreateView() {
+		dialogView = 'event-create';
+		eventSubmitError = '';
+	}
+
+	function returnToLinkView() {
+		dialogView = 'link';
+	}
+
+	function cancelInlineEventCreate() {
+		resetInlineEventState();
+		returnToLinkView();
+	}
 
 	async function handleSubmit() {
 		submitError = '';
@@ -78,97 +160,135 @@
 			} else {
 				await createObjectEventLink(formState);
 			}
+			await onSaved();
 			open = false;
-			onSaved();
 		} catch (error) {
 			submitError = error.message || String(error);
 		} finally {
 			saving = false;
 		}
 	}
+
+	async function handleCreateEvent(event) {
+		event?.preventDefault();
+
+		if (eventSaving || eventHasValidationErrors) {
+			return;
+		}
+
+		eventSubmitError = '';
+		eventSaving = true;
+
+		try {
+			const record = await createEntityRecord('events', eventFormState);
+			const nextOption = {
+				value: record.id,
+				label: getEventOptionLabel(record)
+			};
+
+			upsertEventOption(nextOption);
+			formState = {
+				...formState,
+				eventId: record.id
+			};
+			resetInlineEventState();
+			returnToLinkView();
+
+			try {
+				await invalidateAll();
+			} catch {
+				// Keep the local option list even if the page context refresh fails.
+			}
+		} catch (error) {
+			eventSubmitError = error.message || String(error);
+		} finally {
+			eventSaving = false;
+		}
+	}
 </script>
 
-<BaseAlertDialog bind:open>
+<BaseAlertDialog bind:open size="xl">
 	{#snippet title()}
-		{link?.id ? 'Edit Link' : 'Add Link'}
+		{#if dialogView === 'event-create'}
+			Create Event
+		{:else}
+			{link?.id ? 'Edit Link' : 'Add Link'}
+		{/if}
 	{/snippet}
 
 	{#snippet description()}
-		{link?.id
-			? 'Update the link between this object and event, including source, target, and intermediate actors, references, and notes.'
-			: 'Create a link between an object and an event, with optional source, target, and intermediate actors, references, and notes.'}
+		{#if dialogView === 'event-create'}
+			Create the event here, then use Save and set to return to the link with the new event already selected.
+		{:else}
+			{link?.id
+				? 'Update the link between this object and event, including source, target, and intermediate actors, references, and notes.'
+				: 'Create a link between an object and an event, with optional source, target, and intermediate actors, references, and notes.'}
+		{/if}
 	{/snippet}
 
-	<div class="vstack gap-3 mt-3">
-		{#if submitError}
-			<div class="alert alert-danger py-2">{submitError}</div>
-		{/if}
-
-		<div>
-			<label class="form-label fw-semibold mb-1" for="link-object">Object</label>
-			<BaseSelect
-				id="link-object"
-				bind:value={formState.objectId}
-				items={selectOptions.objects ?? []}
-				placeholder="Select Object..."
-				inputClass="w-100"
-				disabled={Boolean(fixedObjectId)}
-			/>
-		</div>
-
-		<div>
-			<label class="form-label fw-semibold mb-1" for="link-event">Event</label>
-			<BaseSelect
-				id="link-event"
-				bind:value={formState.eventId}
-				items={selectOptions.events ?? []}
-				placeholder="Select Event..."
-				inputClass="w-100"
-				disabled={Boolean(fixedEventId)}
-			/>
-		</div>
-
-		{#each OBJECT_EVENT_ACTOR_ROLES as role (role.key)}
-			<div>
-				<label class="form-label fw-semibold mb-1" for={`link-${role.key}-actor`}>{role.label} Actors</label>
-				<BaseSelect
-					id={`link-${role.key}-actor`}
-					bind:value={formState[role.idsField]}
-					items={selectOptions.actors ?? []}
-					placeholder={`Select ${role.label.toLowerCase()} actors...`}
-					inputClass="w-100"
-					type="multiple"
-					disabled={Boolean(fixedActorId && fixedActorRole === role.key)}
+	<div class="mt-3 overflow-hidden position-relative">
+		<div
+			class="d-flex"
+			style={`width: 200%; transform: translateX(${dialogView === 'event-create' ? '-50%' : '0%'}); transition: transform 220ms ease; will-change: transform;`}
+		>
+			<div
+				class="w-50 flex-shrink-0 pe-md-2"
+				style="min-width: 0;"
+				inert={dialogView !== 'link'}
+				aria-hidden={dialogView !== 'link'}
+			>
+				<ObjectEventLinkFormPanel
+					bind:formState
+					selectOptions={localSelectOptions}
+					{fixedObjectId}
+					{fixedEventId}
+					{fixedActorId}
+					{fixedActorRole}
+					{fixedReferenceId}
+					{submitError}
+					{allowInlineEventCreate}
+					onAddEvent={openEventCreateView}
 				/>
 			</div>
-		{/each}
 
-		<div>
-			<label class="form-label fw-semibold mb-1" for="link-reference">References</label>
-			<BaseSelect
-				id="link-reference"
-				bind:value={formState.referenceIds}
-				items={selectOptions.references ?? []}
-				placeholder="Select References..."
-				inputClass="w-100"
-				type="multiple"
-				disabled={Boolean(fixedReferenceId)}
-			/>
-		</div>
-
-		<div>
-			<label class="form-label fw-semibold mb-1" for="link-notes">Notes</label>
-			<BaseTextArea id="link-notes" rows={3} bind:value={formState.notes} customClass="w-100" />
+			<div
+				class="w-50 flex-shrink-0 ps-md-2"
+				style="min-width: 0;"
+				inert={dialogView !== 'event-create'}
+				aria-hidden={dialogView !== 'event-create'}
+			>
+				<ObjectEventInlineEventForm
+					formId="inline-event-create-form"
+					bind:formState={eventFormState}
+					fields={EVENT_FIELDS}
+					validationState={eventValidationState}
+					submitError={eventSubmitError}
+					selectOptions={localSelectOptions}
+					onSubmit={handleCreateEvent}
+				/>
+			</div>
 		</div>
 	</div>
 
 	{#snippet footer()}
-		<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={() => (open = false)} />
-		<BaseButton
-			class="btn btn-primary"
-			text={link?.id ? 'Save Link' : 'Create Link'}
-			loading={saving}
-			onClick={handleSubmit}
-		/>
+		{#if dialogView === 'event-create'}
+			<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={cancelInlineEventCreate} />
+			<BaseButton
+				class="btn btn-primary"
+				text="Save and set"
+				loading={eventSaving}
+				disabled={eventSaving || eventHasValidationErrors}
+				type="submit"
+				form="inline-event-create-form"
+			/>
+		{:else}
+			<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={() => (open = false)} />
+			<BaseButton
+				class="btn btn-primary"
+				text={link?.id ? 'Save Link' : 'Create Link'}
+				loading={saving}
+				onClick={handleSubmit}
+			/>
+		{/if}
 	{/snippet}
 </BaseAlertDialog>
