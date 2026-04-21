@@ -172,12 +172,6 @@
 		return '';
 	});
 
-	const hasEventTypeFilter = $derived(selectedEventTypeRows.length > 0);
-	const hasDateFilter = $derived(Boolean(dateFilterSummary));
-	const hasActorFilter = $derived(selectedActorFilterRows.length > 0);
-	const hasObjectFilter = $derived(selectedObjectRows.length > 0);
-	const hasOwnerFilter = $derived(selectedOwnerRows.length > 0);
-
 	function updateFilters(nextValues = {}) {
 		onFiltersChange({
 			objectIds: normalizedSelectedObjectIds,
@@ -257,7 +251,7 @@
 	<div class="card-body">
 		<div class="d-flex flex-column gap-2">
 			<div class="row g-2 align-items-start">
-				<div class="col-12 col-md-6 col-xl" style={`order: ${hasEventTypeFilter ? 1 : 0};`}>
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event type" onOpen={() => (isEventTypeModalOpen = true)}>
 						{#if selectedEventTypeRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -270,7 +264,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl" style={`order: ${hasDateFilter ? 1 : 0};`}>
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event dates" onOpen={() => (isDateModalOpen = true)}>
 						{#if dateFilterSummary}
 							<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
@@ -280,7 +274,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl" style={`order: ${hasActorFilter ? 1 : 0};`}>
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event actors" onOpen={() => (isActorModalOpen = true)}>
 						{#if selectedActorFilterRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -298,7 +292,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl" style={`order: ${hasObjectFilter ? 1 : 0};`}>
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Objects" onOpen={() => (isObjectModalOpen = true)}>
 						{#if selectedObjectRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -311,7 +305,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl" style={`order: ${hasOwnerFilter ? 1 : 0};`}>
+				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Object ownership" onOpen={() => (isOwnerModalOpen = true)}>
 						{#if selectedOwnerRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>

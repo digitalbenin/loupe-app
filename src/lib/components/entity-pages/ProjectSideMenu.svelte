@@ -16,12 +16,6 @@
 			path: `/projects/${projectId}/actions/entities`
 		},
 		{
-			key: 'export',
-			label: 'Export',
-			icon: 'download',
-			path: `/projects/${projectId}/actions/export`
-		},
-		{
 			key: 'media',
 			label: 'Import media',
 			icon: 'images',
@@ -36,7 +30,13 @@
 						path: `/projects/${projectId}/actions/provenance-research-seed`
 					}
 				]
-			: [])
+			: []),
+		{
+			key: 'export',
+			label: 'Export',
+			icon: 'download',
+			path: `/projects/${projectId}/actions/export`
+		}
 	]);
 
 	function isActiveEntity(entity) {
