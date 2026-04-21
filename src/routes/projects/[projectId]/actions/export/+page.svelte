@@ -4,4 +4,4 @@
 	let { data } = $props();
 </script>
 
-<ProjectExportPage projectId={data.projectId} />
+<ProjectExportPage {data} />

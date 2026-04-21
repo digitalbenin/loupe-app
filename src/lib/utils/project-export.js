@@ -3,11 +3,11 @@ import JSZip from 'jszip';
 
 import { getDb } from '$lib/db/client.js';
 import { objectEvents } from '$lib/db/schema.js';
-import { getProjectById, listRecords } from '$lib/db/queries.js';
+import { getProjectById, listProjectObjectsWithEvents, listRecords } from '$lib/db/queries.js';
 
 const MULTI_VALUE_SEPARATOR = '|';
 const MEDIA_RELATED_FIELDS = new Set(['media', 'importMedia']);
-const INTERNAL_EXPORT_FIELDS = new Set([
+const INTERNAL_ID_EXPORT_FIELDS = new Set([
 	'id',
 	'projectId',
 	'ownerId',
@@ -17,9 +17,11 @@ const INTERNAL_EXPORT_FIELDS = new Set([
 	'targetActorIds',
 	'intermediateActorIds',
 	'referenceIds',
-	'createdAt',
-	'updatedAt',
 	'sortOrder'
+]);
+const INTERNAL_METADATA_EXPORT_FIELDS = new Set([
+	'createdAt',
+	'updatedAt'
 ]);
 const CSV_TABLE_ENTITIES = ['objects', 'actors', 'events', 'references', 'object-events'];
 
@@ -103,9 +105,11 @@ function buildRowMap(rows) {
 	return new Map(rows.map((row) => [row.id, row]));
 }
 
-function stripExportFields(value) {
+function stripExportFields(value, options = {}) {
+	const { allowedInternalFields = new Set() } = options;
+
 	if (Array.isArray(value)) {
-		return value.map((entry) => stripExportFields(entry));
+		return value.map((entry) => stripExportFields(entry, options));
 	}
 
 	if (!value || typeof value !== 'object') {
@@ -115,38 +119,42 @@ function stripExportFields(value) {
 	const result = {};
 
 	for (const [key, entryValue] of Object.entries(value)) {
-		if (MEDIA_RELATED_FIELDS.has(key) || INTERNAL_EXPORT_FIELDS.has(key)) {
+		if (
+			MEDIA_RELATED_FIELDS.has(key)
+			|| INTERNAL_METADATA_EXPORT_FIELDS.has(key)
+			|| (INTERNAL_ID_EXPORT_FIELDS.has(key) && !allowedInternalFields.has(key))
+		) {
 			continue;
 		}
 
-		result[key] = stripExportFields(entryValue);
+		result[key] = stripExportFields(entryValue, options);
 	}
 
 	return result;
 }
 
-function projectActorRow(actorRow) {
-	return stripExportFields(actorRow ?? {});
+function projectActorRow(actorRow, options = {}) {
+	return stripExportFields(actorRow ?? {}, options);
 }
 
-function projectEventRow(eventRow) {
-	return stripExportFields(eventRow ?? {});
+function projectEventRow(eventRow, options = {}) {
+	return stripExportFields(eventRow ?? {}, options);
 }
 
-function projectReferenceRow(referenceRow) {
-	return stripExportFields(referenceRow ?? {});
+function projectReferenceRow(referenceRow, options = {}) {
+	return stripExportFields(referenceRow ?? {}, options);
 }
 
-function projectObjectRow(objectRow, actorMap) {
+function projectObjectRow(objectRow, actorMap, options = {}) {
 	const owner = objectRow?.ownerId ? actorMap.get(objectRow.ownerId) ?? null : null;
 
 	return stripExportFields({
 		...(objectRow ?? {}),
 		ownerName: owner?.name ?? ''
-	});
+	}, options);
 }
 
-function projectRelationRow(relationRow, maps) {
+function projectRelationRow(relationRow, maps, options = {}) {
 	const sourceActorIds = normalizeIdList(relationRow?.sourceActorIds);
 	const targetActorIds = normalizeIdList(relationRow?.targetActorIds);
 	const intermediateActorIds = normalizeIdList(relationRow?.intermediateActorIds);
@@ -168,7 +176,7 @@ function projectRelationRow(relationRow, maps) {
 		referenceTitles: referenceIds
 			.map((referenceId) => maps.references.get(referenceId)?.title ?? referenceId)
 			.join(MULTI_VALUE_SEPARATOR)
-	});
+	}, options);
 }
 
 function buildExportMaps(exportRows) {
@@ -182,13 +190,26 @@ function buildExportMaps(exportRows) {
 
 function buildZipTableRows(exportRows) {
 	const maps = buildExportMaps(exportRows);
+	const objectExportOptions = { allowedInternalFields: new Set(['id', 'ownerId']) };
+	const entityExportOptions = { allowedInternalFields: new Set(['id']) };
+	const relationExportOptions = {
+		allowedInternalFields: new Set([
+			'objectId',
+			'eventId',
+			'sourceActorIds',
+			'targetActorIds',
+			'intermediateActorIds',
+			'referenceIds',
+			'sortOrder'
+		])
+	};
 
 	return {
-		objects: exportRows.objects.map((row) => projectObjectRow(row, maps.actors)),
-		actors: exportRows.actors.map((row) => projectActorRow(row)),
-		events: exportRows.events.map((row) => projectEventRow(row)),
-		references: exportRows.references.map((row) => projectReferenceRow(row)),
-		objectEvents: exportRows.objectEvents.map((row) => projectRelationRow(row, maps))
+		objects: exportRows.objects.map((row) => projectObjectRow(row, maps.actors, objectExportOptions)),
+		actors: exportRows.actors.map((row) => projectActorRow(row, entityExportOptions)),
+		events: exportRows.events.map((row) => projectEventRow(row, entityExportOptions)),
+		references: exportRows.references.map((row) => projectReferenceRow(row, entityExportOptions)),
+		objectEvents: exportRows.objectEvents.map((row) => projectRelationRow(row, maps, relationExportOptions))
 	};
 }
 
@@ -313,7 +334,130 @@ function buildExportBaseName(projectTitle) {
 	return `${sanitizeFileNameSegment(projectTitle)}-${nowDateStamp()}`;
 }
 
-async function loadProjectExportRows(projectId) {
+function normalizeFilterArray(values) {
+	if (!Array.isArray(values)) {
+		return [];
+	}
+
+	return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
+}
+
+function normalizeOrderedFilterArray(values) {
+	if (!Array.isArray(values)) {
+		return [];
+	}
+
+	return values.map((value) => String(value ?? '').trim());
+}
+
+function normalizeExportFilters(filters = {}) {
+	return {
+		objectIds: normalizeFilterArray(filters.objectIds),
+		ownerIds: normalizeFilterArray(filters.ownerIds),
+		eventTypes: normalizeFilterArray(filters.eventTypes),
+		eventDateFrom: String(filters.eventDateFrom ?? '').trim(),
+		eventDateTo: String(filters.eventDateTo ?? '').trim(),
+		actorIds: normalizeFilterArray(filters.actorIds),
+		actorRoles: normalizeFilterArray(filters.actorRoles),
+		searchFields: normalizeOrderedFilterArray(filters.searchFields),
+		searchTerms: normalizeOrderedFilterArray(filters.searchTerms)
+	};
+}
+
+function hasActiveExportFilters(filters = {}) {
+	const normalized = normalizeExportFilters(filters);
+
+	return (
+		normalized.objectIds.length > 0
+		|| normalized.ownerIds.length > 0
+		|| normalized.eventTypes.length > 0
+		|| Boolean(normalized.eventDateFrom)
+		|| Boolean(normalized.eventDateTo)
+		|| normalized.actorIds.length > 0
+		|| normalized.actorRoles.length > 0
+		|| normalized.searchTerms.some(Boolean)
+	);
+}
+
+function collectFilteredExportIds(objectRows, relationRows) {
+	const actorIds = new Set();
+	const eventIds = new Set();
+	const referenceIds = new Set();
+
+	for (const objectRow of objectRows) {
+		const ownerId = String(objectRow.ownerId ?? '').trim();
+		if (ownerId) {
+			actorIds.add(ownerId);
+		}
+	}
+
+	for (const relationRow of relationRows) {
+		const eventId = String(relationRow.eventId ?? '').trim();
+		if (eventId) {
+			eventIds.add(eventId);
+		}
+
+		for (const actorId of normalizeIdList(relationRow.sourceActorIds)) {
+			actorIds.add(actorId);
+		}
+
+		for (const actorId of normalizeIdList(relationRow.targetActorIds)) {
+			actorIds.add(actorId);
+		}
+
+		for (const actorId of normalizeIdList(relationRow.intermediateActorIds)) {
+			actorIds.add(actorId);
+		}
+
+		for (const referenceId of normalizeIdList(relationRow.referenceIds)) {
+			referenceIds.add(referenceId);
+		}
+	}
+
+	return { actorIds, eventIds, referenceIds };
+}
+
+async function loadProjectExportRows(projectId, filters = {}) {
+	const normalizedFilters = normalizeExportFilters(filters);
+
+	if (hasActiveExportFilters(normalizedFilters)) {
+		const [projectRow, actorRows, eventRows, referenceRows, filteredObjectsWithEvents] = await Promise.all([
+			getProjectById(projectId),
+			listRecords('actors', projectId),
+			listRecords('events', projectId),
+			listRecords('references', projectId),
+			listProjectObjectsWithEvents(projectId, normalizedFilters)
+		]);
+
+		if (!projectRow) {
+			throw new Error('Project not found.');
+		}
+
+		const filteredObjectRows = filteredObjectsWithEvents.map(({ linkedEvents, ...objectRow }) =>
+			sanitizeSourceRow(objectRow)
+		);
+		const filteredRelationRows = filteredObjectsWithEvents
+			.flatMap((objectRow) => objectRow.linkedEvents ?? [])
+			.map((row) => sanitizeSourceRow(row))
+			.sort(compareRelationRows);
+		const selectedIds = collectFilteredExportIds(filteredObjectRows, filteredRelationRows);
+
+		return {
+			project: sanitizeSourceRow(projectRow),
+			actors: actorRows
+				.filter((row) => selectedIds.actorIds.has(String(row.id ?? '').trim()))
+				.map((row) => sanitizeSourceRow(row)),
+			objects: filteredObjectRows,
+			events: eventRows
+				.filter((row) => selectedIds.eventIds.has(String(row.id ?? '').trim()))
+				.map((row) => sanitizeSourceRow(row)),
+			references: referenceRows
+				.filter((row) => selectedIds.referenceIds.has(String(row.id ?? '').trim()))
+				.map((row) => sanitizeSourceRow(row)),
+			objectEvents: filteredRelationRows
+		};
+	}
+
 	const db = await getDb();
 	const [projectRow, actorRows, objectRows, eventRows, referenceRows, objectEventRows] = await Promise.all([
 		getProjectById(projectId),
@@ -458,8 +602,8 @@ async function downloadObjectsJsonExport(exportRows) {
 	};
 }
 
-export async function downloadProjectExport(projectId, formatKey) {
-	const exportRows = await loadProjectExportRows(projectId);
+export async function downloadProjectExport(projectId, formatKey, filters = {}) {
+	const exportRows = await loadProjectExportRows(projectId, filters);
 
 	if (formatKey === 'flat-csv') {
 		return downloadFlatCsvExport(exportRows);
