@@ -1,7 +1,9 @@
 <script>
 	import { resolve } from '$app/paths';
-	import { schemePastel1, schemePastel2 } from 'd3-scale-chromatic';
-	import { EVENT_TYPE_LABELS, EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
+	import {
+		EVENT_TYPE_LABELS,
+		getEventTypeColor
+	} from '$lib/config/event-types.js';
 	import {
 		getEventDatePhrase,
 		getGeneratedObjectEventSentence,
@@ -18,8 +20,6 @@
 		eventLocationEnd = '',
 		actorGroups = []
 	} = $props();
-
-	const PASTEL_PALETTE = [...schemePastel1, ...schemePastel2];
 
 	const eventTypeLabel = $derived(EVENT_TYPE_LABELS[eventType] ?? eventType ?? 'Unknown');
 
@@ -39,27 +39,6 @@
 			actorGroups
 		});
 	});
-
-	function getStringHash(value) {
-		let hash = 0;
-		for (let i = 0; i < value.length; i += 1) {
-			hash = (hash << 5) - hash + value.charCodeAt(i);
-			hash |= 0;
-		}
-
-		return Math.abs(hash);
-	}
-
-	function getEventTypeColor(type) {
-		const normalizedType = String(type ?? '').trim();
-		if (!normalizedType) {
-			return '#f8f9fa';
-		}
-
-		const knownTypeIndex = EVENT_TYPE_VALUES.indexOf(normalizedType);
-		const index = knownTypeIndex >= 0 ? knownTypeIndex : getStringHash(normalizedType);
-		return PASTEL_PALETTE[index % PASTEL_PALETTE.length];
-	}
 
 	const tileBackgroundColor = $derived(getEventTypeColor(eventType));
 	const tileStyle = $derived(`background-color: ${tileBackgroundColor}; border-color: rgba(0, 0, 0, 0.12);`);
