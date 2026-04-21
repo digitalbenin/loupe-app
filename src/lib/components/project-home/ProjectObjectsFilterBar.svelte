@@ -1,4 +1,5 @@
 <script>
+	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { EVENT_TYPE_SELECT_ITEMS } from '$lib/config/event-types.js';
 	import {
 		normalizeObjectEventActorRoleFilters,
@@ -64,6 +65,7 @@
 	let isEventTypeModalOpen = $state(false);
 	let isActorModalOpen = $state(false);
 	let isDateModalOpen = $state(false);
+	let advancedSearchOpen = $state(false);
 
 	const normalizedObjectOptions = $derived(
 		objectOptions
@@ -170,6 +172,12 @@
 		return '';
 	});
 
+	const hasEventTypeFilter = $derived(selectedEventTypeRows.length > 0);
+	const hasDateFilter = $derived(Boolean(dateFilterSummary));
+	const hasActorFilter = $derived(selectedActorFilterRows.length > 0);
+	const hasObjectFilter = $derived(selectedObjectRows.length > 0);
+	const hasOwnerFilter = $derived(selectedOwnerRows.length > 0);
+
 	function updateFilters(nextValues = {}) {
 		onFiltersChange({
 			objectIds: normalizedSelectedObjectIds,
@@ -239,21 +247,17 @@
 			actorRoles: normalizedSelectedActorRoleFilters.filter((entry) => entry !== normalizedValue)
 		});
 	}
+
+	function toggleAdvancedSearch() {
+		advancedSearchOpen = !advancedSearchOpen;
+	}
 </script>
 
 <section class="card border-secondary-subtle">
 	<div class="card-body">
-		<div class="d-flex flex-column gap-3">
-			{#key JSON.stringify([selectedSearchFields, selectedSearchTerms])}
-				<ProjectHomeSearchFilters
-					{selectedSearchFields}
-					{selectedSearchTerms}
-					onSearchesChange={updateFilters}
-				/>
-			{/key}
-
+		<div class="d-flex flex-column gap-2">
 			<div class="row g-2 align-items-start">
-				<div class="col-12 col-md-6 col-xl">
+				<div class="col-12 col-md-6 col-xl" style={`order: ${hasEventTypeFilter ? 1 : 0};`}>
 					<ProjectFilterField label="Event type" onOpen={() => (isEventTypeModalOpen = true)}>
 						{#if selectedEventTypeRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -266,7 +270,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl">
+				<div class="col-12 col-md-6 col-xl" style={`order: ${hasDateFilter ? 1 : 0};`}>
 					<ProjectFilterField label="Event dates" onOpen={() => (isDateModalOpen = true)}>
 						{#if dateFilterSummary}
 							<ProjectFilterSelectedRow text={dateFilterSummary} onRemove={clearDateFilter} />
@@ -276,7 +280,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl">
+				<div class="col-12 col-md-6 col-xl" style={`order: ${hasActorFilter ? 1 : 0};`}>
 					<ProjectFilterField label="Event actors" onOpen={() => (isActorModalOpen = true)}>
 						{#if selectedActorFilterRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -294,7 +298,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl">
+				<div class="col-12 col-md-6 col-xl" style={`order: ${hasObjectFilter ? 1 : 0};`}>
 					<ProjectFilterField label="Objects" onOpen={() => (isObjectModalOpen = true)}>
 						{#if selectedObjectRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -307,7 +311,7 @@
 					</ProjectFilterField>
 				</div>
 
-				<div class="col-12 col-md-6 col-xl">
+				<div class="col-12 col-md-6 col-xl" style={`order: ${hasOwnerFilter ? 1 : 0};`}>
 					<ProjectFilterField label="Object ownership" onOpen={() => (isOwnerModalOpen = true)}>
 						{#if selectedOwnerRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
@@ -319,6 +323,27 @@
 						{/if}
 					</ProjectFilterField>
 				</div>
+			</div>
+
+			<div class="d-flex flex-column gap-2">
+				<div class="d-flex justify-content-end">
+					<BaseButton
+						class="btn btn-link btn-sm p-0 m-0 text-decoration-none"
+						icon={advancedSearchOpen ? 'chevron-up' : 'chevron-down'}
+						text="Advanced objects search"
+						onClick={toggleAdvancedSearch}
+					/>
+				</div>
+
+				{#if advancedSearchOpen}
+					{#key JSON.stringify([selectedSearchFields, selectedSearchTerms])}
+						<ProjectHomeSearchFilters
+							{selectedSearchFields}
+							{selectedSearchTerms}
+							onSearchesChange={updateFilters}
+						/>
+					{/key}
+				{/if}
 			</div>
 		</div>
 	</div>

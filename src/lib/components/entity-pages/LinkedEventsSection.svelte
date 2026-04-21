@@ -11,6 +11,7 @@
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/entities/actions.js';
 	import {
+		getGeneratedObjectEventSentence,
 		getEventDateLabel,
 		getEventDatePhrase,
 		getEventIntro,
@@ -31,6 +32,9 @@
 	let reordering = $state(false);
 	let orderedLinkedEvents = $state([]);
 	let openDetailsByLinkId = $state({});
+	let objectViewMode = $state('cards');
+	let copyStatus = $state('idle');
+	let copyResetTimeoutId = $state(null);
 
 	const sourceLabels = {
 		objects: { title: 'Linked Events', icon: 'calendar-event' },
@@ -57,6 +61,28 @@
 
 		return Array.isArray(linkedEvents) ? linkedEvents : [];
 	}
+
+	const textViewParagraph = $derived.by(() => {
+		if (entityType !== 'objects') {
+			return '';
+		}
+
+		return getDisplayedLinkedEvents()
+			.map((link) => {
+				const actorGroups = getActorGroups(link);
+				return getGeneratedObjectEventSentence({
+					type: link.eventType,
+					dateEdtf: link.eventDateEdtf,
+					locationStart: link.eventLocationStart,
+					locationEnd: link.eventLocationEnd,
+					actorGroups
+				});
+			})
+			.filter(Boolean)
+			.join('\n');
+	});
+
+	const textViewRowCount = $derived.by(() => Math.max(textViewParagraph.split('\n').filter(Boolean).length, 3));
 
 	function isDetailsOpen(linkId) {
 		return Boolean(openDetailsByLinkId[linkId]);
@@ -88,6 +114,10 @@
 		showAddDialog = true;
 	}
 
+	function setObjectViewMode(mode) {
+		objectViewMode = mode;
+	}
+
 	function promptDelete(link) {
 		selectedLink = link;
 		deleteError = '';
@@ -109,6 +139,30 @@
 		} finally {
 			deleting = false;
 		}
+	}
+
+	async function copyTextViewParagraph() {
+		if (!textViewParagraph) {
+			return;
+		}
+
+		copyStatus = 'copying';
+
+		try {
+			await navigator.clipboard.writeText(textViewParagraph);
+			copyStatus = 'copied';
+		} catch {
+			copyStatus = 'error';
+		}
+
+		if (copyResetTimeoutId) {
+			clearTimeout(copyResetTimeoutId);
+		}
+
+		copyResetTimeoutId = setTimeout(() => {
+			copyStatus = 'idle';
+			copyResetTimeoutId = null;
+		}, 1800);
 	}
 
 	function moveLinkInOrder(items, draggedId, targetId, dropPosition = 'before') {
@@ -172,7 +226,17 @@
 		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
 	>
 		<h2 class="h4 mb-0"><i class={`bi bi-${sourceLabels[entityType].icon} me-2`}></i>{sourceLabels[entityType].title}</h2>
-		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Link" onClick={openAddDialog} />
+		<div class="d-inline-flex flex-wrap gap-2 align-items-center">
+			{#if entityType === 'objects'}
+				<BaseButton
+					class="btn btn-sm btn-outline-secondary"
+					icon={objectViewMode === 'text' ? 'grid-3x3-gap' : 'body-text'}
+					text={objectViewMode === 'text' ? 'Cards' : 'Text'}
+					onClick={() => setObjectViewMode(objectViewMode === 'text' ? 'cards' : 'text')}
+				/>
+			{/if}
+			<BaseButton class="btn btn-sm btn-primary" icon="link" text="Add Link" onClick={openAddDialog} />
+		</div>
 	</div>
 
 	<div class="card-body">
@@ -182,6 +246,27 @@
 			<div class="alert alert-danger">{reorderError}</div>
 		{:else if linkedEvents.length === 0}
 			<p class="mb-0 text-body-secondary">No linked events found.</p>
+		{:else if entityType === 'objects' && objectViewMode === 'text'}
+			<div class="d-flex flex-column gap-3">
+				<div class="d-flex flex-column flex-md-row align-items-md-start justify-content-md-between gap-2">
+					<textarea
+						class="form-control flex-grow-1"
+						rows={textViewRowCount}
+						readonly
+						spellcheck="false"
+						value={textViewParagraph}
+					></textarea>
+					<div class="d-inline-flex flex-wrap gap-2 flex-shrink-0">
+						<BaseButton
+							class="btn btn-sm btn-outline-secondary"
+							icon={copyStatus === 'copied' ? 'clipboard-check' : 'clipboard'}
+							text={copyStatus === 'copied' ? 'Copied' : copyStatus === 'error' ? 'Copy failed' : 'Copy text'}
+							onClick={copyTextViewParagraph}
+							disabled={copyStatus === 'copying'}
+						/>
+					</div>
+				</div>
+			</div>
 		{:else}
 			<div class="d-flex flex-column gap-3">
 				{#each getDisplayedLinkedEvents() as link (link.id)}
