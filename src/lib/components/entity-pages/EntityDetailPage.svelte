@@ -14,13 +14,12 @@
 </svelte:head>
 
 <EntityPageHeader
-	eyebrow={data.config.singular}
 	title={data.entity === 'events' ? String(data.record[data.config.titleField] ?? '').trim() || 'untitled' : data.record[data.config.titleField] || data.record.id}
 	icon={data.config.icon}
 >
-	{#snippet actions()}
+	{#snippet pretitle()}
 		<BaseButton
-			class="btn btn-sm btn-outline-secondary"
+			class="btn btn-sm btn-link px-0 py-0 text-body-secondary text-decoration-none text-uppercase small fw-semibold"
 			icon="arrow-left"
 			text="Back"
 			onClick={() => goto(resolve(`/projects/${data.projectId}/${data.entity}`))}
