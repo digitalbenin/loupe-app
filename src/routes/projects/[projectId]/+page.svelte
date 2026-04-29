@@ -3,14 +3,22 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { extent } from 'd3-array';
+	import { scaleTime } from 'd3-scale';
+	import edtf, { parse } from 'edtf';
+	import { mapEDTF } from '$lib/utils/timeline.js';
 	import ProjectObjectEventsRow from '$lib/components/project-home/ProjectObjectEventsRow.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
 	import { getProjectObjectsWithEventsPage } from '$lib/utils/projects.js';
+	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
+	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
 
 	let { data } = $props();
 	const hasAnyObjects = $derived(data.objectOptions.length > 0);
 	const pageSize = $derived(data.objectsPageSize ?? 100);
-	const initialObjectRows = $derived(Array.isArray(data.objectsWithEvents) ? data.objectsWithEvents : []);
+	const initialObjectRows = $derived(
+		Array.isArray(data.objectsWithEvents) ? data.objectsWithEvents : []
+	);
 	const routeStateKey = $derived(
 		JSON.stringify({
 			query: buildCurrentQueryKey(),
@@ -55,7 +63,9 @@
 		const eventDateFrom = String(filters.eventDateFrom ?? data.selectedEventDateFrom ?? '').trim();
 		const eventDateTo = String(filters.eventDateTo ?? data.selectedEventDateTo ?? '').trim();
 		const actorIds = normalizeArrayValues(filters.actorIds ?? data.selectedActorIds);
-		const actorRoleFilters = normalizeArrayValues(filters.actorRoles ?? data.selectedActorRoleFilters);
+		const actorRoleFilters = normalizeArrayValues(
+			filters.actorRoles ?? data.selectedActorRoleFilters
+		);
 		const searchFields = normalizeOrderedValues(filters.searchFields ?? data.selectedSearchFields);
 		const searchTerms = normalizeOrderedValues(filters.searchTerms ?? data.selectedSearchTerms);
 
@@ -166,11 +176,11 @@
 
 	function shouldPrefetchNextPage() {
 		if (
-			typeof window === 'undefined'
-			|| !loadMoreSentinel
-			|| !hasMoreObjects
-			|| loadingMoreObjects
-			|| data.objectsWithEventsError
+			typeof window === 'undefined' ||
+			!loadMoreSentinel ||
+			!hasMoreObjects ||
+			loadingMoreObjects ||
+			data.objectsWithEventsError
 		) {
 			return false;
 		}
@@ -191,7 +201,10 @@
 		const nextPage = currentPage + 1;
 
 		try {
-			const result = await getProjectObjectsWithEventsPage(data.projectId, buildPageOptions(nextPage));
+			const result = await getProjectObjectsWithEventsPage(
+				data.projectId,
+				buildPageOptions(nextPage)
+			);
 
 			if (requestKey !== buildCurrentQueryKey()) {
 				return;
@@ -203,7 +216,10 @@
 
 			const nextRows = Array.isArray(result.data?.items) ? result.data.items : [];
 			const existingIds = new Set(loadedObjectRows.map((row) => row.id));
-			loadedObjectRows = [...loadedObjectRows, ...nextRows.filter((row) => !existingIds.has(row.id))];
+			loadedObjectRows = [
+				...loadedObjectRows,
+				...nextRows.filter((row) => !existingIds.has(row.id))
+			];
 			totalObjectCount = result.data?.totalCount ?? totalObjectCount;
 			hasMoreObjects = Boolean(result.data?.hasMore);
 			currentPage = result.data?.page ?? nextPage;
@@ -279,6 +295,32 @@
 			void loadNextObjectPage();
 		}
 	});
+
+	// start creating timescale
+	const min = $derived(
+		loadedObjectRows
+			.map((row) =>
+				row.linkedEvents
+					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).beginOfTheBegin)
+					.filter(Boolean)
+			)
+			.flat()
+	);
+	const max = $derived(
+		loadedObjectRows
+			.map((row) =>
+				row.linkedEvents
+					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).endOfTheEnd)
+					.filter(Boolean)
+			)
+			.flat()
+	);
+	let pixelsPerYear = $state(4);
+	const extentMinMax = $derived(extent([...min, ...max]));
+	const maxRange = $derived(
+		(extentMinMax[1]?.getFullYear() - extentMinMax[0]?.getFullYear()) * pixelsPerYear
+	);
+	const xScale = $derived(scaleTime().domain(extentMinMax).range([0, maxRange]));
 </script>
 
 <svelte:head>
@@ -301,7 +343,8 @@
 					<p class="text-uppercase fw-semibold small text-primary mb-0">Welcome</p>
 					<h1 class="h4 mb-0">This project has no objects yet.</h1>
 					<p class="mb-0 mt-2 small text-body-secondary">
-						Start by adding one object manually or bring in a whole CSV to populate the workspace faster.
+						Start by adding one object manually or bring in a whole CSV to populate the workspace
+						faster.
 					</p>
 				</div>
 
@@ -310,7 +353,10 @@
 						<article class="card h-100 border-secondary-subtle">
 							<div class="card-body d-flex flex-column gap-3 p-3">
 								<div class="d-flex align-items-center gap-2">
-									<div class="bg-primary-subtle text-primary rounded-3 d-inline-flex align-items-center justify-content-center" style="width: 2.5rem; height: 2.5rem;">
+									<div
+										class="bg-primary-subtle text-primary rounded-3 d-inline-flex align-items-center justify-content-center"
+										style="width: 2.5rem; height: 2.5rem;"
+									>
 										<i class="bi bi-box-seam"></i>
 									</div>
 									<h2 class="h6 mb-0">Create the first object</h2>
@@ -336,14 +382,18 @@
 						<article class="card h-100 border-secondary-subtle">
 							<div class="card-body d-flex flex-column gap-3 p-3">
 								<div class="d-flex align-items-center gap-2">
-									<div class="bg-primary-subtle text-primary rounded-3 d-inline-flex align-items-center justify-content-center" style="width: 2.5rem; height: 2.5rem;">
+									<div
+										class="bg-primary-subtle text-primary rounded-3 d-inline-flex align-items-center justify-content-center"
+										style="width: 2.5rem; height: 2.5rem;"
+									>
 										<i class="bi bi-filetype-csv"></i>
 									</div>
 									<h2 class="h6 mb-0">Import objects from CSV</h2>
 								</div>
 								<div class="d-flex flex-column gap-2">
 									<p class="mb-0 small text-body-secondary">
-										Load a spreadsheet and continue in the import flow to review records before saving them.
+										Load a spreadsheet and continue in the import flow to review records before
+										saving them.
 									</p>
 								</div>
 								<div class="mt-auto">
@@ -389,26 +439,43 @@
 				</div>
 			</section>
 		{:else if data.objectsWithEventsError}
-		<div class="alert alert-danger">{data.objectsWithEventsError}</div>
+			<div class="alert alert-danger">{data.objectsWithEventsError}</div>
 		{:else if loadedObjectRows.length === 0}
-		<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
+			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<div class="fw-semibold mt-3 mb-0">
-				{totalObjectCount} objects
+			<div class="fw-semibold mt-3 mb-0 d-flex align-items-center justify-content-between">
+				<div>{totalObjectCount} objects</div>
+				<div class="d-flex align-items-center gap-2">
+					<input
+						type="number"
+						class="form-control form-sm"
+						min="1"
+						max="100"
+						step="1"
+						bind:value={pixelsPerYear}
+					/>
+					<span class="small text-body-secondary"> pixels/year</span>
+				</div>
 			</div>
-			<section class="bg-white border rounded p-3 d-flex flex-column gap-3">
-				<div class="d-flex flex-column">
+			<section class="bg-white border rounded p-3 d-flex flex-column overflow-hidden gap-3">
+				<div class="d-flex flex-column overflow-x-auto position-relative">
+					<TimelinexAxis {xScale} width={maxRange} />
 					{#each loadedObjectRows as objectRow, index (objectRow.id)}
+						<ProjectObjectEventsRowHeader projectId={data.projectId} {objectRow}
+						></ProjectObjectEventsRowHeader>
 						<ProjectObjectEventsRow
 							projectId={data.projectId}
 							{objectRow}
+							{xScale}
 							isLast={index === loadedObjectRows.length - 1}
 						/>
 					{/each}
 				</div>
 
 				{#if loadMoreError}
-					<div class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0">
+					<div
+						class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
+					>
 						<span>{loadMoreError}</span>
 						<BaseButton
 							class="btn btn-sm btn-outline-danger"
@@ -420,7 +487,10 @@
 				{/if}
 
 				{#if hasMoreObjects}
-					<div bind:this={loadMoreSentinel} class="d-flex align-items-center justify-content-center py-3">
+					<div
+						bind:this={loadMoreSentinel}
+						class="d-flex align-items-center justify-content-center py-3"
+					>
 						{#if loadingMoreObjects}
 							<div class="d-inline-flex align-items-center gap-2 small text-body-secondary">
 								<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>

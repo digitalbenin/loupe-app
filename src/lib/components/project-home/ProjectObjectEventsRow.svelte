@@ -2,16 +2,23 @@
 	import { resolve } from '$app/paths';
 	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
 	import ProjectEventTile from './ProjectEventTile.svelte';
+	import Timeline from './Timeline.svelte';
 
-	let { projectId, objectRow, isLast = false } = $props();
+	let { projectId, objectRow, isLast = false, xScale } = $props();
 
-	const objectTitle = $derived(String(objectRow?.title ?? '').trim() || objectRow?.id || 'Untitled object');
-	const linkedEvents = $derived(Array.isArray(objectRow?.linkedEvents) ? objectRow.linkedEvents : []);
+	const objectTitle = $derived(
+		String(objectRow?.title ?? '').trim() || objectRow?.id || 'Untitled object'
+	);
+	const linkedEvents = $derived(
+		Array.isArray(objectRow?.linkedEvents) ? objectRow.linkedEvents : []
+	);
 </script>
 
-
-<article class={`d-flex flex-column gap-3 py-3 ${isLast ? '' : 'border-bottom'}`}>
-	<header class="d-flex align-items-start gap-3">
+<article
+	class={`d-flex flex-column gap-3 py-3 ${isLast ? '' : 'border-bottom'}`}
+	style="width:{xScale.range()[1]}px;"
+>
+	<!-- <header class="d-flex align-items-start gap-3">
 		<EntityListMediaPreview media={objectRow?.media ?? []} size={44} />
 		<div class="d-flex flex-column gap-1 min-w-0">
 			<a
@@ -21,13 +28,14 @@
 				{objectTitle}
 			</a>
 		</div>
-	</header>
+	</header> -->
 
 	{#if linkedEvents.length === 0}
 		<p class="mb-0 small text-body-secondary">No linked events.</p>
 	{:else}
-		<div class="d-flex flex-wrap align-items-stretch gap-2 min-w-0">
-			{#each linkedEvents as linkedEvent (`${objectRow.id}-${linkedEvent.id}`)}
+		<div>
+			<Timeline events={linkedEvents} {xScale} />
+			<!-- {#each linkedEvents as linkedEvent (`${objectRow.id}-${linkedEvent.id}`)}
 				<ProjectEventTile
 					{projectId}
 					eventId={linkedEvent.eventId}
@@ -38,7 +46,7 @@
 					eventLocationEnd={linkedEvent.eventLocationEnd}
 					actorGroups={linkedEvent.actorGroups}
 				/>
-			{/each}
+			{/each} -->
 		</div>
 	{/if}
 </article>
