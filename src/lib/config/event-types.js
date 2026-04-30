@@ -1,4 +1,4 @@
-import { schemePastel1, schemePastel2 } from 'd3-scale-chromatic';
+import { schemePastel1, schemePastel2, schemeCategory10 } from 'd3-scale-chromatic';
 
 export const EVENT_TYPE_OPTIONS = [
 	{ title: 'Auction', value: 'auction' },
@@ -64,13 +64,13 @@ export const EVENT_TYPE_CATEGORY_VALUES = [
 	'unknown'
 ];
 
-const PASTEL_RED = schemePastel1[0];
-const PASTEL_BLUE = schemePastel1[1];
-const PASTEL_GREEN = schemePastel1[2];
-const PASTEL_YELLOW = schemePastel1[5] ?? schemePastel2[5];
-const PASTEL_ORANGE = schemePastel1[4];
-const PASTEL_LAVENDER = schemePastel1[3];
-const PASTEL_GREY = schemePastel1[8] ?? schemePastel2[7] ?? '#f2f2f2';
+const PASTEL_RED = schemeCategory10[0];
+const PASTEL_BLUE = schemeCategory10[1];
+const PASTEL_GREEN = schemeCategory10[2];
+const PASTEL_YELLOW = schemeCategory10[3]
+const PASTEL_ORANGE = schemeCategory10[4];
+const PASTEL_LAVENDER = schemeCategory10[5];
+const PASTEL_GREY = schemeCategory10[7]
 
 const EVENT_TYPE_CATEGORY_BY_VALUE = {
 	looted: 'Loss, Theft, and Dispossession',
