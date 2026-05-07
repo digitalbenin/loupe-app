@@ -4,7 +4,7 @@
 	import ProjectEventTile from './ProjectEventTile.svelte';
 	import Timeline from './Timeline.svelte';
 
-	let { projectId, objectRow, isLast = false, xScale, simple } = $props();
+	let { projectId, objectRow, isLast = false, xScale, simple, root } = $props();
 
 	const objectTitle = $derived(
 		String(objectRow?.title ?? '').trim() || objectRow?.id || 'Untitled object'
@@ -34,7 +34,7 @@
 		<p class="mb-0 small text-body-secondary">No linked events.</p>
 	{:else}
 		<div>
-			<Timeline events={linkedEvents} {xScale} {simple} />
+			<Timeline events={linkedEvents} {xScale} {simple} {root} />
 			<!-- {#each linkedEvents as linkedEvent (`${objectRow.id}-${linkedEvent.id}`)}
 				<ProjectEventTile
 					{projectId}

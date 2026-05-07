@@ -324,6 +324,7 @@
 
 	let heigth = $state(0);
 	let simple = $state(false);
+	let root = $state();
 </script>
 
 <svelte:head>
@@ -470,6 +471,7 @@
 				<div
 					class="d-flex flex-column overflow-x-auto position-relative"
 					bind:clientHeight={heigth}
+					bind:this={root}
 				>
 					<TimelinexAxis {xScale} width={maxRange} ticksHeigth={heigth} />
 					{#each loadedObjectRows as objectRow, index (objectRow.id)}
@@ -480,6 +482,7 @@
 							{objectRow}
 							{xScale}
 							{simple}
+							{root}
 							isLast={index === loadedObjectRows.length - 1}
 						/>
 					{/each}

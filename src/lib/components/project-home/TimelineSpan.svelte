@@ -3,7 +3,15 @@
 	import { getEventTypeColor } from '$lib/config/event-types.js';
 	import { getDateFromDateTime } from '$lib/utils/timeline.js';
 	import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
-	const { event, xScale, simple } = $props();
+	import { IsInViewport } from 'runed';
+	const { event, xScale, simple, root } = $props();
+
+	let targetNode = $state();
+	const inViewport = new IsInViewport(() => targetNode, {
+		get root() {
+			return root;
+		}
+	});
 
 	const parsedEDTF = $derived.by(() => {
 		const parsed = parse(event.eventDateEdtf);
@@ -104,12 +112,14 @@
 	});
 
 	const eventDatePhrase = $derived.by(() => getEventDatePhrase(event.eventDateEdtf));
+	$inspect(inViewport.current);
 </script>
 
-<div title={eventDatePhrase} popovertarget="my-popover">
+<div title={eventDatePhrase}>
 	{#if parsedEDTF.values}
 		{#if intervalWidth}
 			<div
+				bind:this={targetNode}
 				class="position-absolute interval h-100 border-start border-end border-white border-2"
 				style="
 				--color-type:{getEventTypeColor(event.eventType)};
@@ -129,6 +139,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
+					bind:this={targetNode}
 					class="position-absolute span h-100"
 					style="
 				--color-type:{getEventTypeColor(event.eventType)};
