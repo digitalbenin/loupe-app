@@ -3,7 +3,7 @@
 	import TimelineSpan from './TimelineSpan.svelte';
 	import { getEventTypeColor } from '$lib/config/event-types.js';
 
-	const { events = [], xScale } = $props();
+	const { events = [], xScale, simple } = $props();
 </script>
 
 <div>
@@ -12,7 +12,7 @@
 			style="width:{xScale.range()[1]}px; height: 20px;"
 			class="position-relative mb-2 overflow-visible"
 		>
-			<TimelineSpan {event} {xScale} />
+			<TimelineSpan {event} {xScale} {simple} />
 		</div>
 	{/each}
 </div>

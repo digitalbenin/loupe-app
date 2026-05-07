@@ -3,7 +3,7 @@
 	import { getEventTypeColor } from '$lib/config/event-types.js';
 	import { getDateFromDateTime } from '$lib/utils/timeline.js';
 	import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
-	const { event, xScale } = $props();
+	const { event, xScale, simple } = $props();
 
 	const parsedEDTF = $derived.by(() => {
 		const parsed = parse(event.eventDateEdtf);
@@ -138,9 +138,18 @@
 					onclick={() => {
 						console.log(parsedEDTF);
 					}}
-					class:approximate={parsedEDTF.approximate || parsedEDTF.values[i].approximate}
-					class:uncertain={parsedEDTF.uncertain || parsedEDTF.values[i].uncertain}
-					class:unspecified={parsedEDTF.unspecified || parsedEDTF.values[i].unspecified}
+					class:approximate={(parsedEDTF.approximate || parsedEDTF.values[i].approximate) &&
+						!simple}
+					class:uncertain={(parsedEDTF.uncertain || parsedEDTF.values[i].uncertain) && !simple}
+					class:unspecified={(parsedEDTF.unspecified || parsedEDTF.values[i].unspecified) &&
+						!simple}
+					class:simple={simple &&
+						(parsedEDTF.approximate ||
+							parsedEDTF.uncertain ||
+							parsedEDTF.unspecified ||
+							parsedEDTF.values[i].approximate ||
+							parsedEDTF.values[i].uncertain ||
+							parsedEDTF.values[i].unspecified)}
 				></div>
 				{#if parsedEDTF.valuesParsed.length === 1 || i}
 					<div
@@ -216,5 +225,10 @@
 			white 5px,
 			white 10px
 		) !important;
+	}
+
+	.simple {
+		background-color: rgb(from var(--color-type) r g b / 0.5) !important;
+		border: 0.5px solid var(--color-type);
 	}
 </style>
