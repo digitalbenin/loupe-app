@@ -12,6 +12,7 @@
 	import { getProjectObjectsWithEventsPage } from '$lib/utils/projects.js';
 	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
 	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
+	import Timeline from '$lib/components/timeline/Timeline.svelte';
 
 	let { data } = $props();
 	const hasAnyObjects = $derived(data.objectOptions.length > 0);
@@ -432,7 +433,7 @@
 			onFiltersChange={handleFiltersChange}
 		/>
 
-		{#if applyingFilters}
+		<!-- {#if applyingFilters}
 			<section class="bg-white border rounded p-4 d-flex align-items-center justify-content-center">
 				<div class="d-inline-flex align-items-center gap-3 text-body-secondary">
 					<span class="spinner-border" aria-hidden="true"></span>
@@ -441,83 +442,42 @@
 						<span class="small">Fetching filtered results...</span>
 					</div>
 				</div>
-			</section>
-		{:else if data.objectsWithEventsError}
+			</section> -->
+		{#if data.objectsWithEventsError}
 			<div class="alert alert-danger">{data.objectsWithEventsError}</div>
 		{:else if loadedObjectRows.length === 0}
 			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<div class="fw-semibold mt-3 mb-0 d-flex align-items-center justify-content-between">
-				<div>{totalObjectCount} objects</div>
-				<div class="d-flex align-items-center gap-4">
-					<div class="d-flex align-items-center gap-2">
-						<input
-							type="number"
-							class="form-control form-sm"
-							min="1"
-							max="100"
-							step="1"
-							bind:value={pixelsPerYear}
-						/>
-						<span class="small text-body-secondary"> pixels/year</span>
-					</div>
-					<div class="d-flex align-items-center gap-2">
-						<input type="checkbox" class="form-check-input" bind:checked={simple} />
-						<span class="small text-body-secondary"> Simple view</span>
-					</div>
-				</div>
-			</div>
-			<section class="bg-white border rounded p-3 d-flex flex-column overflow-hidden gap-3">
+			<Timeline objects={loadedObjectRows} />
+			{#if loadMoreError}
 				<div
-					class="d-flex flex-column overflow-x-auto position-relative"
-					bind:clientHeight={heigth}
-					bind:this={root}
+					class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
 				>
-					<TimelinexAxis {xScale} width={maxRange} ticksHeigth={heigth} />
-					{#each loadedObjectRows as objectRow, index (objectRow.id)}
-						<ProjectObjectEventsRowHeader projectId={data.projectId} {objectRow}
-						></ProjectObjectEventsRowHeader>
-						<ProjectObjectEventsRow
-							projectId={data.projectId}
-							{objectRow}
-							{xScale}
-							{simple}
-							{root}
-							isLast={index === loadedObjectRows.length - 1}
-						/>
-					{/each}
+					<span>{loadMoreError}</span>
+					<BaseButton
+						class="btn btn-sm btn-outline-danger"
+						text="Retry"
+						onClick={loadNextObjectPage}
+						disabled={loadingMoreObjects}
+					/>
 				</div>
+			{/if}
 
-				{#if loadMoreError}
-					<div
-						class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
-					>
-						<span>{loadMoreError}</span>
-						<BaseButton
-							class="btn btn-sm btn-outline-danger"
-							text="Retry"
-							onClick={loadNextObjectPage}
-							disabled={loadingMoreObjects}
-						/>
-					</div>
-				{/if}
-
-				{#if hasMoreObjects}
-					<div
-						bind:this={loadMoreSentinel}
-						class="d-flex align-items-center justify-content-center py-3"
-					>
-						{#if loadingMoreObjects}
-							<div class="d-inline-flex align-items-center gap-2 small text-body-secondary">
-								<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-								<span>Loading more objects...</span>
-							</div>
-						{:else}
-							<div class="small text-body-secondary">Scroll to load more</div>
-						{/if}
-					</div>
-				{/if}
-			</section>
+			{#if hasMoreObjects}
+				<div
+					bind:this={loadMoreSentinel}
+					class="d-flex align-items-center justify-content-center py-3"
+				>
+					{#if loadingMoreObjects}
+						<div class="d-inline-flex align-items-center gap-2 small text-body-secondary">
+							<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+							<span>Loading more objects...</span>
+						</div>
+					{:else}
+						<div class="small text-body-secondary">Scroll to load more</div>
+					{/if}
+				</div>
+			{/if}
 		{/if}
 	{/if}
 </div>
