@@ -12,7 +12,9 @@ export function createTimelineStoreContext(params) {
     let pixelsPerYear = $state(params.pixelsPerYear || 5);
     let selected = $state();
     let simpleView = $state(true);
-
+    let root = $state();
+    let rootScrollLeft = $state();
+    let rootRect = $state()
 
     const min = $derived(
         data
@@ -51,6 +53,13 @@ export function createTimelineStoreContext(params) {
         set selected(value) { selected = value; },
         get simpleView() { return simpleView; },
         set simpleView(value) { simpleView = value; },
+        get root() { return root; },
+        set root(value) { root = value; },
+        get rootScrollLeft() { return rootScrollLeft; },
+        set rootScrollLeft(value) { rootScrollLeft = value; },
+        get rootRect() { return rootRect; },
+        set rootRect(value) { rootRect = value; },
+
 
         // Derived values
         get scale() { return scale; },

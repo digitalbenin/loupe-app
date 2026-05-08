@@ -1,13 +1,14 @@
 <script>
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import ObjectPreview from './ObjectPreview.svelte';
+	import TimelineSpan from './TimelineSpan.svelte';
 
 	const timelineStore = getTimelineStoreContext();
 	const width = $derived(timelineStore.range[1]);
 	const { item } = $props();
 </script>
 
-<div class="d-flex border-bottom" style="width: fit-content;">
+<div class="d-flex border-bottom position-relative" style="width: fit-content;">
 	<div class="left position-sticky start-0 bg-white z-1 border-end border-start">
 		<ObjectPreview
 			inventoryNumber={item.inventoryNumber}
@@ -15,9 +16,10 @@
 			eventsNumber={item.linkedEvents.length}
 		/>
 	</div>
-	<div class="col-auto">
+
+	<div class="col-auto position-relative">
 		{#each item.linkedEvents as event, i (event.id)}
-			<div style="width:{width}px;" class="mx-4 position-relative">ciao {i}</div>
+			<TimelineSpan {event} />
 		{/each}
 	</div>
 </div>

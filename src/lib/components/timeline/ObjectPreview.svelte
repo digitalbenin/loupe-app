@@ -19,9 +19,11 @@
 		</div>
 		<div class="overflow-hidden">
 			<div class=" text-truncate">
-				{inventoryNumber}{inventoryNumber}{inventoryNumber}{inventoryNumber}
+				{inventoryNumber}
 			</div>
-			<div class="badge text-bg-secondary fw-normal">{eventsNumber} events</div>
+			<div class="badge text-bg-secondary fw-normal">
+				{eventsNumber} event{eventsNumber === 1 ? '' : 's'}
+			</div>
 		</div>
 	</div>
 </div>
