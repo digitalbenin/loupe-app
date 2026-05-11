@@ -7,19 +7,20 @@
 	const width = $derived(
 		timelineStore.scale(valueParsed.end) - timelineStore.scale(valueParsed.start)
 	);
-	const tooSmall = $derived(width < 4);
+	const tooSmall = $derived(width < 3);
 </script>
 
-<div class="wrapper h-100 overflow-visible" style="width: {width}px;">
+<div class="wrapper h-100 overflow-visible d-flex align-items-center" style="width: {width}px;">
 	<div
 		style="--color-type:{getEventTypeColor(event.eventType)};"
-		class="span h-100 overflow-visible"
+		class="span overflow-visible"
 		class:approximate={approximate && !timelineStore.simpleView}
 		class:uncertain={uncertain && !timelineStore.simpleView}
 		class:unspecified={unspecified && !timelineStore.simpleView}
 		class:simpleView={timelineStore.simpleView && (approximate || uncertain || unspecified)}
 		class:toosmall={tooSmall}
 		class:w-100={!tooSmall}
+		class:h-100={!tooSmall}
 		class:mask-start={position === 'start' && tooSmall}
 		class:mask-end={position === 'end' && tooSmall}
 	></div>
@@ -30,6 +31,7 @@
 		flex: 0 0 auto;
 	}
 	.span {
+		flex: 0 0 auto;
 		border-radius: 0%;
 		background-color: var(--color-type);
 		box-sizing: border-box;
@@ -43,7 +45,8 @@
 	.toosmall {
 		border-radius: 50%;
 		transform: translateX(-50%);
-		width: 20px;
+		width: 10px;
+		height: 10px;
 	}
 
 	.approximate {
