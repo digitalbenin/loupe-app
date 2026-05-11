@@ -8,6 +8,8 @@
 	import { IsInViewport } from 'runed';
 	import TimelineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineSpanInterval from './TimelineSpanInterval.svelte';
+	import TimeLineSpanDate from './TimeLineSpanDate.svelte';
+	import TimelineLabel from './TimelineLabel.svelte';
 	const { event } = $props();
 
 	const timelineStore = getTimelineStoreContext();
@@ -73,6 +75,7 @@
 			{/if}
 		{/if}
 	</div>
+	<TimelineLabel category={event.eventType} {totalWidth} />
 </div>
 
 <style>
