@@ -14,7 +14,6 @@ export function createTimelineStoreContext(params) {
     let simpleView = $state(true);
     let root = $state();
     let rootScrollLeft = $state();
-    let rootRect = $state()
 
     const min = $derived(
         data
@@ -57,8 +56,6 @@ export function createTimelineStoreContext(params) {
         set root(value) { root = value; },
         get rootScrollLeft() { return rootScrollLeft; },
         set rootScrollLeft(value) { rootScrollLeft = value; },
-        get rootRect() { return rootRect; },
-        set rootRect(value) { rootRect = value; },
 
 
         // Derived values

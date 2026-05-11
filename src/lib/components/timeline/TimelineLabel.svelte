@@ -14,7 +14,6 @@
 	const position = $derived.by(() => {
 		return totalWidth.start < timelineStore.range[1] / 2 ? 'start' : 'end';
 	});
-	$inspect(position);
 </script>
 
 <div

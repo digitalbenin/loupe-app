@@ -4,6 +4,7 @@
 	// import { getDateFromDateTime } from '$lib/utils/timeline.js';
 	import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
+	import { getTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
 	import { parseEdtfDate, parseIntervalWidth, parseTotalWidth } from './timelineUtils.js';
 	import { IsInViewport } from 'runed';
 	import TimelineSpanDate from './TimeLineSpanDate.svelte';
@@ -13,6 +14,7 @@
 	const { event } = $props();
 
 	const timelineStore = getTimelineStoreContext();
+	const timelineArrowsStore = getTimelineArrowsStoreContext(event.objectId);
 	const parsedEDTF = $derived.by(() => {
 		return parseEdtfDate(event);
 	});
@@ -28,12 +30,20 @@
 	const inViewport = new IsInViewport(() => targetNode, {
 		root: timelineStore.root
 	});
-
 	const eventDatePhrase = $derived.by(() => getEventDatePhrase(event.eventDateEdtf));
 	const width = $derived(timelineStore.range[1]);
+	$effect(() => {
+		if (timelineArrowsStore) {
+			if (inViewport.current) {
+				timelineArrowsStore.updateValue(event.id, true);
+			} else {
+				timelineArrowsStore.updateValue(event.id, false);
+			}
+		}
+	});
 </script>
 
-<div class="timelineSpanContainer mx-4 my-1 position-relative" style="width:{width}px;">
+<div class="timelineSpanContainer my-1 position-relative" style="width:{width}px;">
 	<div
 		title={eventDatePhrase}
 		class="position-absolute d-flex top-0 h-100 align-items-center"

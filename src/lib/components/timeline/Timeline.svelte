@@ -44,7 +44,7 @@
 			</div>
 		</div>
 	</div>
-	<div class="overflow-x-auto overflow-y-hidden" bind:this={timeLineStore.root}>
+	<div class="overflow-x-auto overflow-y-hidden position-relative" bind:this={timeLineStore.root}>
 		<div class="d-flex position-sticky top-0" style="width: fit-content">
 			<div class="left position-sticky start-0 bg-white">zoom</div>
 			<div class="col-auto"><TimelinexAxis /></div>
