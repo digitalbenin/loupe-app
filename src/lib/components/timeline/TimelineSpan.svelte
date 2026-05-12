@@ -1,12 +1,13 @@
 <script>
 	// import edtf, { parse } from 'edtf';
+	import { IsInViewport } from 'runed';
 	import { getEventTypeColor } from '$lib/config/event-types.js';
 	// import { getDateFromDateTime } from '$lib/utils/timeline.js';
 	import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import { getTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
 	import { parseEdtfDate, parseIntervalWidth, parseTotalWidth } from './timelineUtils.js';
-	import { IsInViewport } from 'runed';
+	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
 	import TimelineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineSpanInterval from './TimelineSpanInterval.svelte';
 	import TimeLineSpanDate from './TimeLineSpanDate.svelte';
@@ -28,16 +29,38 @@
 	let targetNode = $state();
 	let containerNode = $state();
 	const inViewport = new IsInViewport(() => targetNode, {
-		root: timelineStore.root
+		root: timelineStore.root,
+		rootMargin: `0px 0px 0px -${OBJECT_PREVIEW_WIDTH}px`
 	});
 	const eventDatePhrase = $derived.by(() => getEventDatePhrase(event.eventDateEdtf));
 	const width = $derived(timelineStore.range[1]);
+
+	const hiddenSide = $derived.by(() => {
+		const scroll = timelineStore.rootScrollLeft;
+		if (!targetNode || !timelineStore.root) return;
+		const elRect = targetNode.getBoundingClientRect();
+		const containerRect = timelineStore.root.getBoundingClientRect();
+		if (elRect.right < containerRect.left + OBJECT_PREVIEW_WIDTH) {
+			return 'left';
+		} else if (elRect.left > containerRect.right) {
+			return 'right';
+		} else {
+			return null;
+		}
+	});
+
+	$effect(() => {
+		if (timelineArrowsStore) {
+			timelineArrowsStore.updateValue(event.id, 'direction', hiddenSide);
+		}
+	});
+
 	$effect(() => {
 		if (timelineArrowsStore) {
 			if (inViewport.current) {
-				timelineArrowsStore.updateValue(event.id, true);
+				timelineArrowsStore.updateValue(event.id, 'current', true);
 			} else {
-				timelineArrowsStore.updateValue(event.id, false);
+				timelineArrowsStore.updateValue(event.id, 'current', false);
 			}
 		}
 	});
