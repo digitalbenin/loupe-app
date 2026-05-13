@@ -3,8 +3,9 @@
 	import { createTimelineStoreContext } from './timeline.store.svelte.js';
 	import TimelineObject from './TimelineObject.svelte';
 	import TimelinexAxis from './TimelinexAxis.svelte';
+	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
 	const { objects } = $props();
-	const timeLineStore = createTimelineStoreContext({});
+	const timeLineStore = createTimelineStoreContext({ data: () => objects });
 
 	function trackScroll(element) {
 		const handleScroll = () => {
@@ -14,10 +15,6 @@
 		element.addEventListener('scroll', handleScroll);
 		return () => element.removeEventListener('scroll', handleScroll);
 	}
-
-	$effect(() => {
-		timeLineStore.data = objects;
-	});
 
 	$inspect('timeline store', timeLineStore.data);
 </script>
@@ -50,7 +47,12 @@
 		{@attach trackScroll}
 	>
 		<div class="d-flex position-sticky top-0" style="width: fit-content">
-			<div class="left position-sticky start-0 bg-white">zoom</div>
+			<div
+				class="flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white"
+				style="width:{OBJECT_PREVIEW_WIDTH}px;"
+			>
+				zoom
+			</div>
 			<div class="col-auto"><TimelinexAxis /></div>
 		</div>
 		{#each timeLineStore.data as item, i (item.id)}
@@ -58,10 +60,3 @@
 		{/each}
 	</div>
 </div>
-
-<style>
-	.left {
-		flex: 0 0 auto;
-		width: 200px;
-	}
-</style>

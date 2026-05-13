@@ -1,13 +1,14 @@
 <script>
 	import { fade } from 'svelte/transition';
 	import { getTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
+	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
 	const { id, events, children } = $props();
 	const timelineArrowsStore = getTimelineArrowsStoreContext(id);
 </script>
 
 <div
 	class="timelineSpanArrowsContainer position-sticky pe-none d-flex flex-column z-1"
-	style="left:200px"
+	style="left:{OBJECT_PREVIEW_WIDTH}px"
 >
 	{#each events as event (event.id)}
 		<div class="d-flex align-items-center h-100 ps-1">

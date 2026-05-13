@@ -3,11 +3,16 @@ import { SvelteMap } from 'svelte/reactivity';
 
 export function createTimelineArrowsStoreContext(params) {
 	if (!params) params = {};
-	if (!params.id) throw new Error('Missing required param: id');
+	if (!params.id?.()) throw new Error('Missing required param: id');
 
 	const map = new SvelteMap();
 	// Initialize visibility map from data array
-	let data = $state(params.data || []);
+	let data = $state(params.data?.() || []);
+
+	$effect(() => {
+		if (params.data) data = params.data();
+	});
+
 	data.forEach((item) => {
 		const reactiveValue = $state({ current: false, direction: null });
 		map.set(item.id, reactiveValue);
@@ -39,7 +44,7 @@ export function createTimelineArrowsStoreContext(params) {
 			if (item) item[prop] = newValue;
 		}
 	};
-	const KEY = `timelineArrowsStore-${params.id}`;
+	const KEY = `timelineArrowsStore-${params.id?.()}`;
 	setContext(KEY, context);
 	return context;
 }

@@ -1,6 +1,7 @@
 <script>
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import { createTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
+	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
 	import ObjectPreview from './ObjectPreview.svelte';
 	import TimelineSpan from './TimelineSpan.svelte';
 	import TimelineSpanArrows from './TimelineSpanArrows.svelte';
@@ -8,19 +9,22 @@
 	const { item } = $props();
 	const timelineStore = getTimelineStoreContext();
 	const timelineArrowsStore = createTimelineArrowsStoreContext({
-		data: item.linkedEvents,
-		id: item.id
+		data: () => item.linkedEvents,
+		id: () => item.id
 	});
 
 	const width = $derived(timelineStore.range[1]);
 
-	$effect(() => {
-		timelineArrowsStore.data = item.linkedEvents;
-	});
+	// $effect(() => {
+	// 	timelineArrowsStore.data = item.linkedEvents;
+	// });
 </script>
 
 <div class="d-flex border-bottom position-relative" style="width: fit-content;">
-	<div class="left position-sticky start-0 bg-white z-1 border-end border-start">
+	<div
+		class="flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white z-1 border-end border-start"
+		style="width:{OBJECT_PREVIEW_WIDTH}px;"
+	>
 		<ObjectPreview
 			inventoryNumber={item.inventoryNumber}
 			imgSrc={item.importMedia[0]}
@@ -35,10 +39,3 @@
 		</div>
 	</TimelineSpanArrows>
 </div>
-
-<style>
-	.left {
-		flex: 0 0 auto;
-		width: 200px;
-	}
-</style>
