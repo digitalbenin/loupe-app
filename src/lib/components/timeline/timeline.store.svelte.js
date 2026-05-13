@@ -3,21 +3,22 @@ import edtf, { parse } from 'edtf';
 import { mapEDTF } from '$lib/utils/timeline.js';
 import { scaleTime } from 'd3-scale';
 import { extent } from 'd3-array';
+import { OBJECT_PREVIEW_WIDTH, INTERVAL_OPEN_UNKNOWN, MARGIN } from './timelineUtils';
 
 const KEY = 'timelineStore';
 
 export function createTimelineStoreContext(params) {
 	let data = $state(params.data?.() || []);
-	let pixelsPerYear = $state(params.pixelsPerYear || 5);
+	let zoom = $state(1);
+	let fit = $state(true);
 	let selected = $state();
 	let simpleView = $state(true);
 	let root = $state();
-	let rootScrollLeft = $state();
+	let rootScrollLeft = $state(0);
 
-	$effect(() => {
-		if (params.data) data = params.data();
-	});
-
+	const vizViewportWidth = $derived.by(
+		() => root?.clientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2 || 0
+	);
 	const min = $derived(
 		data
 			.map((row) =>
@@ -36,10 +37,40 @@ export function createTimelineStoreContext(params) {
 			)
 			.flat()
 	);
+
+	//check domain if just one date with open or unknown start/end
 	const domain = $derived(extent([...min, ...max]));
-	const maxRange = $derived((domain[1]?.getFullYear() - domain[0]?.getFullYear()) * pixelsPerYear);
+
+	const maxRange = $derived.by(() => {
+		if (fit) {
+			return vizViewportWidth;
+		} else {
+			const max = vizViewportWidth * zoom;
+			return max < vizViewportWidth ? vizViewportWidth : max;
+		}
+	});
 	const range = $derived([0, maxRange]);
-	const scale = $derived(scaleTime().domain(domain).range(range));
+
+	const scaleBackup = $derived(scaleTime().domain(domain).range(range));
+	const finalDomain = $derived.by(() => {
+		const span =
+			scaleBackup.invert(INTERVAL_OPEN_UNKNOWN).getTime() - scaleBackup.invert(0).getTime();
+		return [new Date(domain[0].getTime() - span), new Date(domain[1].getTime() + span)];
+	});
+	const finalRange = $derived.by(() => {
+		if (fit) {
+			return [0, vizViewportWidth];
+		} else {
+			const max = range[1] + 2 * INTERVAL_OPEN_UNKNOWN;
+			const contentWidth = root?.clientWidth - OBJECT_PREVIEW_WIDTH;
+			return [0, max < vizViewportWidth ? vizViewportWidth : max];
+		}
+	});
+	const scale = $derived(scaleTime().domain(finalDomain).range(finalRange));
+
+	$effect(() => {
+		if (params.data) data = params.data();
+	});
 
 	const context = {
 		// Getters and setters for reactive state
@@ -48,12 +79,6 @@ export function createTimelineStoreContext(params) {
 		},
 		set data(value) {
 			data = value;
-		},
-		get pixelsPerYear() {
-			return pixelsPerYear;
-		},
-		set pixelsPerYear(value) {
-			pixelsPerYear = value;
 		},
 		get selected() {
 			return selected;
@@ -79,16 +104,37 @@ export function createTimelineStoreContext(params) {
 		set rootScrollLeft(value) {
 			rootScrollLeft = value;
 		},
+		get zoom() {
+			return zoom;
+		},
+		get vizViewportWidth() {
+			return vizViewportWidth;
+		},
+		get fit() {
+			return fit;
+		},
 
 		// Derived values
 		get scale() {
 			return scale;
 		},
-		get range() {
-			return range;
+
+		increaseZoom() {
+			fit = false;
+			zoom = zoom * 1.25;
 		},
-		get domain() {
-			return domain;
+		decreaseZoom() {
+			if ((maxRange * zoom) / 1.25 >= vizViewportWidth) {
+				fit = false;
+				zoom = zoom / 1.25;
+			} else {
+				fit = true;
+				zoom = 1;
+			}
+		},
+		reset() {
+			fit = true;
+			zoom = 1;
 		}
 	};
 

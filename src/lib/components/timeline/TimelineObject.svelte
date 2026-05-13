@@ -18,7 +18,7 @@
 
 <div class="d-flex border-bottom position-relative" style="width: fit-content;">
 	<div
-		class="flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white z-1 border-end border-start"
+		class="flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white z-1 border-end"
 		style="width:{OBJECT_PREVIEW_WIDTH}px;"
 	>
 		<ObjectPreview

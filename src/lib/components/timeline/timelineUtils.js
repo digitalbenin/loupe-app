@@ -3,6 +3,7 @@ import edtf, { parse } from 'edtf';
 export const OBJECT_PREVIEW_WIDTH = 200;
 export const EVENT_SPAN_HEIGHT = 20;
 export const INTERVAL_OPEN_UNKNOWN = 100;
+export const MARGIN = 24;
 
 export const getDateFromDateTime = (unix) => {
 	const utcDate = new Date(unix);

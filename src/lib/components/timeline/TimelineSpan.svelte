@@ -37,7 +37,7 @@
 		rootMargin: `0px 0px 0px -${OBJECT_PREVIEW_WIDTH}px`
 	});
 	const eventDatePhrase = $derived.by(() => getEventDatePhrase(event.eventDateEdtf));
-	const width = $derived(timelineStore.range[1]);
+	const width = $derived(timelineStore.scale.range()[1]);
 
 	const hiddenSide = $derived.by(() => {
 		const scroll = timelineStore.rootScrollLeft;
@@ -119,9 +119,3 @@
 	</Tooltip>
 	<TimelineLabel category={event.eventType} {totalWidth} />
 </div>
-
-<style>
-	.timelineSpanContainer {
-		height: 20px;
-	}
-</style>

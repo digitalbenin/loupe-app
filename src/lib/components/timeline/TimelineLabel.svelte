@@ -6,13 +6,13 @@
 
 	const padding = 8;
 	const start = $derived.by(() => {
-		return totalWidth.start < timelineStore.range[1] / 2
+		return totalWidth.start < timelineStore.scale.range()[1] / 2
 			? totalWidth.start + totalWidth.width + padding
 			: totalWidth.start - padding;
 	});
 
 	const position = $derived.by(() => {
-		return totalWidth.start < timelineStore.range[1] / 2 ? 'start' : 'end';
+		return totalWidth.start < timelineStore.scale.range()[1] / 2 ? 'start' : 'end';
 	});
 </script>
 

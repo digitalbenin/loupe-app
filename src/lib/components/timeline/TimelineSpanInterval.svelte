@@ -5,7 +5,7 @@
 </script>
 
 <div class="wrapper h-100 overflow-visible" style="width: {intervalWidth.width}px;">
-	{#if intervalWidth.width >= 3}
+	{#if intervalWidth.width >= 1}
 		<div
 			class=" interval h-100 border-start border-end border-white"
 			style="

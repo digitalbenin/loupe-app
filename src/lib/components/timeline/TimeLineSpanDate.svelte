@@ -7,7 +7,7 @@
 	const width = $derived(
 		timelineStore.scale(valueParsed.end) - timelineStore.scale(valueParsed.start)
 	);
-	const tooSmall = $derived(width < 3);
+	const tooSmall = $derived(width <= 1);
 </script>
 
 <div class="wrapper h-100 overflow-visible d-flex align-items-center" style="width: {width}px;">
