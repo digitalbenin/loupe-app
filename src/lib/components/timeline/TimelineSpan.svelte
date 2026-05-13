@@ -1,17 +1,21 @@
 <script>
-	// import edtf, { parse } from 'edtf';
 	import { IsInViewport } from 'runed';
 	import { getEventTypeColor } from '$lib/config/event-types.js';
-	// import { getDateFromDateTime } from '$lib/utils/timeline.js';
 	import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import { getTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
-	import { parseEdtfDate, parseIntervalWidth, parseTotalWidth } from './timelineUtils.js';
-	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
+	import {
+		parseEdtfDate,
+		parseIntervalWidth,
+		parseTotalWidth,
+		EVENT_SPAN_HEIGHT,
+		OBJECT_PREVIEW_WIDTH
+	} from './timelineUtils.js';
 	import TimelineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineSpanInterval from './TimelineSpanInterval.svelte';
 	import TimeLineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineLabel from './TimelineLabel.svelte';
+	import Tooltip from '$lib/components/base/Tooltip.svelte';
 	const { event } = $props();
 
 	const timelineStore = getTimelineStoreContext();
@@ -66,48 +70,53 @@
 	});
 </script>
 
-<div class="timelineSpanContainer my-1 position-relative" style="width:{width}px;">
-	<div
-		title={eventDatePhrase}
-		class="position-absolute d-flex top-0 h-100 align-items-center"
-		style="inset-inline-start: {totalWidth.start}px;"
-		bind:this={targetNode}
-	>
-		{#if parsedEDTF.values}
-			{#if parsedEDTF.type === 'Interval'}
-				{#if parsedEDTF.values[0] && parsedEDTF.values[0] !== Infinity}
-					<TimelineSpanDate
-						{event}
-						valueParsed={parsedEDTF.valuesParsed[0]}
-						uncertain={parsedEDTF.values[0].uncertain}
-						approximate={parsedEDTF.values[0].approximate}
-						unspecified={parsedEDTF.values[0].unspecified}
-						position="start"
-					/>
-				{/if}
-				<TimelineSpanInterval {event} {intervalWidth} />
+<div class="my-1 position-relative" style="width:{width}px;height:{EVENT_SPAN_HEIGHT}px">
+	<Tooltip>
+		{#snippet trigger(props)}
+			<div
+				class="position-absolute d-flex top-0 h-100 align-items-center"
+				style="inset-inline-start: {totalWidth.start}px;"
+				bind:this={targetNode}
+				{...props}
+			>
+				{#if parsedEDTF.values}
+					{#if parsedEDTF.type === 'Interval'}
+						{#if parsedEDTF.values[0] && parsedEDTF.values[0] !== Infinity}
+							<TimelineSpanDate
+								{event}
+								valueParsed={parsedEDTF.valuesParsed[0]}
+								uncertain={parsedEDTF.values[0].uncertain}
+								approximate={parsedEDTF.values[0].approximate}
+								unspecified={parsedEDTF.values[0].unspecified}
+								position="start"
+							/>
+						{/if}
+						<TimelineSpanInterval {event} {intervalWidth} />
 
-				{#if parsedEDTF.values[1] && parsedEDTF.values[1] !== Infinity}
-					<TimelineSpanDate
-						{event}
-						valueParsed={parsedEDTF.valuesParsed[1]}
-						uncertain={parsedEDTF.values[1].uncertain}
-						approximate={parsedEDTF.values[1].approximate}
-						unspecified={parsedEDTF.values[1].unspecified}
-						position="end"
-					/>
+						{#if parsedEDTF.values[1] && parsedEDTF.values[1] !== Infinity}
+							<TimelineSpanDate
+								{event}
+								valueParsed={parsedEDTF.valuesParsed[1]}
+								uncertain={parsedEDTF.values[1].uncertain}
+								approximate={parsedEDTF.values[1].approximate}
+								unspecified={parsedEDTF.values[1].unspecified}
+								position="end"
+							/>
+						{/if}
+					{:else}
+						<TimelineSpanDate
+							{event}
+							valueParsed={parsedEDTF.valuesParsed[0]}
+							uncertain={parsedEDTF.uncertain}
+							approximate={parsedEDTF.approximate}
+							unspecified={parsedEDTF.unspecified}
+						/>
+					{/if}
 				{/if}
-			{:else}
-				<TimelineSpanDate
-					{event}
-					valueParsed={parsedEDTF.valuesParsed[0]}
-					uncertain={parsedEDTF.uncertain}
-					approximate={parsedEDTF.approximate}
-					unspecified={parsedEDTF.unspecified}
-				/>
-			{/if}
-		{/if}
-	</div>
+			</div>
+		{/snippet}
+		{eventDatePhrase}
+	</Tooltip>
 	<TimelineLabel category={event.eventType} {totalWidth} />
 </div>
 

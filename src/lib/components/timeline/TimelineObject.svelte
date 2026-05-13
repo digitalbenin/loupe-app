@@ -14,10 +14,6 @@
 	});
 
 	const width = $derived(timelineStore.range[1]);
-
-	// $effect(() => {
-	// 	timelineArrowsStore.data = item.linkedEvents;
-	// });
 </script>
 
 <div class="d-flex border-bottom position-relative" style="width: fit-content;">

@@ -1,5 +1,5 @@
 <script>
-	import { time } from 'drizzle-orm/pg-core';
+	import { Tooltip } from 'bits-ui';
 	import { createTimelineStoreContext } from './timeline.store.svelte.js';
 	import TimelineObject from './TimelineObject.svelte';
 	import TimelinexAxis from './TimelinexAxis.svelte';
@@ -41,6 +41,7 @@
 			</div>
 		</div>
 	</div>
+
 	<div
 		class="overflow-x-auto overflow-y-hidden position-relative"
 		bind:this={timeLineStore.root}
@@ -55,8 +56,10 @@
 			</div>
 			<div class="col-auto"><TimelinexAxis /></div>
 		</div>
-		{#each timeLineStore.data as item, i (item.id)}
-			<TimelineObject {item} />
-		{/each}
+		<Tooltip.Provider>
+			{#each timeLineStore.data as item, i (item.id)}
+				<TimelineObject {item} />
+			{/each}
+		</Tooltip.Provider>
 	</div>
 </div>
