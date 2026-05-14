@@ -6,17 +6,14 @@
 	const timelineArrowsStore = getTimelineArrowsStoreContext(id);
 </script>
 
-<div
-	class="position-sticky pe-none d-flex flex-column z-1"
-	style="width:{MARGIN}px;left:{OBJECT_PREVIEW_WIDTH}px"
->
+<div class="position-sticky pe-none z-1" style="width:{MARGIN}px;left:{OBJECT_PREVIEW_WIDTH}px">
 	{#each events as event (event.id)}
 		<div
 			class="d-flex align-items-center flex-grow-0 flex-shrink-0 ps-1 my-1"
 			style="height: {EVENT_SPAN_HEIGHT}px;"
 		>
 			{#if !timelineArrowsStore.items.get(event.id).current && timelineArrowsStore.items.get(event.id).direction === 'left'}
-				<i transition:fade class="bi bi-arrow-left-square-fill text-secondary bg-body-tertiary"></i>
+				<i transition:fade class="bi bi-arrow-left-square-fill text-secondary"></i>
 			{/if}
 		</div>
 	{/each}
@@ -24,15 +21,14 @@
 
 {@render children?.()}
 
-<div class="position-sticky pe-none d-flex flex-column z-1" style="width:{MARGIN}px;right:0px">
+<div class="position-sticky pe-none z-1" style="width:{MARGIN}px;right:0px">
 	{#each events as event (event.id)}
 		<div
 			class="d-flex align-items-center flex-grow-0 flex-shrink-0 pe-1 my-1"
 			style="height: {EVENT_SPAN_HEIGHT}px;"
 		>
 			{#if !timelineArrowsStore.items.get(event.id).current && timelineArrowsStore.items.get(event.id).direction === 'right'}
-				<i transition:fade class="bi bi-arrow-right-square-fill text-secondary bg-body-tertiary"
-				></i>
+				<i transition:fade class="bi bi-arrow-right-square-fill text-secondary"></i>
 			{/if}
 		</div>
 	{/each}

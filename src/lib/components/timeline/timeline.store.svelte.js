@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { ScrollState, watch } from 'runed';
 import edtf, { parse } from 'edtf';
 import { mapEDTF } from '$lib/utils/timeline.js';
 import { scaleTime } from 'd3-scale';
@@ -66,11 +67,27 @@ export function createTimelineStoreContext(params) {
 			return [0, max < vizViewportWidth ? vizViewportWidth : max];
 		}
 	});
-	const scale = $derived(scaleTime().domain(finalDomain).range(finalRange));
+	const scale = $derived(scaleTime().domain(finalDomain).range(finalRange).nice());
 
 	$effect(() => {
 		if (params.data) data = params.data();
 	});
+
+	const scroll = new ScrollState({
+		element: () => root,
+		onScroll: (e) => {
+			rootScrollLeft = scroll.x;
+		}
+	});
+
+	watch(
+		() => zoom,
+		async (curr, prev) => {
+			const centerContentX = rootScrollLeft + vizViewportWidth / 2;
+			const newScrollLeft = centerContentX * (curr / prev) - vizViewportWidth / 2;
+			scroll.scrollTo(newScrollLeft, 0);
+		}
+	);
 
 	const context = {
 		// Getters and setters for reactive state
@@ -135,6 +152,14 @@ export function createTimelineStoreContext(params) {
 		reset() {
 			fit = true;
 			zoom = 1;
+		},
+		scrollLeft() {
+			const newScrollLeft = rootScrollLeft - 50;
+			scroll.scrollTo(newScrollLeft, 0);
+		},
+		scrollRight() {
+			const newScrollLeft = rootScrollLeft + 50;
+			scroll.scrollTo(newScrollLeft, 0);
 		}
 	};
 

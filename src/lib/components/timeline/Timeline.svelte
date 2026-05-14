@@ -1,31 +1,12 @@
 <script>
-	import { ScrollState, watch } from 'runed';
 	import { Tooltip } from 'bits-ui';
 	import { createTimelineStoreContext } from './timeline.store.svelte.js';
 	import TimelineObject from './TimelineObject.svelte';
 	import TimelinexAxis from './TimelinexAxis.svelte';
 	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
-	import { time } from 'drizzle-orm/pg-core';
+
 	const { objects } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
-
-	const scroll = new ScrollState({
-		element: () => timeLineStore.root,
-		onScroll: (e) => {
-			timeLineStore.rootScrollLeft = scroll.x;
-		}
-	});
-
-	watch(
-		() => timeLineStore.zoom,
-		async (curr, prev) => {
-			const centerContentX = timeLineStore.rootScrollLeft + timeLineStore.vizViewportWidth / 2;
-			const newScrollLeft = centerContentX * (curr / prev) - timeLineStore.vizViewportWidth / 2;
-			scroll.scrollTo(newScrollLeft, 0);
-		}
-	);
-
-	$inspect(timeLineStore.scale.domain(), timeLineStore.scale.range());
 </script>
 
 <h1>my timeline</h1>
@@ -46,10 +27,10 @@
 	>
 		<div class="d-flex position-sticky top-0" style="width: fit-content">
 			<div
-				class="flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white p-2 border-end border-bottom"
+				class="d-flex justify-content-between flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white p-2 border-end border-bottom"
 				style="width:{OBJECT_PREVIEW_WIDTH}px;"
 			>
-				<div class="btn-group" role="group" aria-label="Basic example">
+				<div class="btn-group" role="group" aria-label="Zoom control">
 					<button
 						class="btn btn-sm btn-outline-secondary"
 						onclick={timeLineStore.decreaseZoom}
@@ -64,6 +45,18 @@
 						class="btn btn-sm btn-outline-secondary"
 						onclick={timeLineStore.increaseZoom}
 						aria-label="zoom in"><i class="bi bi-zoom-in"></i></button
+					>
+				</div>
+				<div class="btn-group" role="group" aria-label="Navigation control">
+					<button
+						class="btn btn-sm btn-outline-secondary"
+						onclick={timeLineStore.scrollLeft}
+						aria-label="scroll left"><i class="bi bi-arrow-left"></i></button
+					>
+					<button
+						class="btn btn-sm btn-outline-secondary"
+						onclick={timeLineStore.scrollRight}
+						aria-label="scroll right"><i class="bi bi-arrow-right"></i></button
 					>
 				</div>
 			</div>

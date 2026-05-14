@@ -45,10 +45,16 @@
 				updatePositionStrategy="always"
 			>
 				<!-- <Tooltip.Arrow /> -->
-				<div class="text-bg-dark py-1 px-2 rounded">
+				<div class="text-bg-dark py-1 px-2 rounded fs-7">
 					{@render children?.()}
 				</div>
 			</Tooltip.Content>
 		</Tooltip.Portal>
 	</Tooltip.Root>
 </div>
+
+<style>
+	.fs-7 {
+		font-size: 0.75rem;
+	}
+</style>
