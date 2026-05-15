@@ -114,11 +114,12 @@
 	function closeMobileMenu() {
 		mobileMenuOpen = false;
 	}
-
 </script>
 
 <div class="project-shell d-flex flex-column">
-	<header class="project-shell__header bg-secondary px-3 border-bottom border-secondary-subtle mb-0">
+	<header
+		class="project-shell__header bg-secondary px-3 border-bottom border-secondary-subtle mb-0"
+	>
 		<div
 			class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 py-2"
 		>
@@ -153,7 +154,7 @@
 			<ProjectSideMenu projectId={data.projectId} />
 		</div>
 
-		<main class="project-shell__main col-12 col-xl-9 px-4 py-4 mb-4">
+		<main class="project-shell__main col-12 col-xl-9 px-4 pt-4">
 			{@render children()}
 		</main>
 	</div>
@@ -170,6 +171,16 @@
 
 	{#snippet actions()}{/snippet}
 </BaseModal>
+
+<ProjectDeleteDialog
+	bind:open={deleteDialogOpen}
+	projectTitle={data.project.title}
+	bind:confirmation={deleteConfirmation}
+	loading={deletingProject}
+	error={deleteError}
+	onConfirm={handleDeleteProject}
+	onCancel={handleCloseDeleteDialog}
+/>
 
 <style>
 	.project-shell {
@@ -190,13 +201,3 @@
 		}
 	}
 </style>
-
-<ProjectDeleteDialog
-	bind:open={deleteDialogOpen}
-	projectTitle={data.project.title}
-	bind:confirmation={deleteConfirmation}
-	loading={deletingProject}
-	error={deleteError}
-	onConfirm={handleDeleteProject}
-	onCancel={handleCloseDeleteDialog}
-/>

@@ -31,11 +31,11 @@
 
 <div style="margin: 0 {MARGIN}px;">
 	<svg {width} {height} overflow="visible">
-		<g
+		<!-- <g
 			class="grid"
 			transform={`translate(0, ${height})`}
 			{@attach renderAxis(xScale, xAxisYearsGrid)}
-		/>
+		/> -->
 		<g
 			class="years"
 			transform={`translate(0, ${height})`}

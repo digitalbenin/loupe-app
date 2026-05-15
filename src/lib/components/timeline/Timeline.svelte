@@ -3,7 +3,9 @@
 	import { createTimelineStoreContext } from './timeline.store.svelte.js';
 	import TimelineObject from './TimelineObject.svelte';
 	import TimelinexAxis from './TimelinexAxis.svelte';
+	import TimelineWrapper from './TimelineWrapper.svelte';
 	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
+	import TimelineGrid from './TimelineGrid.svelte';
 
 	const { objects } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
@@ -21,11 +23,9 @@
 		</div>
 	</div>
 
-	<div
-		class="overflow-x-auto overflow-y-hidden position-relative border rounded"
-		bind:this={timeLineStore.root}
-	>
-		<div class="d-flex position-sticky top-0" style="width: fit-content">
+	<TimelineWrapper>
+		<TimelineGrid />
+		<div class="d-flex position-sticky top-0 z-2" style="width: fit-content">
 			<div
 				class="d-flex justify-content-between flex-grow-0 flex-shrink-0 position-sticky start-0 bg-white p-2 border-end border-bottom"
 				style="width:{OBJECT_PREVIEW_WIDTH}px;"
@@ -60,12 +60,14 @@
 					>
 				</div>
 			</div>
-			<div class="col-auto d-flex align-items-end border-bottom"><TimelinexAxis /></div>
+			<div class="col-auto d-flex align-items-end border-bottom bg-body-tertiary">
+				<TimelinexAxis />
+			</div>
 		</div>
 		<Tooltip.Provider>
 			{#each timeLineStore.data as item, i (item.id)}
 				<TimelineObject {item} />
 			{/each}
 		</Tooltip.Provider>
-	</div>
+	</TimelineWrapper>
 </div>
