@@ -55,6 +55,12 @@
 
 	$effect(() => {
 		if (timelineArrowsStore) {
+			timelineArrowsStore.updateValue(event.id, 'element', targetNode);
+		}
+	});
+
+	$effect(() => {
+		if (timelineArrowsStore) {
 			timelineArrowsStore.updateValue(event.id, 'direction', hiddenSide);
 		}
 	});

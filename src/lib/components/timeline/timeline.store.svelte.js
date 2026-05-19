@@ -16,9 +16,10 @@ export function createTimelineStoreContext(params) {
 	let simpleView = $state(true);
 	let root = $state();
 	let rootScrollLeft = $state(0);
+	let rootClientWidth = $state(0);
 
 	const vizViewportWidth = $derived.by(
-		() => root?.clientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2 || 0
+		() => rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2 || 0
 	);
 	const min = $derived(
 		data
@@ -63,7 +64,7 @@ export function createTimelineStoreContext(params) {
 			return [0, vizViewportWidth];
 		} else {
 			const max = range[1] + 2 * INTERVAL_OPEN_UNKNOWN;
-			const contentWidth = root?.clientWidth - OBJECT_PREVIEW_WIDTH;
+			const contentWidth = rootClientWidth - OBJECT_PREVIEW_WIDTH;
 			return [0, max < vizViewportWidth ? vizViewportWidth : max];
 		}
 	});
@@ -121,6 +122,12 @@ export function createTimelineStoreContext(params) {
 		set rootScrollLeft(value) {
 			rootScrollLeft = value;
 		},
+		get rootClientWidth() {
+			return rootClientWidth;
+		},
+		set rootClientWidth(value) {
+			rootClientWidth = value;
+		},
 		get zoom() {
 			return zoom;
 		},
@@ -155,11 +162,17 @@ export function createTimelineStoreContext(params) {
 		},
 		scrollLeft() {
 			const newScrollLeft = rootScrollLeft - 50;
-			scroll.scrollTo(newScrollLeft, 0);
+			scroll.scrollTo(newScrollLeft);
 		},
 		scrollRight() {
 			const newScrollLeft = rootScrollLeft + 50;
-			scroll.scrollTo(newScrollLeft, 0);
+			scroll.scrollTo(newScrollLeft);
+		},
+		scrolltoElement(element) {
+			const elementLeft = element.offsetLeft;
+			const elementWidth = element.offsetWidth;
+			const newScrollLeft = elementLeft - vizViewportWidth / 2 + elementWidth / 2;
+			scroll.scrollTo(newScrollLeft);
 		}
 	};
 

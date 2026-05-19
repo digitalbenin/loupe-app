@@ -464,7 +464,7 @@
 			{/if}
 
 			{#if hasMoreObjects}
-				<div
+				<!-- <div
 					bind:this={loadMoreSentinel}
 					class="d-flex align-items-center justify-content-center py-3"
 				>
@@ -476,7 +476,7 @@
 					{:else}
 						<div class="small text-body-secondary">Scroll to load more</div>
 					{/if}
-				</div>
+				</div> -->
 			{/if}
 		{/if}
 	{/if}

@@ -6,25 +6,31 @@ export function createTimelineArrowsStoreContext(params) {
 	if (!params.id?.()) throw new Error('Missing required param: id');
 
 	const map = new SvelteMap();
-	// Initialize visibility map from data array
 	let data = $state(params.data?.() || []);
+
+	data.forEach((item) => {
+		const reactiveValue = $state({ current: false, direction: null, element: null });
+		map.set(item.id, reactiveValue);
+	});
 
 	$effect(() => {
 		if (params.data) data = params.data();
 	});
 
-	data.forEach((item) => {
-		const reactiveValue = $state({ current: false, direction: null });
-		map.set(item.id, reactiveValue);
-	});
-
 	const context = {
 		set data(newData) {
 			data = newData;
-			// Update the map with new data, preserving existing visibility states
+			const newIds = new Set(data.map((item) => item.id));
+
+			for (const [key] of map) {
+				if (!newIds.has(key)) {
+					map.delete(key);
+				}
+			}
+
 			data.forEach((item) => {
 				if (!map.has(item.id)) {
-					const reactiveValue = $state({ current: false, direction: null });
+					const reactiveValue = $state({ current: false, direction: null, element: null });
 					map.set(item.id, reactiveValue);
 				}
 			});
@@ -33,7 +39,6 @@ export function createTimelineArrowsStoreContext(params) {
 			return map;
 		},
 
-		// Crucial: Use $state() on values for deep reactivity
 		addItem: (key, props = { current: false, direction: null }) => {
 			const reactiveValue = $state(props);
 			map.set(key, reactiveValue);

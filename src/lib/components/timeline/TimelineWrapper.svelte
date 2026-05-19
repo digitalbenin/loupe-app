@@ -13,6 +13,7 @@
 <div
 	class="overflow-x-auto overflow-y-hidden position-relative border border-bottom-0 vh-100"
 	bind:this={timeLineStore.root}
+	bind:clientWidth={timeLineStore.rootClientWidth}
 	class:overflow-y-hidden={!inViewport.current}
 	class:overflow-y-auto={inViewport.current}
 >
