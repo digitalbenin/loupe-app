@@ -16,6 +16,7 @@
 	import TimeLineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineLabel from './TimelineLabel.svelte';
 	import Tooltip from '$lib/components/base/Tooltip.svelte';
+	import { he } from 'zod/locales';
 	const { event } = $props();
 
 	const timelineStore = getTimelineStoreContext();
@@ -76,7 +77,12 @@
 	});
 </script>
 
-<div class="my-1 position-relative" style="width:{width}px;height:{EVENT_SPAN_HEIGHT}px">
+<div
+	class="my-1 position-relative"
+	class:bg-body-secondary={timelineStore.selected?.id === event.id}
+	style:width="{width}px"
+	style:height="{EVENT_SPAN_HEIGHT}px"
+>
 	<Tooltip>
 		{#snippet trigger(props)}
 			<div
@@ -84,6 +90,7 @@
 				style="inset-inline-start: {totalWidth.start}px;"
 				bind:this={targetNode}
 				{...props}
+				onclick={() => (timelineStore.selected = event)}
 			>
 				{#if parsedEDTF.values}
 					{#if parsedEDTF.type === 'Interval'}
@@ -121,7 +128,8 @@
 				{/if}
 			</div>
 		{/snippet}
-		{eventDatePhrase}
+		<div class="fw-bold text-capitalize">{event.eventType}</div>
+		<div>{eventDatePhrase}</div>
 	</Tooltip>
 	<TimelineLabel category={event.eventType} {totalWidth} />
 </div>

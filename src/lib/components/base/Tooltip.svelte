@@ -45,7 +45,7 @@
 				updatePositionStrategy="always"
 			>
 				<!-- <Tooltip.Arrow /> -->
-				<div class="text-bg-dark py-1 px-2 rounded fs-7">
+				<div class="bg-white border shadow-sm py-1 px-2 rounded fs-7">
 					{@render children?.()}
 				</div>
 			</Tooltip.Content>
