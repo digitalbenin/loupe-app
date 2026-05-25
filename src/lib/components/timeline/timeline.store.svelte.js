@@ -13,6 +13,7 @@ export function createTimelineStoreContext(params) {
 	let zoom = $state(1);
 	let fit = $state(true);
 	let selected = $state();
+	let selectedModal = $state(false);
 	let simpleView = $state(true);
 	let root = $state();
 	let rootScrollLeft = $state(0);
@@ -104,6 +105,12 @@ export function createTimelineStoreContext(params) {
 		set selected(value) {
 			selected = value;
 		},
+		get selectedModal() {
+			return selectedModal;
+		},
+		set selectedModal(value) {
+			selectedModal = value;
+		},
 		get simpleView() {
 			return simpleView;
 		},
@@ -138,9 +145,12 @@ export function createTimelineStoreContext(params) {
 			return fit;
 		},
 
-		// Derived values
 		get scale() {
 			return scale;
+		},
+
+		getObjectEvents(id) {
+			return data.find(d => d.id === id)?.linkedEvents || [];
 		},
 
 		increaseZoom() {

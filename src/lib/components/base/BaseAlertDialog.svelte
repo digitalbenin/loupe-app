@@ -15,22 +15,6 @@
 		size = '',
 		...restProps
 	} = $props();
-
-	// Workaround for bits-ui pointer-events bug
-	$effect(() => {
-		if (!open) {
-			setTimeout(() => {
-				document.body.style.pointerEvents = '';
-			}, 150);
-		}
-	});
-
-	// Also clean up on component destroy
-	onDestroy(() => {
-		setTimeout(() => {
-			document.body.style.pointerEvents = '';
-		}, 100);
-	});
 </script>
 
 <AlertDialog.Root bind:open {...restProps} class="modal d-block">
@@ -47,7 +31,7 @@
 				{/if}
 			{/snippet}
 		</AlertDialog.Overlay>
-		<AlertDialog.Content {...contentProps} forceMount>
+		<AlertDialog.Content {...contentProps} forceMount restoreScrollDelay={200}>
 			{#snippet child({ props, open })}
 				{#if open}
 					<div {...props} class="modal d-block" transition:fade>
