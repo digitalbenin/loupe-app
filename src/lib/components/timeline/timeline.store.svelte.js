@@ -14,6 +14,7 @@ export function createTimelineStoreContext(params) {
 	let fit = $state(true);
 	let selected = $state();
 	let selectedModal = $state(false);
+	let selectedObject = $state(false);
 	let simpleView = $state(true);
 	let root = $state();
 	let rootScrollLeft = $state(0);
@@ -110,6 +111,12 @@ export function createTimelineStoreContext(params) {
 		},
 		set selectedModal(value) {
 			selectedModal = value;
+		},
+		get selectedObject() {
+			return selectedObject;
+		},
+		set selectedObject(value) {
+			selectedObject = value;
 		},
 		get simpleView() {
 			return simpleView;

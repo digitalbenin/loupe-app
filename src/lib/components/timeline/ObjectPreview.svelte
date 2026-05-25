@@ -1,5 +1,8 @@
 <script>
-	const { imgSrc, inventoryNumber, eventsNumber } = $props();
+	import { getTimelineStoreContext } from './timeline.store.svelte.js';
+	const timelineStore = getTimelineStoreContext();
+
+	const { imgSrc, inventoryNumber, eventsNumber, object } = $props();
 </script>
 
 <div class="p-2">
@@ -21,9 +24,12 @@
 			<div class=" text-truncate">
 				{inventoryNumber}
 			</div>
-			<div class="badge text-bg-secondary fw-normal">
+			<button
+				class="btn btn-sm btn-secondary"
+				onclick={() => (timelineStore.selectedObject = object)}
+			>
 				{eventsNumber} event{eventsNumber === 1 ? '' : 's'}
-			</div>
+			</button>
 		</div>
 	</div>
 </div>

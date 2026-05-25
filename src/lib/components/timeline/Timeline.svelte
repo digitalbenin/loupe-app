@@ -9,6 +9,7 @@
 	import TimelineTopbar from './TimelineTopbar.svelte';
 	import TimelineEventDetail from './TimelineEventDetail.svelte';
 	import TimelineDialog from './TimelineDialog.svelte';
+	import TimelineObjectDialog from './TimelineObjectDialog.svelte';
 
 	const { objects } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
@@ -38,3 +39,4 @@
 	<TimelineEventDetail />
 </div>
 <TimelineDialog />
+<TimelineObjectDialog />

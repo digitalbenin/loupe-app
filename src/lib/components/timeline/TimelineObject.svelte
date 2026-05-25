@@ -25,6 +25,7 @@
 			inventoryNumber={item.inventoryNumber}
 			imgSrc={item.importMedia[0]}
 			eventsNumber={item.linkedEvents.length}
+			object={item}
 		/>
 	</div>
 	<TimelineSpanArrows id={item.id} events={item.linkedEvents}>

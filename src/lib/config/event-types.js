@@ -125,6 +125,16 @@ export const EVENT_TYPE_CATEGORY_COLORS = {
 	unknown: PASTEL_GREY
 };
 
+export const EVENT_TYPE_CATEGORY_ICONS = {
+	'Change of Ownership': 'currency-dollar',
+	'Custody and Use': 'person-bounding-box',
+	'Exhibition and Cultural Context': 'card-image',
+	'Loss, Theft, and Dispossession': 'x-octagon',
+	'Production and Local Context': 'shop',
+	'Restitution and Status Changes': 'arrow-clockwise',
+	unknown: 'question-diamond'
+};
+
 export function getEventTypeCategory(type) {
 	const normalizedType = String(type ?? '').trim().toLowerCase();
 
@@ -200,4 +210,8 @@ export function getEventTypeCategory(type) {
 
 export function getEventTypeColor(type) {
 	return EVENT_TYPE_CATEGORY_COLORS[getEventTypeCategory(type)] ?? EVENT_TYPE_CATEGORY_COLORS.unknown;
+}
+
+export function getEventTypeIcon(type) {
+	return EVENT_TYPE_CATEGORY_ICONS[EVENT_TYPE_CATEGORY_BY_VALUE[type]]
 }
