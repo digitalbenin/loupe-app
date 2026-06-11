@@ -15,7 +15,6 @@
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
 </script>
 
-<h1>my timeline</h1>
 <div class="position-relative">
 	<div class="d-flex align-items-center justify-content-between mb-2">
 		<div>{timeLineStore.data.length} objects</div>
