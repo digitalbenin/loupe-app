@@ -242,26 +242,29 @@
 		}
 	}
 
-	watch(() => routeStateKey, (key) => {
-		if (key === appliedRouteStateKey) {
-			return;
-		}
-
-		appliedRouteStateKey = key;
-		loadedObjectRows = [...initialObjectRows];
-		totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
-		currentPage = 1;
-		hasMoreObjects = Boolean(data.objectsWithEventsHasMore);
-		applyingFilters = false;
-		loadingMoreObjects = false;
-		loadMoreError = '';
-
-		queueMicrotask(() => {
-			if (shouldPrefetchNextPage()) {
-				void loadNextObjectPage();
+	watch(
+		() => routeStateKey,
+		(key) => {
+			if (key === appliedRouteStateKey) {
+				return;
 			}
-		});
-	});
+
+			appliedRouteStateKey = key;
+			loadedObjectRows = [...initialObjectRows];
+			totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
+			currentPage = 1;
+			hasMoreObjects = Boolean(data.objectsWithEventsHasMore);
+			applyingFilters = false;
+			loadingMoreObjects = false;
+			loadMoreError = '';
+
+			queueMicrotask(() => {
+				if (shouldPrefetchNextPage()) {
+					void loadNextObjectPage();
+				}
+			});
+		}
+	);
 
 	let loadMoreObserver;
 
@@ -289,7 +292,13 @@
 	);
 
 	watch(
-		[() => loadedObjectRows.length, () => hasMoreObjects, () => loadingMoreObjects, () => loadMoreSentinel, () => data.objectsWithEventsError],
+		[
+			() => loadedObjectRows.length,
+			() => hasMoreObjects,
+			() => loadingMoreObjects,
+			() => loadMoreSentinel,
+			() => data.objectsWithEventsError
+		],
 		() => {
 			if (shouldPrefetchNextPage()) {
 				void loadNextObjectPage();

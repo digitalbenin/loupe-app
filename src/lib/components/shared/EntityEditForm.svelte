@@ -70,13 +70,16 @@
 		}
 	}
 
-	watch(() => record, () => {
-		const newState = getInitialState();
-		if (!compareState(originalState, newState)) {
-			originalState = newState;
-			formState = JSON.parse(JSON.stringify(originalState));
+	watch(
+		() => record,
+		() => {
+			const newState = getInitialState();
+			if (!compareState(originalState, newState)) {
+				originalState = newState;
+				formState = JSON.parse(JSON.stringify(originalState));
+			}
 		}
-	});
+	);
 
 	async function saveEdits(event) {
 		event?.preventDefault();

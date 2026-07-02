@@ -22,13 +22,16 @@
 	import { watch } from 'runed';
 
 	// Workaround for bits-ui pointer-events bug
-	watch(() => open, (isOpen) => {
-		if (!isOpen) {
-			setTimeout(() => {
-				document.body.style.pointerEvents = '';
-			}, 100);
+	watch(
+		() => open,
+		(isOpen) => {
+			if (!isOpen) {
+				setTimeout(() => {
+					document.body.style.pointerEvents = '';
+				}, 100);
+			}
 		}
-	});
+	);
 
 	// Also clean up on component destroy
 	onDestroy(() => {

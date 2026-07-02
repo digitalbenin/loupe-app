@@ -24,16 +24,19 @@
 
 	import { watch } from 'runed';
 
-	watch(() => data.projectId, (projectId) => {
-		if (formSourceProjectId === projectId) {
-			return;
-		}
+	watch(
+		() => data.projectId,
+		(projectId) => {
+			if (formSourceProjectId === projectId) {
+				return;
+			}
 
-		formState.title = data.project.title ?? '';
-		formState.description = data.project.description ?? '';
-		formSourceProjectId = projectId;
-		submitError = '';
-	});
+			formState.title = data.project.title ?? '';
+			formState.description = data.project.description ?? '';
+			formSourceProjectId = projectId;
+			submitError = '';
+		}
+	);
 
 	const isDirty = $derived(
 		formState.title !== (data.project.title ?? '') ||

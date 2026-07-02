@@ -60,7 +60,9 @@
 	let unsupportedGuidedValue = $state(false);
 	let lastSyncedValue = $state(initialValue);
 
-	const previewValue = $derived(validation.isValid ? validation.canonical || '—' : draftValue || '—');
+	const previewValue = $derived(
+		validation.isValid ? validation.canonical || '—' : draftValue || '—'
+	);
 	const secondarySummary = $derived.by(() => {
 		if (!showSecondarySummary || !validation.isValid) {
 			return '';
@@ -158,13 +160,13 @@
 	function canChooseSingleDateTime(bound) {
 		return Boolean(
 			bound &&
-				bound.kind === 'known' &&
-				bound.precision === 'day' &&
-				bound.qualifier === '' &&
-				bound.month &&
-				bound.month !== 'XX' &&
-				bound.day &&
-				bound.day !== 'XX'
+			bound.kind === 'known' &&
+			bound.precision === 'day' &&
+			bound.qualifier === '' &&
+			bound.month &&
+			bound.month !== 'XX' &&
+			bound.day &&
+			bound.day !== 'XX'
 		);
 	}
 
@@ -187,12 +189,15 @@
 
 	syncFromValue(initialValue);
 
-	watch(() => value, (nextValue) => {
-		const normalized = typeof nextValue === 'string' ? nextValue : '';
-		if (normalized !== lastSyncedValue) {
-			syncFromValue(normalized);
+	watch(
+		() => value,
+		(nextValue) => {
+			const normalized = typeof nextValue === 'string' ? nextValue : '';
+			if (normalized !== lastSyncedValue) {
+				syncFromValue(normalized);
+			}
 		}
-	});
+	);
 </script>
 
 <div class="vstack gap-3">
@@ -209,7 +214,11 @@
 			</div>
 
 			{#if editorMode === 'guided'}
-				<div class="btn-group btn-group-sm w-auto align-self-start" role="group" aria-label="EDTF value kind">
+				<div
+					class="btn-group btn-group-sm w-auto align-self-start"
+					role="group"
+					aria-label="EDTF value kind"
+				>
 					<button
 						type="button"
 						class={`btn ${valueKind === 'single' ? 'btn-primary' : 'btn-outline-secondary'}`}
@@ -244,128 +253,148 @@
 						{@const bound = singleModel.date}
 						<div class="row g-3">
 							<div class="col-12">
-						<label class="form-label small text-body-secondary" for={`${id}-single-precision`}>Precision</label>
-						<select
-							id={`${id}-single-precision`}
-							class="form-select"
-							bind:value={bound.precision}
-							onchange={() => {
-								normalizeKnownBound(bound);
-								updateGuidedValue();
-							}}
-						>
-							{#each precisionOptions as option (option.value)}
-								<option value={option.value}>{option.label}</option>
-							{/each}
-						</select>
-					</div>
+								<label class="form-label small text-body-secondary" for={`${id}-single-precision`}
+									>Precision</label
+								>
+								<select
+									id={`${id}-single-precision`}
+									class="form-select"
+									bind:value={bound.precision}
+									onchange={() => {
+										normalizeKnownBound(bound);
+										updateGuidedValue();
+									}}
+								>
+									{#each precisionOptions as option (option.value)}
+										<option value={option.value}>{option.label}</option>
+									{/each}
+								</select>
+							</div>
 
-					<div class={bound.precision === 'year' ? 'col-12' : bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
-						<label class="form-label small text-body-secondary" for={`${id}-single-year`}>Year</label>
-						<input
-							id={`${id}-single-year`}
-							class="form-control"
-							value={bound.year}
-							placeholder={bound.precision === 'year' ? '1985, 201X, or 20XX' : '1985 or -1985'}
-							oninput={(event) => {
-								bound.year = event.currentTarget.value;
-								updateGuidedValue();
-							}}
-						/>
-					</div>
-
-					{#if bound.precision === 'month' || bound.precision === 'day'}
-						<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
-							<label class="form-label small text-body-secondary" for={`${id}-single-month`}>Month</label>
-							<select
-								id={`${id}-single-month`}
-								class="form-select"
-								bind:value={bound.month}
-								onchange={() => {
-									normalizeKnownBound(bound);
-									updateGuidedValue();
-								}}
+							<div
+								class={bound.precision === 'year'
+									? 'col-12'
+									: bound.precision === 'month'
+										? 'col-12 col-md-6'
+										: 'col-12 col-md-4'}
 							>
-								{#each monthOptions as option (option.value)}
-									<option value={option.value}>{option.label}</option>
-								{/each}
-							</select>
-						</div>
-					{/if}
+								<label class="form-label small text-body-secondary" for={`${id}-single-year`}
+									>Year</label
+								>
+								<input
+									id={`${id}-single-year`}
+									class="form-control"
+									value={bound.year}
+									placeholder={bound.precision === 'year' ? '1985, 201X, or 20XX' : '1985 or -1985'}
+									oninput={(event) => {
+										bound.year = event.currentTarget.value;
+										updateGuidedValue();
+									}}
+								/>
+							</div>
 
-					{#if bound.precision === 'day'}
-						<div class="col-12 col-md-4">
-							<label class="form-label small text-body-secondary" for={`${id}-single-day`}>Day</label>
-							<input
-								id={`${id}-single-day`}
-								class="form-control"
-								value={bound.day}
-								placeholder="DD or XX"
-								maxlength="2"
-								inputmode="numeric"
-								disabled={bound.month === 'XX'}
-								oninput={(event) => {
-									bound.day = event.currentTarget.value;
-									updateGuidedValue();
-								}}
-							/>
-						</div>
-					{/if}
+							{#if bound.precision === 'month' || bound.precision === 'day'}
+								<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
+									<label class="form-label small text-body-secondary" for={`${id}-single-month`}
+										>Month</label
+									>
+									<select
+										id={`${id}-single-month`}
+										class="form-select"
+										bind:value={bound.month}
+										onchange={() => {
+											normalizeKnownBound(bound);
+											updateGuidedValue();
+										}}
+									>
+										{#each monthOptions as option (option.value)}
+											<option value={option.value}>{option.label}</option>
+										{/each}
+									</select>
+								</div>
+							{/if}
 
-					<div class="col-12">
-						<label class="form-label small text-body-secondary" for={`${id}-single-qualifier`}>Qualifier</label>
-						<select
-							id={`${id}-single-qualifier`}
-							class="form-select"
-							bind:value={bound.qualifier}
-							onchange={updateGuidedValue}
-						>
-							{#each qualifierOptions as option (option.value)}
-								<option value={option.value}>{option.label}</option>
-							{/each}
-						</select>
-					</div>
+							{#if bound.precision === 'day'}
+								<div class="col-12 col-md-4">
+									<label class="form-label small text-body-secondary" for={`${id}-single-day`}
+										>Day</label
+									>
+									<input
+										id={`${id}-single-day`}
+										class="form-control"
+										value={bound.day}
+										placeholder="DD or XX"
+										maxlength="2"
+										inputmode="numeric"
+										disabled={bound.month === 'XX'}
+										oninput={(event) => {
+											bound.day = event.currentTarget.value;
+											updateGuidedValue();
+										}}
+									/>
+								</div>
+							{/if}
 
-					<div class="col-12">
-						<div class="form-check">
-							<input
-								id={`${id}-single-time-enabled`}
-								type="checkbox"
-								class="form-check-input"
-								checked={singleModel.timeEnabled}
-								disabled={!canChooseSingleDateTime(bound)}
-								onchange={(event) => {
-									singleModel.timeEnabled = event.currentTarget.checked;
-									updateGuidedValue();
-								}}
-							/>
-							<label class="form-check-label" for={`${id}-single-time-enabled`}>Include time</label>
-						</div>
-						<div class="form-text">
-							{canEdtfBoundHaveTime(bound)
-								? ''
-								: canChooseSingleDateTime(bound)
-									? ''
-									: 'Time is available only for exact single dates with day precision.'}
-						</div>
-					</div>
+							<div class="col-12">
+								<label class="form-label small text-body-secondary" for={`${id}-single-qualifier`}
+									>Qualifier</label
+								>
+								<select
+									id={`${id}-single-qualifier`}
+									class="form-select"
+									bind:value={bound.qualifier}
+									onchange={updateGuidedValue}
+								>
+									{#each qualifierOptions as option (option.value)}
+										<option value={option.value}>{option.label}</option>
+									{/each}
+								</select>
+							</div>
 
-					{#if singleModel.timeEnabled && canEdtfBoundHaveTime(bound)}
-						<div class="col-12 col-md-4">
-							<label class="form-label small text-body-secondary" for={`${id}-single-time`}>Time</label>
-							<input
-								id={`${id}-single-time`}
-								type="time"
-								class="form-control"
-								step="1"
-								value={singleModel.timeValue}
-								oninput={(event) => {
-									singleModel.timeValue = event.currentTarget.value;
-									updateGuidedValue();
-								}}
-							/>
-						</div>
-					{/if}
+							<div class="col-12">
+								<div class="form-check">
+									<input
+										id={`${id}-single-time-enabled`}
+										type="checkbox"
+										class="form-check-input"
+										checked={singleModel.timeEnabled}
+										disabled={!canChooseSingleDateTime(bound)}
+										onchange={(event) => {
+											singleModel.timeEnabled = event.currentTarget.checked;
+											updateGuidedValue();
+										}}
+									/>
+									<label class="form-check-label" for={`${id}-single-time-enabled`}
+										>Include time</label
+									>
+								</div>
+								<div class="form-text">
+									{canEdtfBoundHaveTime(bound)
+										? ''
+										: canChooseSingleDateTime(bound)
+											? ''
+											: 'Time is available only for exact single dates with day precision.'}
+								</div>
+							</div>
+
+							{#if singleModel.timeEnabled && canEdtfBoundHaveTime(bound)}
+								<div class="col-12 col-md-4">
+									<label class="form-label small text-body-secondary" for={`${id}-single-time`}
+										>Time</label
+									>
+									<input
+										id={`${id}-single-time`}
+										type="time"
+										class="form-control"
+										step="1"
+										value={singleModel.timeValue}
+										oninput={(event) => {
+											singleModel.timeValue = event.currentTarget.value;
+											updateGuidedValue();
+										}}
+									/>
+								</div>
+							{/if}
 						</div>
 					{:else}
 						<div class="row g-3">
@@ -375,7 +404,10 @@
 									<legend class="h6 mb-3 text-capitalize">{position} bound</legend>
 									<div class="vstack gap-2">
 										<div>
-											<label class="form-label small text-body-secondary" for={`${id}-${position}-kind`}>Type</label>
+											<label
+												class="form-label small text-body-secondary"
+												for={`${id}-${position}-kind`}>Type</label
+											>
 											<select
 												id={`${id}-${position}-kind`}
 												class="form-select"
@@ -394,88 +426,115 @@
 										{#if bound.kind === 'known'}
 											<div class="row g-2">
 												<div class="col-12">
-											<label class="form-label small text-body-secondary" for={`${id}-${position}-precision`}>Precision</label>
-											<select
-												id={`${id}-${position}-precision`}
-												class="form-select"
-												bind:value={bound.precision}
-												onchange={() => {
-													normalizeKnownBound(bound);
-													updateGuidedValue();
-												}}
-											>
-												{#each precisionOptions as option (option.value)}
-													<option value={option.value}>{option.label}</option>
-												{/each}
-											</select>
-										</div>
+													<label
+														class="form-label small text-body-secondary"
+														for={`${id}-${position}-precision`}>Precision</label
+													>
+													<select
+														id={`${id}-${position}-precision`}
+														class="form-select"
+														bind:value={bound.precision}
+														onchange={() => {
+															normalizeKnownBound(bound);
+															updateGuidedValue();
+														}}
+													>
+														{#each precisionOptions as option (option.value)}
+															<option value={option.value}>{option.label}</option>
+														{/each}
+													</select>
+												</div>
 
-										<div class={bound.precision === 'year' ? 'col-12' : bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
-											<label class="form-label small text-body-secondary" for={`${id}-${position}-year`}>Year</label>
-											<input
-												id={`${id}-${position}-year`}
-												class="form-control"
-												value={bound.year}
-												placeholder={bound.precision === 'year' ? '1985, 201X, or 20XX' : '1985 or -1985'}
-												oninput={(event) => {
-													bound.year = event.currentTarget.value;
-													updateGuidedValue();
-												}}
-											/>
-										</div>
-
-										{#if bound.precision === 'month' || bound.precision === 'day'}
-											<div class={bound.precision === 'month' ? 'col-12 col-md-6' : 'col-12 col-md-4'}>
-												<label class="form-label small text-body-secondary" for={`${id}-${position}-month`}>Month</label>
-												<select
-													id={`${id}-${position}-month`}
-													class="form-select"
-													bind:value={bound.month}
-													onchange={() => {
-														normalizeKnownBound(bound);
-														updateGuidedValue();
-													}}
+												<div
+													class={bound.precision === 'year'
+														? 'col-12'
+														: bound.precision === 'month'
+															? 'col-12 col-md-6'
+															: 'col-12 col-md-4'}
 												>
-													{#each monthOptions as option (option.value)}
-														<option value={option.value}>{option.label}</option>
-													{/each}
-												</select>
-											</div>
-										{/if}
+													<label
+														class="form-label small text-body-secondary"
+														for={`${id}-${position}-year`}>Year</label
+													>
+													<input
+														id={`${id}-${position}-year`}
+														class="form-control"
+														value={bound.year}
+														placeholder={bound.precision === 'year'
+															? '1985, 201X, or 20XX'
+															: '1985 or -1985'}
+														oninput={(event) => {
+															bound.year = event.currentTarget.value;
+															updateGuidedValue();
+														}}
+													/>
+												</div>
 
-										{#if bound.precision === 'day'}
-											<div class="col-12 col-md-4">
-												<label class="form-label small text-body-secondary" for={`${id}-${position}-day`}>Day</label>
-												<input
-													id={`${id}-${position}-day`}
-													class="form-control"
-													value={bound.day}
-													placeholder="DD or XX"
-													maxlength="2"
-													inputmode="numeric"
-													disabled={bound.month === 'XX'}
-													oninput={(event) => {
-														bound.day = event.currentTarget.value;
-														updateGuidedValue();
-													}}
-												/>
-											</div>
-										{/if}
+												{#if bound.precision === 'month' || bound.precision === 'day'}
+													<div
+														class={bound.precision === 'month'
+															? 'col-12 col-md-6'
+															: 'col-12 col-md-4'}
+													>
+														<label
+															class="form-label small text-body-secondary"
+															for={`${id}-${position}-month`}>Month</label
+														>
+														<select
+															id={`${id}-${position}-month`}
+															class="form-select"
+															bind:value={bound.month}
+															onchange={() => {
+																normalizeKnownBound(bound);
+																updateGuidedValue();
+															}}
+														>
+															{#each monthOptions as option (option.value)}
+																<option value={option.value}>{option.label}</option>
+															{/each}
+														</select>
+													</div>
+												{/if}
 
-										<div class="col-12">
-											<label class="form-label small text-body-secondary" for={`${id}-${position}-qualifier`}>Qualifier</label>
-											<select
-												id={`${id}-${position}-qualifier`}
-												class="form-select"
-												bind:value={bound.qualifier}
-												onchange={updateGuidedValue}
-											>
-												{#each qualifierOptions as option (option.value)}
-													<option value={option.value}>{option.label}</option>
-												{/each}
-											</select>
-										</div>
-									</div>
+												{#if bound.precision === 'day'}
+													<div class="col-12 col-md-4">
+														<label
+															class="form-label small text-body-secondary"
+															for={`${id}-${position}-day`}>Day</label
+														>
+														<input
+															id={`${id}-${position}-day`}
+															class="form-control"
+															value={bound.day}
+															placeholder="DD or XX"
+															maxlength="2"
+															inputmode="numeric"
+															disabled={bound.month === 'XX'}
+															oninput={(event) => {
+																bound.day = event.currentTarget.value;
+																updateGuidedValue();
+															}}
+														/>
+													</div>
+												{/if}
+
+												<div class="col-12">
+													<label
+														class="form-label small text-body-secondary"
+														for={`${id}-${position}-qualifier`}>Qualifier</label
+													>
+													<select
+														id={`${id}-${position}-qualifier`}
+														class="form-select"
+														bind:value={bound.qualifier}
+														onchange={updateGuidedValue}
+													>
+														{#each qualifierOptions as option (option.value)}
+															<option value={option.value}>{option.label}</option>
+														{/each}
+													</select>
+												</div>
+											</div>
 										{/if}
 									</div>
 								</fieldset>
@@ -489,7 +548,6 @@
 		<div class="border rounded-3 p-3">
 			<div class="small text-body-secondary mb-1">Stored EDTF value</div>
 			<div class="font-monospace">{previewValue}</div>
-			
 		</div>
 	{:else}
 		<div class="vstack gap-2">
@@ -503,12 +561,12 @@
 			/>
 
 			{#if unsupportedGuidedValue}
-				<div class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded-3 p-2">
+				<div
+					class="small text-warning-emphasis bg-warning-subtle border border-warning-subtle rounded-3 p-2"
+				>
 					This value stays in raw mode because it cannot be mapped back into the guided editor.
 				</div>
 			{/if}
-
-			
 		</div>
 	{/if}
 

@@ -56,23 +56,32 @@
 
 	import { watch } from 'runed';
 
-	watch(() => targetNode, (node) => {
-		if (timelineArrowsStore) {
-			timelineArrowsStore.updateValue(event.id, 'element', node);
+	watch(
+		() => targetNode,
+		(node) => {
+			if (timelineArrowsStore) {
+				timelineArrowsStore.updateValue(event.id, 'element', node);
+			}
 		}
-	});
+	);
 
-	watch(() => hiddenSide, (side) => {
-		if (timelineArrowsStore) {
-			timelineArrowsStore.updateValue(event.id, 'direction', side);
+	watch(
+		() => hiddenSide,
+		(side) => {
+			if (timelineArrowsStore) {
+				timelineArrowsStore.updateValue(event.id, 'direction', side);
+			}
 		}
-	});
+	);
 
-	watch(() => inViewport.current, (current) => {
-		if (timelineArrowsStore) {
-			timelineArrowsStore.updateValue(event.id, 'current', current);
+	watch(
+		() => inViewport.current,
+		(current) => {
+			if (timelineArrowsStore) {
+				timelineArrowsStore.updateValue(event.id, 'current', current);
+			}
 		}
-	});
+	);
 </script>
 
 <div
