@@ -5,7 +5,7 @@
 	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
 	import EntityMentionLink from './EntityMentionLink.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
-	import { deleteObjectEventLink } from '$lib/entities/actions.js';
+	import { deleteObjectEventLink } from '$lib/api/object-events.js';
 
 	let { linkedObjects = [], linkedDataError = '', eventId, projectId, selectOptions } = $props();
 
@@ -66,7 +66,12 @@
 		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
 	>
 		<h2 class="h4 mb-0"><i class="bi bi-diagram-3 me-2"></i>Linked Relations</h2>
-		<BaseButton class="btn btn-sm btn-outline-secondary" icon="link" text="Add Relation" onClick={openAddDialog} />
+		<BaseButton
+			class="btn btn-sm btn-outline-secondary"
+			icon="link"
+			text="Add Relation"
+			onClick={openAddDialog}
+		/>
 	</div>
 
 	<div class="card-body">
@@ -93,7 +98,16 @@
 								<td class="align-top">
 									<div class="d-flex flex-column align-items-start gap-1">
 										{#if link.object}
-											<EntityMentionLink projectId={projectId} entity="objects" id={link.object.id} label={link.object.title} media={link.object.media ?? []} showThumbnail={true} thumbnailSize={28} wrap={true} />
+											<EntityMentionLink
+												{projectId}
+												entity="objects"
+												id={link.object.id}
+												label={link.object.title}
+												media={link.object.media ?? []}
+												showThumbnail={true}
+												thumbnailSize={28}
+												wrap={true}
+											/>
 										{:else}
 											<span>—</span>
 										{/if}
@@ -104,9 +118,17 @@
 										{#if actorGroups.length}
 											{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
 												<div class="d-flex flex-column align-items-start gap-1">
-													<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+													<div class="small text-uppercase text-body-secondary fw-semibold">
+														{actorGroup.label}
+													</div>
 													{#each actorGroup.actors as actor (`${link.id}-${actorGroup.key}-${actor.id}`)}
-														<EntityMentionLink projectId={projectId} entity="actors" id={actor.id} label={actor.name} truncate={true} />
+														<EntityMentionLink
+															{projectId}
+															entity="actors"
+															id={actor.id}
+															label={actor.name}
+															truncate={true}
+														/>
 													{/each}
 												</div>
 											{/each}
@@ -119,7 +141,16 @@
 									<div class="d-flex flex-column align-items-start gap-1">
 										{#if link.references?.length}
 											{#each link.references as reference (`${link.id}-${reference.id}`)}
-												<EntityMentionLink projectId={projectId} entity="references" id={reference.id} label={reference.title} media={reference.media ?? []} showThumbnail={true} thumbnailSize={28} wrap={true} />
+												<EntityMentionLink
+													{projectId}
+													entity="references"
+													id={reference.id}
+													label={reference.title}
+													media={reference.media ?? []}
+													showThumbnail={true}
+													thumbnailSize={28}
+													wrap={true}
+												/>
 											{/each}
 										{:else}
 											<span>—</span>
@@ -129,8 +160,18 @@
 								<td class="text-break align-top">{link.notes ?? '—'}</td>
 								<td class="text-end align-top">
 									<div class="d-inline-flex flex-wrap justify-content-end gap-2">
-										<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => promptEdit(link)} />
-										<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => promptDelete(link)} />
+										<BaseButton
+											class="btn btn-sm btn-outline-secondary"
+											icon="pencil"
+											text="Edit"
+											onClick={() => promptEdit(link)}
+										/>
+										<BaseButton
+											class="btn btn-sm btn-outline-danger"
+											icon="trash"
+											text="Delete"
+											onClick={() => promptDelete(link)}
+										/>
 									</div>
 								</td>
 							</tr>

@@ -12,3 +12,7 @@ export async function wrapDbCall(callback) {
 		return dbResponse(null, null, error instanceof Error ? error.message : String(error));
 	}
 }
+
+// Note: unwrap and unwrapOrThrow were removed — they were confusing and
+// masked a bug where getRelatedRecords (returns a plain array) was passed
+// through unwrap, which always fell back to []. Use ?? [] directly instead.

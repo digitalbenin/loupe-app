@@ -1,4 +1,4 @@
-import { getProjectRecentItems } from '$lib/utils/projects.js';
+import { getProjectRecentItems } from '$lib/api/projects.js';
 
 export async function load({ params }) {
 	const recentResult = await getProjectRecentItems(params.projectId);

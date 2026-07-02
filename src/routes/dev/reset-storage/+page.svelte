@@ -4,8 +4,12 @@
 	import { resolve } from '$app/paths';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { resetDatabase } from '$lib/db/client.js';
-	import { publishStorageReset } from '$lib/utils/reset-sync.js';
-	import { removeAllAssets } from '$lib/utils/assets.js';
+	// `resetDatabase` is the one dev-only escape hatch that bypasses `$lib/api/`
+	// because it tears down the entire PGlite state — including the cached
+	// drizzle handle — and re-initializes the schema. It is not wrapped in a
+	// `dbResponse` envelope because the caller must re-mount everything.
+	import { publishStorageReset } from '$lib/reset-sync.js';
+	import { removeAllAssets } from '$lib/services/assets.js';
 	import { onMount } from 'svelte';
 
 	const DATABASE_URL = 'idb://db-provenance-tool';
@@ -29,7 +33,8 @@
 			await removeAllAssets();
 			publishStorageReset();
 			status = 'success';
-			message = 'Dev storage reset completed. Other open app tabs will be redirected to the projects list automatically.';
+			message =
+				'Dev storage reset completed. Other open app tabs will be redirected to the projects list automatically.';
 		} catch (error) {
 			status = 'error';
 			message = error instanceof Error ? error.message : String(error);
@@ -52,7 +57,8 @@
 				<p class="mb-0 text-uppercase small fw-semibold text-body-secondary">Development Utility</p>
 				<h1 class="mb-0 fs-2 fw-bold">Reset local DB and assets</h1>
 				<p class="mb-0 text-body-secondary">
-					This page deletes the browser-local IndexedDB database and the OPFS asset root used by the dev app.
+					This page deletes the browser-local IndexedDB database and the OPFS asset root used by the
+					dev app.
 				</p>
 			</div>
 

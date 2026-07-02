@@ -14,7 +14,9 @@
 </svelte:head>
 
 <EntityPageHeader
-	title={data.entity === 'events' ? String(data.record[data.config.titleField] ?? '').trim() || 'untitled' : data.record[data.config.titleField] || data.record.id}
+	title={data.entity === 'events'
+		? String(data.record[data.config.titleField] ?? '').trim() || 'untitled'
+		: data.record[data.config.titleField] || data.record.id}
 	icon={data.config.icon}
 >
 	{#snippet pretitle()}
@@ -27,7 +29,7 @@
 	{/snippet}
 </EntityPageHeader>
 
-<section class="row g-3">
+<section class="row g-3 mb-4">
 	<div class="col-12">
 		<EntityEditForm
 			record={data.record}

@@ -7,10 +7,10 @@
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
 	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
+	import { createEntity, deleteProject } from '$lib/api/entity-lifecycle.js';
 	import { getEntityConfig } from '$lib/config/entities.js';
-	import { createEntityRecord, deleteProjectRecord } from '$lib/entities/actions.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
-	import { importProjectBackupFile } from '$lib/utils/project-backup.js';
+	import { importProjectBackupFile } from '$lib/services/project-backup.js';
 
 	let { data } = $props();
 	const projectConfig = getEntityConfig('projects');
@@ -131,7 +131,7 @@
 		deletingProject = true;
 
 		try {
-			await deleteProjectRecord(projectPendingDelete.id);
+			await deleteProject(projectPendingDelete.id);
 			resetDeleteDialog();
 			await invalidateAll();
 		} catch (error) {
@@ -151,7 +151,7 @@
 		saving = true;
 
 		try {
-			const record = await createEntityRecord('projects', formState);
+			const record = await createEntity('projects', formState);
 			closeCreateModal();
 			await goto(resolve(`/projects/${record.id}`));
 		} catch (error) {

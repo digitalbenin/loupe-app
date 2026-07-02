@@ -1,4 +1,4 @@
-import { getEntityImportDefinitions, IMPORTABLE_ENTITIES } from '$lib/utils/object-import.js';
+import { getEntityImportDefinitions, IMPORTABLE_ENTITIES } from '$lib/services/object-import.js';
 
 export function load({ params }) {
 	return {

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 
-import { getProject } from '$lib/utils/projects.js';
+import { getProject } from '$lib/api/projects.js';
 
 export async function load({ params }) {
 	const projectResult = await getProject(params.projectId);

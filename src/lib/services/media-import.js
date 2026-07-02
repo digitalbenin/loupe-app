@@ -1,3 +1,6 @@
+import { updateRecord } from '$lib/db/queries.js';
+import { mergeMediaEntries, processAndStoreImages } from './assets.js';
+
 const SUPPORTED_EXTENSIONS = new Set([
 	'png',
 	'jpg',
@@ -305,4 +308,103 @@ export function analyzeProjectMediaImport(files, recordsByEntity = {}) {
 
 export function analyzeObjectMediaImport(files, objects) {
 	return analyzeEntityMediaImport('objects', files, objects);
+}
+
+// Media import orchestration: process files into OPFS, merge with existing
+// media, update the parent record. The `analyze*` functions above decide
+// *which* files belong to which records; these functions execute the
+// upload + persistence once the user has confirmed the assignments.
+
+function now() {
+	return new Date().toISOString();
+}
+
+export async function importEntityMediaRecords(projectId, entity, assignments, options = {}) {
+	if (!projectId) {
+		throw new Error('A project is required to import media.');
+	}
+
+	if (!Array.isArray(assignments) || assignments.length === 0) {
+		throw new Error('No media assignments were provided for import.');
+	}
+
+	if (!['objects', 'references'].includes(entity)) {
+		throw new Error(`Unsupported media import entity: ${entity}`);
+	}
+
+	const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+	const totalFiles = assignments.reduce(
+		(sum, assignment) => sum + (assignment.files?.length ?? 0),
+		0
+	);
+	let completedFiles = 0;
+
+	const imported = [];
+
+	for (const assignment of assignments) {
+		onProgress?.({
+			phase: 'record-start',
+			recordId: assignment.recordId,
+			recordTitle: assignment.recordTitle,
+			completedFiles,
+			totalFiles,
+			currentFileName: null
+		});
+
+		const storedMedia = await processAndStoreImages(assignment.files, {
+			projectId,
+			entity,
+			recordId: assignment.recordId,
+			startIndex: Array.isArray(assignment.currentMedia) ? assignment.currentMedia.length : 0,
+			onFileStored: ({ file }) => {
+				completedFiles += 1;
+				onProgress?.({
+					phase: 'file-stored',
+					recordId: assignment.recordId,
+					recordTitle: assignment.recordTitle,
+					completedFiles,
+					totalFiles,
+					currentFileName: file.name
+				});
+			}
+		});
+
+		const nextMedia = mergeMediaEntries(assignment.currentMedia ?? [], storedMedia);
+		await updateRecord(entity, assignment.recordId, {
+			media: nextMedia,
+			updatedAt: now()
+		});
+
+		imported.push({
+			recordId: assignment.recordId,
+			recordTitle: assignment.recordTitle,
+			count: storedMedia.length,
+			storedPaths: storedMedia
+		});
+	}
+
+	onProgress?.({
+		phase: 'complete',
+		completedFiles,
+		totalFiles,
+		currentFileName: null,
+		recordId: null,
+		recordTitle: null
+	});
+
+	return imported;
+}
+
+export async function importObjectMediaRecords(projectId, assignments, options = {}) {
+	return importEntityMediaRecords(
+		projectId,
+		'objects',
+		assignments.map((assignment) => ({
+			recordId: assignment.objectId,
+			recordTitle: assignment.objectTitle,
+			currentMedia: assignment.currentMedia,
+			files: assignment.files
+		})),
+		options
+	);
 }

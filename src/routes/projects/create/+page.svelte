@@ -5,8 +5,8 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import { createEntity } from '$lib/api/entity-lifecycle.js';
 	import { getEntityConfig } from '$lib/config/entities.js';
-	import { createEntityRecord } from '$lib/entities/actions.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
 
 	const projectConfig = getEntityConfig('projects');
@@ -30,7 +30,7 @@
 		saving = true;
 
 		try {
-			const record = await createEntityRecord('projects', formState);
+			const record = await createEntity('projects', formState);
 			await goto(resolve(`/projects/${record.id}`));
 		} catch (error) {
 			submitError = error instanceof Error ? error.message : String(error);

@@ -30,7 +30,8 @@ export function createEntityListLoad(entity) {
 		const pageSize = 10;
 		const search = url.searchParams.get('q')?.trim() ?? '';
 		const requestedPage = Number.parseInt(url.searchParams.get('page') ?? '1', 10);
-		const totalRecords = await countRecords(entity, projectId, { search });
+		const countResult = await countRecords(entity, projectId, { search });
+		const totalRecords = countResult.data ?? 0;
 		const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
 		const currentPage =
 			Number.isFinite(requestedPage) && requestedPage > 0

@@ -1,11 +1,11 @@
-import { getProjectContextOptions } from '$lib/db/queries.js';
 import { ENTITY_CONFIG, getEntityConfig, isValidEntity } from '$lib/config/entities.js';
+import { getProjectContextOptions } from '$lib/api/projects.js';
 
-import * as actorsUtils from '$lib/utils/actors.js';
-import * as eventsUtils from '$lib/utils/events.js';
-import * as objectsUtils from '$lib/utils/objects.js';
-import * as projectsUtils from '$lib/utils/projects.js';
-import * as referencesUtils from '$lib/utils/references.js';
+import * as actorsUtils from '$lib/api/actors.js';
+import * as eventsUtils from '$lib/api/events.js';
+import * as objectsUtils from '$lib/api/objects.js';
+import * as projectsUtils from '$lib/api/projects.js';
+import * as referencesUtils from '$lib/api/references.js';
 
 const entityUtils = {
 	projects: projectsUtils,
@@ -57,10 +57,10 @@ export async function getEntityLoadContext(entity, projectId) {
 		return null;
 	}
 
-	const selectOptions = await getProjectContextOptions(projectId);
+	const result = await getProjectContextOptions(projectId);
 	return {
 		config,
-		selectOptions
+		selectOptions: result?.data ?? {}
 	};
 }
 

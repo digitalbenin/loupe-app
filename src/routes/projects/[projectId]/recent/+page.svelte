@@ -5,7 +5,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
 	import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
-	import { isImageMediaEntry, isPdfMediaEntry } from '$lib/utils/assets.js';
+	import { isImageMediaEntry, isPdfMediaEntry } from '$lib/services/assets.js';
 
 	let { data } = $props();
 
@@ -84,7 +84,10 @@
 								{#if shouldShowThumbnail(entity, item)}
 									<EntityListMediaPreview media={item.media ?? []} />
 								{:else if shouldShowPdfIcon(entity, item)}
-									<span class="d-flex align-items-center justify-content-center flex-shrink-0 rounded bg-white" style="width:40px;height:40px;">
+									<span
+										class="d-flex align-items-center justify-content-center flex-shrink-0 rounded bg-white"
+										style="width:40px;height:40px;"
+									>
 										<i class="bi bi-file-pdf-fill text-danger fs-5"></i>
 									</span>
 								{/if}

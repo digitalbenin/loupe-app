@@ -2,7 +2,7 @@ import { createRecord, getRecordById, getRelatedRecords, listRecords } from '$li
 
 import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 
-import { wrapDbCall } from './db-utils.js';
+import { wrapDbCall } from './result.js';
 
 export function listEvents(projectId, options = {}) {
 	return wrapDbCall(async () => listRecords('events', projectId, options));
@@ -18,7 +18,7 @@ export function createEvent(values) {
 
 export function getEventLinkedData(id, projectId) {
 	return wrapDbCall(async () => {
-		const linkedObjects = await getRelatedRecords('events', id, projectId);
+		const linkedObjects = (await getRelatedRecords('events', id, projectId)) ?? [];
 		const actorMap = new Map();
 		const referenceMap = new Map();
 

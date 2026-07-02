@@ -8,7 +8,7 @@
 		isPdfMediaEntry,
 		isRemoteMedia,
 		readAssetIfExists
-	} from '$lib/utils/assets.js';
+	} from '$lib/services/assets.js';
 
 	let { media = [], size = 40 } = $props();
 

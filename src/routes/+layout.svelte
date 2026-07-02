@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import favicon from '$lib/assets/favicon.svg';
-	import { subscribeToStorageReset } from '$lib/utils/reset-sync.js';
+	import { subscribeToStorageReset } from '$lib/reset-sync.js';
 
 	import '../app.scss';
 

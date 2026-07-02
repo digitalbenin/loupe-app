@@ -2,6 +2,10 @@ import { getTableColumns } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { getEntityConfig } from '$lib/config/entities.js';
+// Schema definitions (not database access) — used to introspect `notNull`
+// columns and derive required-field rules. The convention is that `$lib/db/`
+// is reached only through `$lib/api/`, with this single documented exception
+// for read-only metadata.
 import { schema as dbSchema } from '$lib/db/schema.js';
 import { validateEdtfValue } from '$lib/utils/edtf.js';
 

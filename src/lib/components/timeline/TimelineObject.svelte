@@ -23,7 +23,7 @@
 	>
 		<ObjectPreview
 			inventoryNumber={item.inventoryNumber}
-			imgSrc={item.importMedia[0]}
+			media={item.media}
 			eventsNumber={item.linkedEvents.length}
 			object={item}
 		/>

@@ -1,7 +1,7 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import { updateEntityRecord } from '$lib/entities/actions.js';
+	import { updateEntity } from '$lib/api/entity-lifecycle.js';
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
@@ -92,7 +92,7 @@
 			}
 
 			const allFiles = Object.values(filesByField).flat();
-			await updateEntityRecord(entity, record.id, formState, allFiles);
+			await updateEntity(entity, record.id, formState, allFiles);
 
 			originalState = getInitialState();
 			formState = JSON.parse(JSON.stringify(originalState));

@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import { createEntityRecord } from '$lib/entities/actions.js';
+	import { createEntity } from '$lib/api/entity-lifecycle.js';
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from './EntityFormField.svelte';
@@ -71,7 +71,7 @@
 		try {
 			normalizeSpecialFields();
 			const allFiles = Object.values(filesByField).flat();
-			const record = await createEntityRecord(data.entity, formState, allFiles);
+			const record = await createEntity(data.entity, formState, allFiles);
 			await goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`));
 		} catch (error) {
 			submitError = error instanceof Error ? error.message : String(error);

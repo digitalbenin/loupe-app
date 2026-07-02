@@ -1,6 +1,9 @@
 import { EVENT_TYPE_OPTIONS, EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { getEntityConfig } from '$lib/config/entities.js';
+import { createRecords } from '$lib/db/queries.js';
+import { normalizeMediaEntries } from '$lib/services/assets.js';
 import { validateEdtfValue } from '$lib/utils/edtf.js';
+import { normalizeOptionalValue } from '$lib/utils/payload.js';
 
 export const IMPORTABLE_ENTITIES = ['objects', 'actors', 'events', 'references'];
 
@@ -467,4 +470,100 @@ export function parseEntityImportCsv(entity, source) {
 		records,
 		rowErrors
 	};
+}
+
+// CSV import orchestration: turn parsed records into DB-shaped rows and
+// batch-insert them. The per-entity payload shape lives in
+// `buildImportedEntityPayload`. The batch insert is a thin wrapper around
+// the generic `createRecords` primitive in `api/records.js`.
+
+function now() {
+	return new Date().toISOString();
+}
+
+function buildImportedEntityPayload(entity, projectId, record, timestamp) {
+	const commonFields = {
+		id: crypto.randomUUID(),
+		projectId,
+		createdAt: timestamp,
+		updatedAt: timestamp
+	};
+
+	if (entity === 'objects') {
+		return {
+			...commonFields,
+			title: record.title,
+			inventoryNumber: normalizeOptionalValue(record.inventoryNumber),
+			link: normalizeOptionalValue(record.link),
+			metadata: record.metadata ?? {},
+			media: normalizeMediaEntries(record.media),
+			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
+		};
+	}
+
+	if (entity === 'actors') {
+		return {
+			...commonFields,
+			name: record.name,
+			description: normalizeOptionalValue(record.description),
+			viafId: normalizeOptionalValue(record.viafId),
+			wikidataId: normalizeOptionalValue(record.wikidataId),
+			links: Array.isArray(record.links) ? record.links : []
+		};
+	}
+
+	if (entity === 'events') {
+		return {
+			...commonFields,
+			title: normalizeOptionalValue(record.title, { preserveEmptyString: true }),
+			type: record.type,
+			dateEdtf: normalizeOptionalValue(record.dateEdtf),
+			locationStart: normalizeOptionalValue(record.locationStart),
+			locationEnd: normalizeOptionalValue(record.locationEnd),
+			description: normalizeOptionalValue(record.description),
+			notes: normalizeOptionalValue(record.notes),
+			price: normalizeOptionalValue(record.price),
+			currency: normalizeOptionalValue(record.currency)
+		};
+	}
+
+	if (entity === 'references') {
+		return {
+			...commonFields,
+			title: record.title,
+			link: normalizeOptionalValue(record.link),
+			description: normalizeOptionalValue(record.description),
+			media: normalizeMediaEntries(record.media),
+			importMedia: Array.isArray(record.importMedia) ? record.importMedia : []
+		};
+	}
+
+	throw new Error(`Unsupported import entity: ${entity}`);
+}
+
+function getImportEntityLabel(entity) {
+	return getEntityConfig(entity)?.label.toLowerCase() ?? entity;
+}
+
+export async function importEntityRecords(projectId, entity, records) {
+	if (!projectId) {
+		throw new Error('A project is required to import entities.');
+	}
+
+	if (!Array.isArray(records) || records.length === 0) {
+		throw new Error(`No ${getImportEntityLabel(entity)} were provided for import.`);
+	}
+
+	if (!['objects', 'actors', 'events', 'references'].includes(entity)) {
+		throw new Error(`Unsupported import entity: ${entity}`);
+	}
+
+	const timestamp = now();
+	const payload = records.map((record) => buildImportedEntityPayload(entity, projectId, record, timestamp));
+
+	return createRecords(entity, payload);
+}
+
+export async function importObjectRecords(projectId, records) {
+	return importEntityRecords(projectId, 'objects', records);
 }

@@ -5,8 +5,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
-	import { importEntityRecords } from '$lib/entities/actions.js';
-	import { parseEntityImportCsv } from '$lib/utils/object-import.js';
+	import { parseEntityImportCsv, importEntityRecords } from '$lib/services/object-import.js';
 
 	let { data } = $props();
 
@@ -25,7 +24,9 @@
 	const selectedImportDefinition = $derived(
 		selectedEntity ? data.importDefinitions[selectedEntity] : null
 	);
-	const canImportEntities = $derived(Boolean(selectedEntity && parseResult?.records?.length) && !parseError);
+	const canImportEntities = $derived(
+		Boolean(selectedEntity && parseResult?.records?.length) && !parseError
+	);
 
 	function resetImportResults() {
 		parseResult = null;
@@ -153,7 +154,9 @@
 	<div class="card-body d-flex flex-column gap-3">
 		<div class="d-flex flex-wrap gap-2 mb-3">
 			{#each stepLabels as label, index (label)}
-				<div class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}>
+				<div
+					class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}
+				>
 					{index + 1}. {label}
 				</div>
 			{/each}
@@ -183,7 +186,9 @@
 		{:else if currentStep === 1}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Prepare the CSV for {selectedImportDefinition?.label?.toLowerCase()}</h2>
+					<h2 class="h4 mb-2">
+						Prepare the CSV for {selectedImportDefinition?.label?.toLowerCase()}
+					</h2>
 					<ul class="mb-0 text-body-secondary ps-3">
 						{#each selectedImportDefinition?.notes ?? [] as note (note)}
 							<li>{note}</li>
@@ -191,7 +196,9 @@
 					</ul>
 				</div>
 
-				<div class="bg-body-tertiary rounded p-3 border border-secondary-subtle d-flex flex-column gap-2">
+				<div
+					class="bg-body-tertiary rounded p-3 border border-secondary-subtle d-flex flex-column gap-2"
+				>
 					<div>
 						<p class="mb-2 fw-semibold">Sample header</p>
 						<code>{selectedImportDefinition?.sampleHeader}</code>
@@ -199,7 +206,9 @@
 					{#if selectedImportDefinition?.allowedValues?.length}
 						<div>
 							<p class="mb-2 fw-semibold">Allowed values</p>
-							<div class="small text-body-secondary">{selectedImportDefinition.allowedValues.join(', ')}</div>
+							<div class="small text-body-secondary">
+								{selectedImportDefinition.allowedValues.join(', ')}
+							</div>
 						</div>
 					{/if}
 				</div>
@@ -232,7 +241,9 @@
 					<BaseButton
 						class="btn btn-sm btn-primary"
 						icon="file-earmark-arrow-up"
-						text={parsing ? 'Reading CSV...' : `Preview ${selectedImportDefinition?.label?.toLowerCase()}`}
+						text={parsing
+							? 'Reading CSV...'
+							: `Preview ${selectedImportDefinition?.label?.toLowerCase()}`}
 						onClick={handlePreview}
 						disabled={parsing}
 						loading={parsing}
@@ -242,9 +253,12 @@
 		{:else if currentStep === 2}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Review the parsed {selectedImportDefinition?.label?.toLowerCase()}</h2>
+					<h2 class="h4 mb-2">
+						Review the parsed {selectedImportDefinition?.label?.toLowerCase()}
+					</h2>
 					<p class="mb-0 text-body-secondary">
-						Check the mapped fields, then import the {selectedImportDefinition?.label?.toLowerCase()} directly from this step.
+						Check the mapped fields, then import the {selectedImportDefinition?.label?.toLowerCase()}
+						directly from this step.
 					</p>
 				</div>
 
@@ -252,7 +266,10 @@
 					<div class="alert alert-danger mb-0">{parseError}</div>
 				{:else}
 					<div class="d-flex flex-wrap gap-3 small text-body-secondary">
-						<span><strong>{parseResult.records.length}</strong> {selectedImportDefinition?.label?.toLowerCase()} ready</span>
+						<span
+							><strong>{parseResult.records.length}</strong>
+							{selectedImportDefinition?.label?.toLowerCase()} ready</span
+						>
 						{#if parseResult.customFields.length}
 							<span><strong>{parseResult.customFields.length}</strong> custom fields</span>
 						{/if}
@@ -308,7 +325,8 @@
 
 					{#if importSuccess}
 						<div class="alert alert-success mb-0">
-							Imported {importSuccess.count} {selectedImportDefinition?.label?.toLowerCase()} successfully.
+							Imported {importSuccess.count}
+							{selectedImportDefinition?.label?.toLowerCase()} successfully.
 						</div>
 					{/if}
 				{/if}
@@ -346,7 +364,9 @@
 							<BaseButton
 								class="btn btn-sm btn-primary"
 								icon="database-add"
-								text={importing ? 'Importing...' : `Import ${selectedImportDefinition?.label?.toLowerCase()}`}
+								text={importing
+									? 'Importing...'
+									: `Import ${selectedImportDefinition?.label?.toLowerCase()}`}
 								onClick={handleImport}
 								disabled={!canImportEntities || importing}
 								loading={importing}

@@ -6,7 +6,7 @@ import {
 	listRecords
 } from '$lib/db/queries.js';
 
-import { wrapDbCall } from './db-utils.js';
+import { wrapDbCall } from './result.js';
 
 export function listObjects(projectId, options = {}) {
 	return wrapDbCall(async () => listRecords('objects', projectId, options));
@@ -26,6 +26,6 @@ export function createObjects(values) {
 
 export function getObjectLinkedData(id, projectId) {
 	return wrapDbCall(async () => ({
-		linkedEvents: await getRelatedRecords('objects', id, projectId)
+		linkedEvents: (await getRelatedRecords('objects', id, projectId)) ?? []
 	}));
 }

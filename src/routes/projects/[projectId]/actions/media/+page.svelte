@@ -7,8 +7,11 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
-	import { importEntityMediaRecords } from '$lib/entities/actions.js';
-	import { analyzeEntityMediaImport, MEDIA_IMPORT_ENTITIES } from '$lib/utils/media-import.js';
+	import {
+		analyzeEntityMediaImport,
+		importEntityMediaRecords,
+		MEDIA_IMPORT_ENTITIES
+	} from '$lib/services/media-import.js';
 
 	let { data } = $props();
 
@@ -42,7 +45,9 @@
 		}))
 	);
 	const loadErrors = $derived(entityStatuses.filter((entry) => entry.error));
-	const hasSelectableEntities = $derived(entityStatuses.some((entry) => !entry.error && entry.count > 0));
+	const hasSelectableEntities = $derived(
+		entityStatuses.some((entry) => !entry.error && entry.count > 0)
+	);
 	const selectedEntityStatus = $derived(
 		entityStatuses.find((entry) => entry.entity === selectedEntity) ?? null
 	);
@@ -76,16 +81,18 @@
 	}
 
 	function buildRecordGroups(entityAnalysis) {
-		return entityAnalysis?.readyRecords?.map((entry) => ({
-			key: `record-${entry.record.id}`,
-			record: entry.record,
-			recordLabel: getRecordLabel(entry.record),
-			files: entry.files.map((item, index) => ({
-				key: `file-${entry.record.id}-${item.file.name}-${index}`,
-				file: item.file,
-				matchedBy: item.matchedBy
-			}))
-		})) ?? [];
+		return (
+			entityAnalysis?.readyRecords?.map((entry) => ({
+				key: `record-${entry.record.id}`,
+				record: entry.record,
+				recordLabel: getRecordLabel(entry.record),
+				files: entry.files.map((item, index) => ({
+					key: `file-${entry.record.id}-${item.file.name}-${index}`,
+					file: item.file,
+					matchedBy: item.matchedBy
+				}))
+			})) ?? []
+		);
 	}
 
 	function getMatchedByLabel(matchedBy) {
@@ -290,7 +297,9 @@
 	<div class="card-body d-flex flex-column gap-3">
 		<div class="d-flex flex-wrap gap-2 mb-3">
 			{#each stepLabels as label, index (label)}
-				<div class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}>
+				<div
+					class={`rounded-pill px-3 py-2 small fw-semibold ${index === currentStep ? 'bg-primary text-white' : 'bg-body-tertiary text-body-secondary'}`}
+				>
 					{index + 1}. {label}
 				</div>
 			{/each}
@@ -336,13 +345,17 @@
 				{/if}
 
 				{#if !hasSelectableEntities}
-					<div class="alert alert-warning mb-0">No objects or references are available in this project.</div>
+					<div class="alert alert-warning mb-0">
+						No objects or references are available in this project.
+					</div>
 				{/if}
 			</div>
 		{:else if currentStep === 1}
 			<div class="d-flex flex-column gap-3">
 				<div>
-					<h2 class="h4 mb-2">Select local assets for {selectedEntityDefinition?.label?.toLowerCase()}</h2>
+					<h2 class="h4 mb-2">
+						Select local assets for {selectedEntityDefinition?.label?.toLowerCase()}
+					</h2>
 					<p class="mb-2 text-body-secondary">
 						{getEntityMatchDescription(selectedEntity)}
 					</p>
@@ -420,14 +433,14 @@
 					<BaseButton
 						class="btn btn-sm btn-primary"
 						icon="images"
-						text={analyzing ? 'Analyzing assets...' : `Preview ${selectedEntityDefinition?.label?.toLowerCase() ?? 'records'}`}
+						text={analyzing
+							? 'Analyzing assets...'
+							: `Preview ${selectedEntityDefinition?.label?.toLowerCase() ?? 'records'}`}
 						onClick={handleAnalyze}
-						disabled={
-							analyzing ||
+						disabled={analyzing ||
 							!!selectedEntityError ||
 							!selectedEntityRecordCount ||
-							selectedFiles.length === 0
-						}
+							selectedFiles.length === 0}
 						loading={analyzing}
 					/>
 				</div>
@@ -437,7 +450,8 @@
 				<div>
 					<h2 class="h4 mb-2">Review matched {selectedEntityDefinition?.label?.toLowerCase()}</h2>
 					<p class="mb-0 text-body-secondary">
-						Assets are grouped by {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} so you can confirm each match before import.
+						Assets are grouped by {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} so you
+						can confirm each match before import.
 					</p>
 				</div>
 
@@ -445,7 +459,10 @@
 					<div class="alert alert-danger mb-0">{analyzeError}</div>
 				{:else if analysis}
 					<div class="d-flex flex-wrap gap-3 small text-body-secondary">
-						<span><strong>{groupedMatches.length}</strong> {selectedEntityDefinition?.label?.toLowerCase()} matched</span>
+						<span
+							><strong>{groupedMatches.length}</strong>
+							{selectedEntityDefinition?.label?.toLowerCase()} matched</span
+						>
 						<span><strong>{analysis.readyFileCount}</strong> files ready</span>
 						{#if analysis.droppedFileCount}
 							<span><strong>{analysis.droppedFileCount}</strong> files dropped</span>
@@ -459,12 +476,15 @@
 
 						{#if groupedMatches.length === 0}
 							<div class="alert alert-warning mb-0">
-								No files matched any {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} import identifiers.
+								No files matched any {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'} import
+								identifiers.
 							</div>
 						{:else}
 							<div class="d-flex flex-column gap-3">
 								{#each groupedMatches as group (group.key)}
-									<article class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-3">
+									<article
+										class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-3"
+									>
 										<div class="d-flex justify-content-between gap-2 align-items-start flex-wrap">
 											<div class="d-flex flex-column gap-1">
 												<h4 class="h6 mb-0">{group.recordLabel}</h4>
@@ -475,7 +495,8 @@
 												{/if}
 											</div>
 											<span class="badge text-bg-light border border-secondary-subtle">
-												{group.files.length} {group.files.length === 1 ? 'file' : 'files'}
+												{group.files.length}
+												{group.files.length === 1 ? 'file' : 'files'}
 											</span>
 										</div>
 
@@ -491,7 +512,10 @@
 																{item.file.name}
 															</div>
 															{#if getMatchedByLabel(item.matchedBy)}
-																<div class="text-body-secondary text-truncate" title={getMatchedByLabel(item.matchedBy)}>
+																<div
+																	class="text-body-secondary text-truncate"
+																	title={getMatchedByLabel(item.matchedBy)}
+																>
 																	{getMatchedByLabel(item.matchedBy)}
 																</div>
 															{/if}
@@ -513,7 +537,8 @@
 
 						{#if analysis.droppedFiles.length === 0}
 							<div class="alert alert-success mb-0">
-								Every selected file matched at least one {selectedEntityDefinition?.singular?.toLowerCase() ?? 'record'}.
+								Every selected file matched at least one {selectedEntityDefinition?.singular?.toLowerCase() ??
+									'record'}.
 							</div>
 						{:else}
 							<div class="row g-3">
@@ -550,13 +575,24 @@
 								</div>
 								<div class="fw-semibold">{importProgressPercent}%</div>
 							</div>
-							<div class="progress" role="progressbar" aria-valuenow={importProgressPercent} aria-valuemin="0" aria-valuemax="100">
-								<div class="progress-bar progress-bar-striped progress-bar-animated" style={`width: ${importProgressPercent}%`}></div>
+							<div
+								class="progress"
+								role="progressbar"
+								aria-valuenow={importProgressPercent}
+								aria-valuemin="0"
+								aria-valuemax="100"
+							>
+								<div
+									class="progress-bar progress-bar-striped progress-bar-animated"
+									style={`width: ${importProgressPercent}%`}
+								></div>
 							</div>
 							{#if importProgress.recordTitle || importProgress.currentFileName}
 								<p class="mb-0 small text-body-secondary">
 									{#if importProgress.currentEntity && importProgress.recordTitle}
-										<span>{ENTITY_CONFIG[importProgress.currentEntity].singular}: {importProgress.recordTitle}</span>
+										<span
+											>{ENTITY_CONFIG[importProgress.currentEntity].singular}: {importProgress.recordTitle}</span
+										>
 									{/if}
 									{#if importProgress.currentEntity && importProgress.recordTitle && importProgress.currentFileName}
 										<span> · </span>
@@ -575,7 +611,9 @@
 
 					{#if importSuccess}
 						<div class="alert alert-success mb-0">
-							<div>Imported {importSuccess.files} assets across {importSuccess.records} records.</div>
+							<div>
+								Imported {importSuccess.files} assets across {importSuccess.records} records.
+							</div>
 						</div>
 					{/if}
 				{/if}
@@ -596,12 +634,12 @@
 								text="Import another batch"
 								onClick={resetFlow}
 							/>
-								<BaseButton
-									class="btn btn-sm btn-primary"
-									icon="list-ul"
-									text={`Open ${selectedEntityDefinition?.label?.toLowerCase()}`}
-									onClick={() => goto(resolve(`/projects/${data.projectId}/${importSuccess.entity}`))}
-								/>
+							<BaseButton
+								class="btn btn-sm btn-primary"
+								icon="list-ul"
+								text={`Open ${selectedEntityDefinition?.label?.toLowerCase()}`}
+								onClick={() => goto(resolve(`/projects/${data.projectId}/${importSuccess.entity}`))}
+							/>
 						{:else}
 							<BaseButton
 								class="btn btn-sm btn-primary"

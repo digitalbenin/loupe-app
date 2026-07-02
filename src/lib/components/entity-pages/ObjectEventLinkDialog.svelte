@@ -2,12 +2,9 @@
 	import { invalidateAll } from '$app/navigation';
 	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { createEntity } from '$lib/api/entity-lifecycle.js';
+	import { createObjectEventLink, updateObjectEventLink } from '$lib/api/object-events.js';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
-	import {
-		createEntityRecord,
-		createObjectEventLink,
-		updateObjectEventLink
-	} from '$lib/entities/actions.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
 	import ObjectEventInlineEventForm from './ObjectEventInlineEventForm.svelte';
@@ -115,7 +112,9 @@
 	}
 
 	function mergeFixedValue(list, fixedValue) {
-		return fixedValue ? Array.from(new Set([fixedValue, ...(Array.isArray(list) ? list : [])])) : list;
+		return fixedValue
+			? Array.from(new Set([fixedValue, ...(Array.isArray(list) ? list : [])]))
+			: list;
 	}
 
 	function getInitialActorIds(role) {
@@ -180,7 +179,7 @@
 		eventSaving = true;
 
 		try {
-			const record = await createEntityRecord('events', eventFormState);
+			const record = await createEntity('events', eventFormState);
 			const nextOption = {
 				value: record.id,
 				label: getEventOptionLabel(record)
@@ -218,7 +217,8 @@
 
 	{#snippet description()}
 		{#if dialogView === 'event-create'}
-			Create the event here, then use Save and set to return to the link with the new event already selected.
+			Create the event here, then use Save and set to return to the link with the new event already
+			selected.
 		{:else}
 			{link?.id
 				? 'Update the link between this object and event, including source, target, and intermediate actors, references, and notes.'
@@ -272,7 +272,11 @@
 
 	{#snippet footer()}
 		{#if dialogView === 'event-create'}
-			<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={cancelInlineEventCreate} />
+			<BaseButton
+				class="btn btn-outline-secondary"
+				text="Cancel"
+				onClick={cancelInlineEventCreate}
+			/>
 			<BaseButton
 				class="btn btn-primary"
 				text="Save and set"

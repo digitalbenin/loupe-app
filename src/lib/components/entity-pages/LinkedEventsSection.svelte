@@ -9,7 +9,7 @@
 	import LinkedEventsObjectCard from './LinkedEventsObjectCard.svelte';
 	import LinkedEventsRelatedCard from './LinkedEventsRelatedCard.svelte';
 	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
-	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/entities/actions.js';
+	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/api/object-events.js';
 	import {
 		getGeneratedObjectEventSentence,
 		getEventDateLabel,
@@ -18,7 +18,14 @@
 		getLocationPhrase
 	} from '$lib/utils/event-sentences.js';
 
-	let { linkedEvents = [], linkedDataError = '', sourceId, projectId, selectOptions, entityType } = $props();
+	let {
+		linkedEvents = [],
+		linkedDataError = '',
+		sourceId,
+		projectId,
+		selectOptions,
+		entityType
+	} = $props();
 
 	let showAddDialog = $state(false);
 	let showEditDialog = $state(false);
@@ -82,7 +89,9 @@
 			.join('\n');
 	});
 
-	const textViewRowCount = $derived.by(() => Math.max(textViewParagraph.split('\n').filter(Boolean).length, 3));
+	const textViewRowCount = $derived.by(() =>
+		Math.max(textViewParagraph.split('\n').filter(Boolean).length, 3)
+	);
 
 	function isDetailsOpen(linkId) {
 		return Boolean(openDetailsByLinkId[linkId]);
@@ -182,7 +191,12 @@
 	}
 
 	async function handleReorderDrop(state) {
-		if (entityType !== 'objects' || reordering || !state?.draggedItem?.id || !state?.targetContainer) {
+		if (
+			entityType !== 'objects' ||
+			reordering ||
+			!state?.draggedItem?.id ||
+			!state?.targetContainer
+		) {
 			return;
 		}
 
@@ -225,7 +239,9 @@
 	<div
 		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
 	>
-		<h2 class="h4 mb-0"><i class={`bi bi-${sourceLabels[entityType].icon} me-2`}></i>{sourceLabels[entityType].title}</h2>
+		<h2 class="h4 mb-0">
+			<i class={`bi bi-${sourceLabels[entityType].icon} me-2`}></i>{sourceLabels[entityType].title}
+		</h2>
 		<div class="d-inline-flex flex-wrap gap-2 align-items-center">
 			{#if entityType === 'objects'}
 				<BaseButton
@@ -235,7 +251,12 @@
 					onClick={() => setObjectViewMode(objectViewMode === 'text' ? 'cards' : 'text')}
 				/>
 			{/if}
-			<BaseButton class="btn btn-sm btn-primary" icon="link" text="Add Link" onClick={openAddDialog} />
+			<BaseButton
+				class="btn btn-sm btn-primary"
+				icon="link"
+				text="Add Link"
+				onClick={openAddDialog}
+			/>
 		</div>
 	</div>
 
@@ -248,7 +269,9 @@
 			<p class="mb-0 text-body-secondary">No linked events found.</p>
 		{:else if entityType === 'objects' && objectViewMode === 'text'}
 			<div class="d-flex flex-column gap-3">
-				<div class="d-flex flex-column flex-md-row align-items-md-start justify-content-md-between gap-2">
+				<div
+					class="d-flex flex-column flex-md-row align-items-md-start justify-content-md-between gap-2"
+				>
 					<textarea
 						class="form-control flex-grow-1"
 						rows={textViewRowCount}
@@ -260,7 +283,11 @@
 						<BaseButton
 							class="btn btn-sm btn-outline-secondary"
 							icon={copyStatus === 'copied' ? 'clipboard-check' : 'clipboard'}
-							text={copyStatus === 'copied' ? 'Copied' : copyStatus === 'error' ? 'Copy failed' : 'Copy text'}
+							text={copyStatus === 'copied'
+								? 'Copied'
+								: copyStatus === 'error'
+									? 'Copy failed'
+									: 'Copy text'}
 							onClick={copyTextViewParagraph}
 							disabled={copyStatus === 'copying'}
 						/>
@@ -274,9 +301,8 @@
 					{@const eventDateLabel = getEventDateLabel(link.eventDateEdtf)}
 					<div
 						class="linked-event-drop-row position-relative border rounded-4 bg-body p-3"
-						use:draggable={
-							entityType === 'objects'
-								? {
+						use:draggable={entityType === 'objects'
+							? {
 									container: link.id,
 									dragData: link,
 									handle: '.drag-handle',
@@ -287,19 +313,16 @@
 									},
 									attributes: { draggingClass: 'opacity-50 shadow-lg' }
 								}
-								: { container: link.id, dragData: link, disabled: true }
-						}
-						use:droppable={
-							entityType === 'objects'
-								? {
+							: { container: link.id, dragData: link, disabled: true }}
+						use:droppable={entityType === 'objects'
+							? {
 									container: link.id,
 									disabled: reordering,
 									direction: 'vertical',
 									callbacks: { onDrop: handleReorderDrop },
 									attributes: { dragOverClass: 'linked-event-drop-target' }
 								}
-								: { container: link.id, disabled: true }
-						}
+							: { container: link.id, disabled: true }}
 						animate:flip={{ duration: 180 }}
 					>
 						{#if entityType === 'objects'}

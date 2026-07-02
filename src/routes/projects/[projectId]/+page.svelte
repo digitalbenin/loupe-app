@@ -9,7 +9,7 @@
 	import { mapEDTF } from '$lib/utils/timeline.js';
 	import ProjectObjectEventsRow from '$lib/components/project-home/ProjectObjectEventsRow.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
-	import { getProjectObjectsWithEventsPage } from '$lib/utils/projects.js';
+	import { getProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
 	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';

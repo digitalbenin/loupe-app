@@ -1,9 +1,7 @@
-import { asc, eq } from 'drizzle-orm';
 import JSZip from 'jszip';
 
-import { getDb } from '$lib/db/client.js';
-import { objectEvents } from '$lib/db/schema.js';
-import { getProjectById, listProjectObjectsWithEvents, listRecords } from '$lib/db/queries.js';
+import { getProject, getProjectObjectsWithEvents, listEntityRecords } from '$lib/api/projects.js';
+import { listAllObjectEventRecords } from '$lib/api/object-events.js';
 
 const MULTI_VALUE_SEPARATOR = '|';
 const MEDIA_RELATED_FIELDS = new Set(['media', 'importMedia']);
@@ -421,22 +419,27 @@ async function loadProjectExportRows(projectId, filters = {}) {
 	const normalizedFilters = normalizeExportFilters(filters);
 
 	if (hasActiveExportFilters(normalizedFilters)) {
-		const [projectRow, actorRows, eventRows, referenceRows, filteredObjectsWithEvents] = await Promise.all([
-			getProjectById(projectId),
-			listRecords('actors', projectId),
-			listRecords('events', projectId),
-			listRecords('references', projectId),
-			listProjectObjectsWithEvents(projectId, normalizedFilters)
+		const [projectResult, actorResult, eventResult, referenceResult, filteredObjectsWithEvents] = await Promise.all([
+			getProject(projectId),
+			listEntityRecords('actors', projectId),
+			listEntityRecords('events', projectId),
+			listEntityRecords('references', projectId),
+			getProjectObjectsWithEvents(projectId, normalizedFilters)
 		]);
 
+		const projectRow = projectResult.data;
 		if (!projectRow) {
 			throw new Error('Project not found.');
 		}
 
-		const filteredObjectRows = filteredObjectsWithEvents.map(({ linkedEvents, ...objectRow }) =>
+		const actorRows = actorResult.data ?? [];
+		const eventRows = eventResult.data ?? [];
+		const referenceRows = referenceResult.data ?? [];
+
+		const filteredObjectRows = (filteredObjectsWithEvents.data ?? []).map(({ linkedEvents, ...objectRow }) =>
 			sanitizeSourceRow(objectRow)
 		);
-		const filteredRelationRows = filteredObjectsWithEvents
+		const filteredRelationRows = (filteredObjectsWithEvents.data ?? [])
 			.flatMap((objectRow) => objectRow.linkedEvents ?? [])
 			.map((row) => sanitizeSourceRow(row))
 			.sort(compareRelationRows);
@@ -458,28 +461,25 @@ async function loadProjectExportRows(projectId, filters = {}) {
 		};
 	}
 
-	const db = await getDb();
-	const [projectRow, actorRows, objectRows, eventRows, referenceRows, objectEventRows] = await Promise.all([
-		getProjectById(projectId),
-		listRecords('actors', projectId),
-		listRecords('objects', projectId),
-		listRecords('events', projectId),
-		listRecords('references', projectId),
-		db
-			.select()
-			.from(objectEvents)
-			.where(eq(objectEvents.projectId, projectId))
-			.orderBy(
-				asc(objectEvents.objectId),
-				asc(objectEvents.sortOrder),
-				asc(objectEvents.createdAt),
-				asc(objectEvents.id)
-			)
+	const [projectResult, actorResult, objectResult, eventResult, referenceResult, objectEventResult] = await Promise.all([
+		getProject(projectId),
+		listEntityRecords('actors', projectId),
+		listEntityRecords('objects', projectId),
+		listEntityRecords('events', projectId),
+		listEntityRecords('references', projectId),
+		listAllObjectEventRecords(projectId)
 	]);
 
+	const projectRow = projectResult.data;
 	if (!projectRow) {
 		throw new Error('Project not found.');
 	}
+
+	const actorRows = actorResult.data ?? [];
+	const objectRows = objectResult.data ?? [];
+	const eventRows = eventResult.data ?? [];
+	const referenceRows = referenceResult.data ?? [];
+	const objectEventRows = objectEventResult.data ?? [];
 
 	return {
 		project: sanitizeSourceRow(projectRow),

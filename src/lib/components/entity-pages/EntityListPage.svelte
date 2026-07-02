@@ -11,7 +11,7 @@
 	import EntityListHeader from './EntityListHeader.svelte';
 	import EntityListBulkActions from './EntityListBulkActions.svelte';
 	import EntityListTable from './EntityListTable.svelte';
-	import { deleteEntityRecord, deleteEntityRecords } from '$lib/entities/actions.js';
+	import { deleteEntity, deleteEntities } from '$lib/api/entity-lifecycle.js';
 
 	let { data } = $props();
 
@@ -143,7 +143,7 @@
 		deleteError = '';
 
 		try {
-			await deleteEntityRecord(data.entity, recordToDelete.id);
+			await deleteEntity(data.entity, recordToDelete.id);
 			selectedIds = selectedIds.filter((id) => id !== recordToDelete.id);
 			await invalidateAll();
 			showDeleteDialog = false;
@@ -161,7 +161,7 @@
 		bulkDeleteError = '';
 
 		try {
-			await deleteEntityRecords(data.entity, bulkDeleteIds);
+			await deleteEntities(data.entity, bulkDeleteIds);
 			selectedIds = [];
 			await invalidateAll();
 			showBulkDeleteDialog = false;
@@ -253,7 +253,7 @@
 {:else}
 	{#if selectedCount > 0}
 		<EntityListBulkActions
-			selectedCount={selectedCount}
+			{selectedCount}
 			singularLabel={data.config.singular.toLowerCase()}
 			pluralLabel={data.config.label.toLowerCase()}
 			disabled={isBulkDeleting}

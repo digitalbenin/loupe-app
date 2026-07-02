@@ -2,7 +2,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityListMediaPreview from './EntityListMediaPreview.svelte';
 	import EntityListSelectionCheckbox from './EntityListSelectionCheckbox.svelte';
-	import { getMediaUrl } from '$lib/utils/assets.js';
+	import { getMediaUrl } from '$lib/services/assets.js';
 
 	let {
 		records = [],
@@ -88,7 +88,9 @@
 					</div>
 				</td>
 				<td class="align-middle">{formatValue(record.linkedEventsCount, 'linkedEventsCount')}</td>
-				<td class="align-middle text-break">{formatValue(record.inventoryNumber, 'inventoryNumber')}</td>
+				<td class="align-middle text-break"
+					>{formatValue(record.inventoryNumber, 'inventoryNumber')}</td
+				>
 				<td class="align-middle text-break">{formatValue(record.updatedAt, 'updatedAt')}</td>
 				<td class="align-middle">
 					<BaseButton

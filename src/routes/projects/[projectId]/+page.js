@@ -2,7 +2,7 @@ import {
 	getProjectContextOptions,
 	getProjectFilterFacets,
 	getProjectObjectsWithEventsPage
-} from '$lib/utils/projects.js';
+} from '$lib/api/projects.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
 const PROJECT_HOME_PAGE_SIZE = 100;

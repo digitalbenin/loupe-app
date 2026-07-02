@@ -1,5 +1,5 @@
-import { listObjects } from '$lib/utils/objects.js';
-import { listReferences } from '$lib/utils/references.js';
+import { listObjects } from '$lib/api/objects.js';
+import { listReferences } from '$lib/api/references.js';
 
 export async function load({ params }) {
 	const [objectsResult, referencesResult] = await Promise.all([

@@ -31,7 +31,12 @@
 				{/if}
 			{/snippet}
 		</AlertDialog.Overlay>
-		<AlertDialog.Content {...contentProps} forceMount restoreScrollDelay={200}>
+		<AlertDialog.Content
+			{...contentProps}
+			forceMount
+			restoreScrollDelay={200}
+			onInteractOutside={(e) => e.preventDefault()}
+		>
 			{#snippet child({ props, open })}
 				{#if open}
 					<div {...props} class="modal d-block" transition:fade>

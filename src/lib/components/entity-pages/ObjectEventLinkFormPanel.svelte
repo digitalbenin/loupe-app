@@ -62,7 +62,9 @@
 
 	{#each OBJECT_EVENT_ACTOR_ROLES as role (role.key)}
 		<div>
-			<label class="form-label fw-semibold mb-1" for={`link-${role.key}-actor`}>{role.label} Actors</label>
+			<label class="form-label fw-semibold mb-1" for={`link-${role.key}-actor`}
+				>{role.label} Actors</label
+			>
 			<BaseSelect
 				id={`link-${role.key}-actor`}
 				bind:value={formState[role.idsField]}

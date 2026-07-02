@@ -931,6 +931,8 @@ async function buildProjectObjectsWithEvents(projectId, options = {}) {
 
 	const objectsWithEvents = selectedObjectRows.map((objectRow) => ({
 		...objectRow,
+		importMedia: objectRow.importMedia ?? [],
+		media: objectRow.media ?? [],
 		linkedEvents: linkedEventsByObjectId.get(objectRow.id) ?? []
 	}));
 

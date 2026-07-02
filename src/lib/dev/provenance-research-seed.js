@@ -2,7 +2,8 @@ import { dev } from '$app/environment';
 import { resolve } from '$app/paths';
 
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
-import { createRecords, getDashboardSummary } from '$lib/db/queries.js';
+import { getProjectSummary } from '$lib/api/projects.js';
+import { createRecords } from '$lib/db/queries.js';
 import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 
 const VALID_EVENT_TYPES = new Set(EVENT_TYPE_VALUES);
@@ -641,7 +642,8 @@ export async function seedProvenanceResearchProject(projectId) {
 		throw new Error('This seed is available only in development.');
 	}
 
-	const counts = await getDashboardSummary(projectId);
+	const summaryResult = await getProjectSummary(projectId);
+	const counts = summaryResult.data ?? {};
 	const populatedEntities = EVENT_ENTITIES.filter((entity) => Number(counts?.[entity] ?? 0) > 0);
 
 	if (populatedEntities.length) {

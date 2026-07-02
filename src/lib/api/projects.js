@@ -1,19 +1,19 @@
 import {
+	createRecord,
+	deleteRecord,
 	getDashboardSummary,
 	getProjectById,
-	listRecords,
-	createRecord,
-	updateRecord,
-	deleteRecord,
-	getRelatedRecords,
 	getRecentItemsPerEntity,
+	getRelatedRecords,
 	listProjectObjectsWithEvents,
 	listProjectObjectsWithEventsPage,
 	getProjectObjectFilterFacets,
-	getProjectContextOptions as getProjectContextOptionsQuery
+	getProjectContextOptions as getProjectContextOptionsQuery,
+	listRecords,
+	updateRecord
 } from '$lib/db/queries.js';
 
-import { wrapDbCall } from './db-utils.js';
+import { wrapDbCall } from './result.js';
 
 export function listProjects() {
 	return wrapDbCall(async () => listRecords('projects'));
@@ -57,6 +57,10 @@ export function getProjectObjectsWithEventsPage(projectId, options = {}) {
 
 export function getProjectFilterFacets(projectId, options = {}) {
 	return wrapDbCall(async () => getProjectObjectFilterFacets(projectId, options));
+}
+
+export function listEntityRecords(entity, projectId, options = {}) {
+	return wrapDbCall(async () => listRecords(entity, projectId, options));
 }
 
 export function getProjectContextOptions(projectId) {

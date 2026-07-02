@@ -5,8 +5,8 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
+	import { updateEntity } from '$lib/api/entity-lifecycle.js';
 	import { getEntityConfig } from '$lib/config/entities.js';
-	import { updateEntityRecord } from '$lib/entities/actions.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
 
 	let { data } = $props();
@@ -48,7 +48,7 @@
 		saving = true;
 
 		try {
-			await updateEntityRecord('projects', data.projectId, formState);
+			await updateEntity('projects', data.projectId, formState);
 			await invalidateAll();
 			await goto(resolve(`/projects/${data.projectId}`));
 		} catch (error) {

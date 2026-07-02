@@ -1,6 +1,6 @@
 <script>
 	import AssetViewer from '$lib/components/assets/AssetViewer.svelte';
-	import { getAssetDisplayName } from '$lib/utils/assets.js';
+	import { getAssetDisplayName } from '$lib/services/assets.js';
 
 	let {
 		id,
@@ -29,7 +29,10 @@
 	{#if existingUrls?.length || files?.length}
 		<div class="d-flex flex-wrap gap-2 align-items-start">
 			{#each existingUrls as assetUrl, index (`${assetUrl}-${index}`)}
-				<div class="position-relative d-inline-flex flex-column align-items-center" style="width: 100px;">
+				<div
+					class="position-relative d-inline-flex flex-column align-items-center"
+					style="width: 100px;"
+				>
 					<AssetViewer url={assetUrl} />
 					<button
 						type="button"
@@ -40,14 +43,20 @@
 					>
 						<i class="bi bi-x fs-6"></i>
 					</button>
-					<div class="small text-body-secondary text-truncate text-center mt-1 w-100" title={getDisplayName(assetUrl)}>
+					<div
+						class="small text-body-secondary text-truncate text-center mt-1 w-100"
+						title={getDisplayName(assetUrl)}
+					>
 						{getDisplayName(assetUrl)}
 					</div>
 				</div>
 			{/each}
 
 			{#each files as file, index (`${file.name}-${file.lastModified}-${index}`)}
-				<div class="position-relative d-inline-flex flex-column align-items-center" style="width: 100px;">
+				<div
+					class="position-relative d-inline-flex flex-column align-items-center"
+					style="width: 100px;"
+				>
 					<AssetViewer {file} />
 					<button
 						type="button"
@@ -58,7 +67,10 @@
 					>
 						<i class="bi bi-x fs-6"></i>
 					</button>
-					<div class="small text-body-secondary text-truncate text-center mt-1 w-100" title={getDisplayName(file)}>
+					<div
+						class="small text-body-secondary text-truncate text-center mt-1 w-100"
+						title={getDisplayName(file)}
+					>
 						{getDisplayName(file)}
 					</div>
 				</div>
@@ -86,12 +98,5 @@
 		</button>
 	{/if}
 
-	<input
-		{id}
-		class="d-none"
-		type="file"
-		{accept}
-		multiple
-		onchange={handleFilesChanged}
-	/>
+	<input {id} class="d-none" type="file" {accept} multiple onchange={handleFilesChanged} />
 </div>

@@ -1,4 +1,4 @@
-import { listProjects } from '$lib/utils/projects.js';
+import { listProjects } from '$lib/api/projects.js';
 
 export async function load() {
 	const projectsResult = await listProjects();

@@ -20,8 +20,8 @@ export function createTimelineStoreContext(params) {
 	let rootScrollLeft = $state(0);
 	let rootClientWidth = $state(0);
 
-	const vizViewportWidth = $derived.by(
-		() => rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2 || 0
+	const vizViewportWidth = $derived(
+		Math.max(0, rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2)
 	);
 	const min = $derived(
 		data
@@ -44,6 +44,7 @@ export function createTimelineStoreContext(params) {
 
 	//check domain if just one date with open or unknown start/end
 	const domain = $derived(extent([...min, ...max]));
+	const hasValidDomain = $derived(domain[0] != null && domain[1] != null);
 
 	const maxRange = $derived.by(() => {
 		if (fit) {
@@ -57,6 +58,9 @@ export function createTimelineStoreContext(params) {
 
 	const scaleBackup = $derived(scaleTime().domain(domain).range(range));
 	const finalDomain = $derived.by(() => {
+		if (!hasValidDomain) {
+			return [new Date(), new Date()];
+		}
 		const span =
 			scaleBackup.invert(INTERVAL_OPEN_UNKNOWN).getTime() - scaleBackup.invert(0).getTime();
 		return [new Date(domain[0].getTime() - span), new Date(domain[1].getTime() + span)];

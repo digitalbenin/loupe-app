@@ -5,10 +5,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
-	import {
-		downloadProjectExport,
-		PROJECT_EXPORT_FORMATS
-	} from '$lib/utils/project-export.js';
+	import { downloadProjectExport, PROJECT_EXPORT_FORMATS } from '$lib/services/project-export.js';
 
 	import ProjectExportOptionSelector from './ProjectExportOptionSelector.svelte';
 	import ProjectExportStatus from './ProjectExportStatus.svelte';
@@ -53,14 +50,14 @@
 		const filters = activeExportFilters;
 
 		return (
-			filters.objectIds.length > 0
-			|| filters.ownerIds.length > 0
-			|| filters.eventTypes.length > 0
-			|| Boolean(filters.eventDateFrom)
-			|| Boolean(filters.eventDateTo)
-			|| filters.actorIds.length > 0
-			|| filters.actorRoles.length > 0
-			|| filters.searchTerms.some((term) => Boolean(String(term ?? '').trim()))
+			filters.objectIds.length > 0 ||
+			filters.ownerIds.length > 0 ||
+			filters.eventTypes.length > 0 ||
+			Boolean(filters.eventDateFrom) ||
+			Boolean(filters.eventDateTo) ||
+			filters.actorIds.length > 0 ||
+			filters.actorRoles.length > 0 ||
+			filters.searchTerms.some((term) => Boolean(String(term ?? '').trim()))
 		);
 	});
 
@@ -76,7 +73,9 @@
 	const filteredProjectHomePath = $derived(`/projects/${data.projectId}${page.url.search}`);
 
 	const selectedOption = $derived.by(
-		() => PROJECT_EXPORT_FORMATS.find((option) => option.key === selectedFormat) ?? PROJECT_EXPORT_FORMATS[0]
+		() =>
+			PROJECT_EXPORT_FORMATS.find((option) => option.key === selectedFormat) ??
+			PROJECT_EXPORT_FORMATS[0]
 	);
 	const exportButtonLabel = $derived.by(() => {
 		if (exporting) {
@@ -187,7 +186,11 @@
 		downloadedFileName = '';
 
 		try {
-			const result = await downloadProjectExport(data.projectId, selectedFormat, activeExportFilters);
+			const result = await downloadProjectExport(
+				data.projectId,
+				selectedFormat,
+				activeExportFilters
+			);
 			exportSuccess = result.message;
 			downloadedFileName = result.fileName;
 		} catch (error) {
@@ -209,7 +212,8 @@
 		<div class="d-flex flex-column gap-2">
 			<h2 class="h4 mb-0">Export project data</h2>
 			<p class="mb-2">
-				Choose one export format, optionally narrow the dataset with the same filters used in Project Home, then download the generated file directly from the browser.
+				Choose one export format, optionally narrow the dataset with the same filters used in
+				Project Home, then download the generated file directly from the browser.
 			</p>
 		</div>
 
@@ -266,6 +270,10 @@
 			/>
 		</div>
 
-		<ProjectExportStatus error={exportError} success={exportSuccess} fileName={downloadedFileName} />
+		<ProjectExportStatus
+			error={exportError}
+			success={exportSuccess}
+			fileName={downloadedFileName}
+		/>
 	</div>
 </section>

@@ -7,8 +7,8 @@
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
 	import ProjectSideMenu from '$lib/components/entity-pages/ProjectSideMenu.svelte';
-	import { deleteProjectRecord } from '$lib/entities/actions.js';
-	import { downloadProjectBackup } from '$lib/utils/project-backup.js';
+	import { deleteProject } from '$lib/api/entity-lifecycle.js';
+	import { downloadProjectBackup } from '$lib/services/project-backup.js';
 
 	let { data, children } = $props();
 
@@ -91,7 +91,7 @@
 		deletingProject = true;
 
 		try {
-			await deleteProjectRecord(data.projectId);
+			await deleteProject(data.projectId);
 			deleteDialogOpen = false;
 			await goto(resolve('/projects'));
 		} catch (error) {

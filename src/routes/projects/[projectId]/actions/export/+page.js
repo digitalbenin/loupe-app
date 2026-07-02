@@ -2,7 +2,7 @@ import {
 	getProjectObjectsWithEvents,
 	getProjectContextOptions,
 	getProjectFilterFacets
-} from '$lib/utils/projects.js';
+} from '$lib/api/projects.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
 function normalizeQueryValues(values) {

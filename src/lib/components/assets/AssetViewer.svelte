@@ -7,7 +7,7 @@
 		getThumbnailAssetPath,
 		isRemoteMedia,
 		readAssetIfExists
-	} from '$lib/utils/assets.js';
+	} from '$lib/services/assets.js';
 	import ImagePreview from './ImagePreview.svelte';
 	import VideoPreview from './VideoPreview.svelte';
 	import AudioPreview from './AudioPreview.svelte';
@@ -110,7 +110,11 @@
 
 {#if objectUrl}
 	{#if assetType === 'image'}
-		<ImagePreview url={objectUrl} previewUrl={previewObjectUrl || objectUrl} titleSuffix={displayName} />
+		<ImagePreview
+			url={objectUrl}
+			previewUrl={previewObjectUrl || objectUrl}
+			titleSuffix={displayName}
+		/>
 	{:else if assetType === 'video'}
 		<VideoPreview url={objectUrl} titleSuffix={displayName} />
 	{:else if assetType === 'audio'}
