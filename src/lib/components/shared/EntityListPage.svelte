@@ -12,6 +12,7 @@
 	import EntityListBulkActions from '$lib/components/shared/EntityListBulkActions.svelte';
 	import EntityListTable from '$lib/components/shared/EntityListTable.svelte';
 	import { deleteEntity, deleteEntities } from '$lib/api/entity-lifecycle.js';
+	import { watch, Debounced } from 'runed';
 
 	let { data } = $props();
 
@@ -47,41 +48,43 @@
 	const normalizedSearchInput = $derived(searchInput.trim());
 	const hasActiveSearch = $derived(Boolean(data.search));
 
-	$effect(() => {
-		const nextSearch = loadedSearch;
-
-		if (nextSearch !== committedSearch) {
-			committedSearch = nextSearch;
-			searchInput = nextSearch;
+	watch(
+		() => loadedSearch,
+		(nextSearch) => {
+			if (nextSearch !== committedSearch) {
+				committedSearch = nextSearch;
+				searchInput = nextSearch;
+			}
 		}
-	});
+	);
 
-	$effect(() => {
-		if (normalizedSearchInput === committedSearch) {
-			return;
-		}
+	const debouncedSearch = new Debounced(() => normalizedSearchInput, 400);
 
-		const timeoutId = setTimeout(() => {
+	watch(
+		() => debouncedSearch.current,
+		(curr) => {
+			if (curr === committedSearch) {
+				return;
+			}
+
 			const nextUrl = new URL(page.url);
 
-			if (normalizedSearchInput) {
-				nextUrl.searchParams.set('q', normalizedSearchInput);
+			if (curr) {
+				nextUrl.searchParams.set('q', curr);
 			} else {
 				nextUrl.searchParams.delete('q');
 			}
 
 			nextUrl.searchParams.delete('page');
-			committedSearch = normalizedSearchInput;
+			committedSearch = curr;
 			goto(resolve(`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`), {
 				replaceState: true,
 				noScroll: true,
 				keepFocus: true,
 				invalidateAll: true
 			});
-		}, 300);
-
-		return () => clearTimeout(timeoutId);
-	});
+		}
+	);
 
 	function buildPageHref(nextPage) {
 		const targetPage = Math.max(1, nextPage);

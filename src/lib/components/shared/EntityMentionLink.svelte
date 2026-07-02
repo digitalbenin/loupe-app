@@ -51,14 +51,13 @@
 			<i class="bi bi-box-arrow-up-right small flex-shrink-0"></i>
 		</a>
 	{:else}
-		<a
-			href={resolve(`/projects/${projectId}/${entity}/${id}`)}
-			class={getInlineClasses()}
-		>
+		<a href={resolve(`/projects/${projectId}/${entity}/${id}`)} class={getInlineClasses()}>
 			{#if showThumbnail}
 				<EntityListMediaPreview {media} size={thumbnailSize} />
 			{/if}
-			<span class:text-truncate={truncate && !wrap} class:text-break={wrap} class="min-w-0">{displayLabel}</span>
+			<span class:text-truncate={truncate && !wrap} class:text-break={wrap} class="min-w-0"
+				>{displayLabel}</span
+			>
 			{#if variant === 'inline'}
 				<i class="bi bi-box-arrow-up-right small opacity-75"></i>
 			{/if}

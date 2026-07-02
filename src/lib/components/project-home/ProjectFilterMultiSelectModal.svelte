@@ -1,6 +1,7 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
+	import { watch } from 'runed';
 
 	let {
 		isOpen = $bindable(false),
@@ -38,22 +39,24 @@
 
 	let draftSelectedValues = $state([]);
 	let searchTerm = $state('');
-	let wasOpen = $state(false);
 
-	$effect(() => {
-		if (isOpen && !wasOpen) {
-			draftSelectedValues = [...normalizeArrayValues(selectedValues)];
-			searchTerm = '';
+	watch(
+		() => isOpen,
+		(open, wasOpen) => {
+			if (open && !wasOpen) {
+				draftSelectedValues = [...normalizeArrayValues(selectedValues)];
+				searchTerm = '';
+			}
 		}
-
-		wasOpen = isOpen;
-	});
+	);
 
 	const filteredOptions = $derived(
 		options.filter((option) => {
 			const term = searchTerm.trim().toLowerCase();
 			if (!term) return true;
-			return String(option.label ?? '').toLowerCase().includes(term);
+			return String(option.label ?? '')
+				.toLowerCase()
+				.includes(term);
 		})
 	);
 
@@ -79,7 +82,12 @@
 
 	{#snippet body()}
 		<div class="d-flex flex-column gap-2">
-			<input type="text" class="form-control" placeholder={searchPlaceholder} bind:value={searchTerm} />
+			<input
+				type="text"
+				class="form-control"
+				placeholder={searchPlaceholder}
+				bind:value={searchTerm}
+			/>
 			{#if filteredOptions.length === 0}
 				<div class="small text-body-secondary">{emptyMessage}</div>
 			{:else}
@@ -88,7 +96,8 @@
 						<button
 							type="button"
 							class={`btn border-0 text-start d-flex align-items-center justify-content-between gap-2 w-100 ${draftSelectedValues.includes(option.value) ? 'bg-primary-subtle' : 'bg-transparent'}`}
-							onclick={() => (draftSelectedValues = toggleArrayValue(draftSelectedValues, option.value))}
+							onclick={() =>
+								(draftSelectedValues = toggleArrayValue(draftSelectedValues, option.value))}
 						>
 							<span class="text-black">{option.label}</span>
 							{#if Number.isFinite(Number(option.count))}

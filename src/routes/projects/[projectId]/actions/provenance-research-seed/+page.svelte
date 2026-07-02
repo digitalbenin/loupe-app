@@ -50,7 +50,9 @@
 		<div class="d-flex flex-column gap-2">
 			<h2 class="h4 mb-0">Development-only project seed</h2>
 			<p class="mb-0 text-body-secondary">
-				This imports the bundled provenance research sample into the current project, creates one owner actor per institution, approximates source EDTF values to valid level 1 dates, and stores image URLs in import media for later reconciliation.
+				This imports the bundled provenance research sample into the current project, creates one
+				owner actor per institution, approximates source EDTF values to valid level 1 dates, and
+				stores image URLs in import media for later reconciliation.
 			</p>
 			<p class="mb-0 small text-body-secondary">
 				Source: {data.seedSummary.sourcePath}
@@ -105,7 +107,8 @@
 		{#if runSuccess}
 			<div class="alert alert-success mb-0 d-flex flex-column gap-1">
 				<div>
-					Imported {runSuccess.objects} objects, {runSuccess.actors} actors, {runSuccess.events} events, and {runSuccess.objectEvents} object-event links.
+					Imported {runSuccess.objects} objects, {runSuccess.actors} actors, {runSuccess.events} events,
+					and {runSuccess.objectEvents} object-event links.
 				</div>
 				<div class="small">Raw provenance rows processed: {runSuccess.rawProvenanceEvents}</div>
 			</div>

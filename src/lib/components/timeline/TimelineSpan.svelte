@@ -54,25 +54,23 @@
 		}
 	});
 
-	$effect(() => {
+	import { watch } from 'runed';
+
+	watch(() => targetNode, (node) => {
 		if (timelineArrowsStore) {
-			timelineArrowsStore.updateValue(event.id, 'element', targetNode);
+			timelineArrowsStore.updateValue(event.id, 'element', node);
 		}
 	});
 
-	$effect(() => {
+	watch(() => hiddenSide, (side) => {
 		if (timelineArrowsStore) {
-			timelineArrowsStore.updateValue(event.id, 'direction', hiddenSide);
+			timelineArrowsStore.updateValue(event.id, 'direction', side);
 		}
 	});
 
-	$effect(() => {
+	watch(() => inViewport.current, (current) => {
 		if (timelineArrowsStore) {
-			if (inViewport.current) {
-				timelineArrowsStore.updateValue(event.id, 'current', true);
-			} else {
-				timelineArrowsStore.updateValue(event.id, 'current', false);
-			}
+			timelineArrowsStore.updateValue(event.id, 'current', current);
 		}
 	});
 </script>

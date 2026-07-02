@@ -6,6 +6,7 @@
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from '$lib/components/shared/EntityFormField.svelte';
 	import { jsonValueToEntries, urlListValueToEntries } from '$lib/utils/form-utils.js';
+	import { watch } from 'runed';
 
 	let { record, config, entity, selectOptions, projectId } = $props();
 
@@ -69,7 +70,7 @@
 		}
 	}
 
-	$effect(() => {
+	watch(() => record, () => {
 		const newState = getInitialState();
 		if (!compareState(originalState, newState)) {
 			originalState = newState;

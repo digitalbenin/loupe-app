@@ -22,14 +22,16 @@
 	let validationState = $derived.by(() => validateEntityForm('projects', formState, projectConfig));
 	let hasValidationErrors = $derived(validationState.hasErrors);
 
-	$effect(() => {
-		if (formSourceProjectId === data.projectId) {
+	import { watch } from 'runed';
+
+	watch(() => data.projectId, (projectId) => {
+		if (formSourceProjectId === projectId) {
 			return;
 		}
 
 		formState.title = data.project.title ?? '';
 		formState.description = data.project.description ?? '';
-		formSourceProjectId = data.projectId;
+		formSourceProjectId = projectId;
 		submitError = '';
 	});
 

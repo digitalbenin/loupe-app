@@ -76,8 +76,8 @@ export function createTimelineStoreContext(params) {
 	});
 	const scale = $derived(scaleTime().domain(finalDomain).range(finalRange).nice());
 
-	$effect(() => {
-		if (params.data) data = params.data();
+	watch(() => params.data?.() ?? [], (newData) => {
+		data = newData;
 	});
 
 	const scroll = new ScrollState({

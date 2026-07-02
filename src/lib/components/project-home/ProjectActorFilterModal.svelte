@@ -7,6 +7,7 @@
 		normalizeObjectEventActorRoleFilters,
 		parseObjectEventActorRoleFilter
 	} from '$lib/utils/object-event-actor-filters.js';
+	import { watch } from 'runed';
 
 	let {
 		isOpen = $bindable(false),
@@ -28,24 +29,26 @@
 	let draftActorIds = $state([]);
 	let draftActorRoleFilters = $state([]);
 	let actorSearchTerm = $state('');
-	let wasOpen = $state(false);
 
-	$effect(() => {
-		if (isOpen && !wasOpen) {
-			draftActorIds = [...normalizeArrayValues(selectedActorIds)];
-			draftActorRoleFilters = [...normalizeObjectEventActorRoleFilters(selectedActorRoleFilters)];
-			actorSearchTerm = '';
+	watch(
+		() => isOpen,
+		(open, wasOpen) => {
+			if (open && !wasOpen) {
+				draftActorIds = [...normalizeArrayValues(selectedActorIds)];
+				draftActorRoleFilters = [...normalizeObjectEventActorRoleFilters(selectedActorRoleFilters)];
+				actorSearchTerm = '';
+			}
 		}
-
-		wasOpen = isOpen;
-	});
+	);
 
 	const actorOptions = $derived(
 		actorFacetItems
 			.filter((actorFacet) => {
 				const term = actorSearchTerm.trim().toLowerCase();
 				if (!term) return true;
-				return String(actorFacet.name ?? '').toLowerCase().includes(term);
+				return String(actorFacet.name ?? '')
+					.toLowerCase()
+					.includes(term);
 			})
 			.sort((left, right) => {
 				if (right.totalCount !== left.totalCount) {
@@ -102,8 +105,10 @@
 	}
 
 	function isActorRowSelected(actorId) {
-		return draftActorIds.includes(actorId)
-			|| OBJECT_EVENT_ACTOR_ROLES.some((role) => isDraftActorRoleSelected(actorId, role.key));
+		return (
+			draftActorIds.includes(actorId) ||
+			OBJECT_EVENT_ACTOR_ROLES.some((role) => isDraftActorRoleSelected(actorId, role.key))
+		);
 	}
 
 	function handleActorOptionKeydown(actorId, event) {
@@ -138,7 +143,12 @@
 
 	{#snippet body()}
 		<div class="d-flex flex-column gap-2">
-			<input type="text" class="form-control" placeholder="Search event actors" bind:value={actorSearchTerm} />
+			<input
+				type="text"
+				class="form-control"
+				placeholder="Search event actors"
+				bind:value={actorSearchTerm}
+			/>
 
 			{#if actorOptions.length === 0}
 				<div class="small text-body-secondary">No event actors match this search.</div>
@@ -162,7 +172,8 @@
 											aria-pressed={isDraftActorRoleSelected(actorFacet.id, role.key)}
 											onclick={(event) => toggleDraftActorRole(actorFacet.id, role.key, event)}
 										>
-											{String(role.label ?? role.key).toLowerCase()} {actorFacet.roleCounts[role.key] ?? 0}
+											{String(role.label ?? role.key).toLowerCase()}
+											{actorFacet.roleCounts[role.key] ?? 0}
 										</button>
 									{/each}
 								</div>

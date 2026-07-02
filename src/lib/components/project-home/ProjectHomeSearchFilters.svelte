@@ -1,6 +1,7 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { PROJECT_HOME_SEARCH_FIELD_GROUPS } from '$lib/config/project-home-search-fields.js';
+	import { watch } from 'runed';
 
 	let {
 		selectedSearchFields = [],
@@ -41,8 +42,8 @@
 
 	let draftRows = $state([createRow()]);
 
-	$effect(() => {
-		draftRows = normalizeRows(selectedSearchFields, selectedSearchTerms);
+	watch([() => selectedSearchFields, () => selectedSearchTerms], ([fields, terms]) => {
+		draftRows = normalizeRows(fields, terms);
 	});
 
 	function getActiveRows(rows = draftRows) {
@@ -96,13 +97,18 @@
 					class="form-control"
 					placeholder="Free text search"
 					value={row.term}
-					oninput={(event) => updateRow(row.id, (currentRow) => ({ ...currentRow, term: event.currentTarget.value }))}
+					oninput={(event) =>
+						updateRow(row.id, (currentRow) => ({ ...currentRow, term: event.currentTarget.value }))}
 				/>
 				<select
 					class="form-select"
 					style="max-width: 17rem;"
 					value={row.field}
-					onchange={(event) => updateRow(row.id, (currentRow) => ({ ...currentRow, field: event.currentTarget.value }))}
+					onchange={(event) =>
+						updateRow(row.id, (currentRow) => ({
+							...currentRow,
+							field: event.currentTarget.value
+						}))}
 				>
 					{#each PROJECT_HOME_SEARCH_FIELD_GROUPS as group (group.label ?? 'all')}
 						{#if group.label}
@@ -131,7 +137,17 @@
 	</div>
 
 	<div class="d-flex flex-wrap gap-3 align-items-center">
-		<BaseButton class="btn btn-sm btn-primary" icon="search" iconPosition="right" text="Search" type="submit" />
-		<BaseButton class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none text-primary" text="+ add new search" onClick={addRow} />
+		<BaseButton
+			class="btn btn-sm btn-primary"
+			icon="search"
+			iconPosition="right"
+			text="Search"
+			type="submit"
+		/>
+		<BaseButton
+			class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none text-primary"
+			text="+ add new search"
+			onClick={addRow}
+		/>
 	</div>
 </form>

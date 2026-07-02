@@ -58,7 +58,9 @@
 					{#if actorGroups.length}
 						{#each actorGroups as actorGroup (`${link.id}-${actorGroup.key}`)}
 							<div class="d-flex flex-column align-items-start gap-1 min-w-0">
-								<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+								<div class="small text-uppercase text-body-secondary fw-semibold">
+									{actorGroup.label}
+								</div>
 								{#each actorGroup.actors as actor (`${link.id}-${actorGroup.key}-${actor.id}`)}
 									<EntityMentionLink
 										{projectId}
@@ -114,8 +116,18 @@
 	<div class="col-12 d-flex flex-column gap-2 align-items-start align-items-lg-end">
 		<div class="small fw-bold text-uppercase text-body-secondary">Actions</div>
 		<div class="d-inline-flex flex-wrap gap-2 justify-content-start justify-content-lg-end">
-			<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => onEdit(link)} />
-			<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => onDelete(link)} />
+			<BaseButton
+				class="btn btn-sm btn-outline-secondary"
+				icon="pencil"
+				text="Edit"
+				onClick={() => onEdit(link)}
+			/>
+			<BaseButton
+				class="btn btn-sm btn-outline-danger"
+				icon="trash"
+				text="Delete"
+				onClick={() => onDelete(link)}
+			/>
 		</div>
 	</div>
 </div>

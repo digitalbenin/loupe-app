@@ -25,7 +25,9 @@
 </script>
 
 <div class="d-flex flex-column flex-lg-row align-items-start gap-2">
-	<div class="d-flex align-items-center justify-content-center text-body-secondary fs-5 flex-shrink-0 pt-1">
+	<div
+		class="d-flex align-items-center justify-content-center text-body-secondary fs-5 flex-shrink-0 pt-1"
+	>
 		<span
 			class="drag-handle d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0 user-select-none"
 			role="presentation"
@@ -53,8 +55,18 @@
 			</div>
 
 			<div class="d-inline-flex flex-wrap gap-2 flex-shrink-0">
-				<BaseButton class="btn btn-sm btn-outline-secondary" icon="pencil" text="Edit" onClick={() => onEdit(link)} />
-				<BaseButton class="btn btn-sm btn-outline-danger" icon="trash" text="Delete" onClick={() => onDelete(link)} />
+				<BaseButton
+					class="btn btn-sm btn-outline-secondary"
+					icon="pencil"
+					text="Edit"
+					onClick={() => onEdit(link)}
+				/>
+				<BaseButton
+					class="btn btn-sm btn-outline-danger"
+					icon="trash"
+					text="Delete"
+					onClick={() => onDelete(link)}
+				/>
 			</div>
 		</div>
 
@@ -99,9 +111,17 @@
 			{/if}
 		</p>
 
-		<details class="mt-0" open={detailsOpen} ontoggle={(event) => onToggleDetails(link.id, event.currentTarget.open)}>
-			<summary class="small text-body-secondary">{detailsOpen ? 'hide details' : 'show details'}</summary>
-			<div class="d-flex flex-nowrap align-items-start gap-5 overflow-auto border rounded-3 bg-body-tertiary p-2 mt-1">
+		<details
+			class="mt-0"
+			open={detailsOpen}
+			ontoggle={(event) => onToggleDetails(link.id, event.currentTarget.open)}
+		>
+			<summary class="small text-body-secondary"
+				>{detailsOpen ? 'hide details' : 'show details'}</summary
+			>
+			<div
+				class="d-flex flex-nowrap align-items-start gap-5 overflow-auto border rounded-3 bg-body-tertiary p-2 mt-1"
+			>
 				<div class="d-flex flex-column gap-1 flex-shrink-0">
 					<div class="small fw-bold text-uppercase text-body-secondary">Date</div>
 					<div>{eventDateLabel}</div>
@@ -128,7 +148,9 @@
 						{#if actorGroups.length}
 							{#each actorGroups as actorGroup (`${link.id}-details-${actorGroup.key}`)}
 								<div class="d-flex flex-column align-items-start gap-1">
-									<div class="small text-uppercase text-body-secondary fw-semibold">{actorGroup.label}</div>
+									<div class="small text-uppercase text-body-secondary fw-semibold">
+										{actorGroup.label}
+									</div>
 									<div class="d-flex flex-wrap gap-1">
 										{#each actorGroup.actors as actor (`${link.id}-details-${actorGroup.key}-${actor.id}`)}
 											<EntityMentionLink

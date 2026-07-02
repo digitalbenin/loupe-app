@@ -13,6 +13,7 @@
 	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
 	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';
+	import { watch } from 'runed';
 
 	let { data } = $props();
 	const hasAnyObjects = $derived(data.objectOptions.length > 0);
@@ -241,14 +242,12 @@
 		}
 	}
 
-	$effect(() => {
-		const nextRouteStateKey = routeStateKey;
-
-		if (nextRouteStateKey === appliedRouteStateKey) {
+	watch(() => routeStateKey, (key) => {
+		if (key === appliedRouteStateKey) {
 			return;
 		}
 
-		appliedRouteStateKey = nextRouteStateKey;
+		appliedRouteStateKey = key;
 		loadedObjectRows = [...initialObjectRows];
 		totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
 		currentPage = 1;
@@ -264,38 +263,39 @@
 		});
 	});
 
-	$effect(() => {
-		if (!loadMoreSentinel || !hasMoreObjects || data.objectsWithEventsError) {
-			return;
+	let loadMoreObserver;
+
+	watch(
+		[() => loadMoreSentinel, () => hasMoreObjects, () => data.objectsWithEventsError],
+		([sentinel, hasMore, listError]) => {
+			loadMoreObserver?.disconnect();
+			loadMoreObserver = null;
+
+			if (!sentinel || !hasMore || listError) {
+				return;
+			}
+
+			loadMoreObserver = new IntersectionObserver(
+				(entries) => {
+					if (entries.some((entry) => entry.isIntersecting)) {
+						void loadNextObjectPage();
+					}
+				},
+				{ rootMargin: '960px 0px' }
+			);
+
+			loadMoreObserver.observe(sentinel);
 		}
+	);
 
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((entry) => entry.isIntersecting)) {
-					void loadNextObjectPage();
-				}
-			},
-			{ rootMargin: '960px 0px' }
-		);
-
-		observer.observe(loadMoreSentinel);
-
-		return () => {
-			observer.disconnect();
-		};
-	});
-
-	$effect(() => {
-		loadedObjectRows.length;
-		hasMoreObjects;
-		loadingMoreObjects;
-		loadMoreSentinel;
-		data.objectsWithEventsError;
-
-		if (shouldPrefetchNextPage()) {
-			void loadNextObjectPage();
+	watch(
+		[() => loadedObjectRows.length, () => hasMoreObjects, () => loadingMoreObjects, () => loadMoreSentinel, () => data.objectsWithEventsError],
+		() => {
+			if (shouldPrefetchNextPage()) {
+				void loadNextObjectPage();
+			}
 		}
-	});
+	);
 
 	// start creating timescale
 	const min = $derived(

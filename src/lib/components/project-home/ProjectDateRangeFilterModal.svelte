@@ -1,6 +1,7 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
+	import { watch } from 'runed';
 
 	let {
 		isOpen = $bindable(false),
@@ -12,16 +13,16 @@
 
 	let draftDateFrom = $state('');
 	let draftDateTo = $state('');
-	let wasOpen = $state(false);
 
-	$effect(() => {
-		if (isOpen && !wasOpen) {
-			draftDateFrom = String(fromValue ?? '').trim();
-			draftDateTo = String(toValue ?? '').trim();
+	watch(
+		() => isOpen,
+		(open, wasOpen) => {
+			if (open && !wasOpen) {
+				draftDateFrom = String(fromValue ?? '').trim();
+				draftDateTo = String(toValue ?? '').trim();
+			}
 		}
-
-		wasOpen = isOpen;
-	});
+	);
 
 	function handleCancel() {
 		isOpen = false;
@@ -50,7 +51,12 @@
 		<div class="d-flex flex-column gap-2">
 			<div>
 				<label class="form-label mb-1" for="modal-event-date-from">From</label>
-				<input id="modal-event-date-from" type="date" class="form-control" bind:value={draftDateFrom} />
+				<input
+					id="modal-event-date-from"
+					type="date"
+					class="form-control"
+					bind:value={draftDateFrom}
+				/>
 			</div>
 			<div>
 				<label class="form-label mb-1" for="modal-event-date-to">To</label>

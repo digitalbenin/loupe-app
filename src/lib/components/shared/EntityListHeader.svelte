@@ -15,7 +15,9 @@
 
 <EntityPageHeader {title} {icon} />
 
-<section class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3">
+<section
+	class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3"
+>
 	<div class="w-100" style="max-width: 400px;">
 		<div class="input-group">
 			<span class="input-group-text">

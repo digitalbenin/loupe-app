@@ -31,10 +31,10 @@
 				{selectedIds}
 				{allSelected}
 				{someSelected}
-				onToggleRecord={onToggleRecord}
-				onToggleAll={onToggleAll}
-				onOpen={onOpen}
-				onDelete={onDelete}
+				{onToggleRecord}
+				{onToggleAll}
+				{onOpen}
+				{onDelete}
 			/>
 		{:else if entity === 'actors'}
 			<ActorEntityListTable
@@ -44,10 +44,10 @@
 				{selectedIds}
 				{allSelected}
 				{someSelected}
-				onToggleRecord={onToggleRecord}
-				onToggleAll={onToggleAll}
-				onOpen={onOpen}
-				onDelete={onDelete}
+				{onToggleRecord}
+				{onToggleAll}
+				{onOpen}
+				{onDelete}
 			/>
 		{:else if entity === 'events'}
 			<EventEntityListTable
@@ -57,10 +57,10 @@
 				{selectedIds}
 				{allSelected}
 				{someSelected}
-				onToggleRecord={onToggleRecord}
-				onToggleAll={onToggleAll}
-				onOpen={onOpen}
-				onDelete={onDelete}
+				{onToggleRecord}
+				{onToggleAll}
+				{onOpen}
+				{onDelete}
 			/>
 		{:else if entity === 'references'}
 			<ReferenceEntityListTable
@@ -71,10 +71,10 @@
 				{selectedIds}
 				{allSelected}
 				{someSelected}
-				onToggleRecord={onToggleRecord}
-				onToggleAll={onToggleAll}
-				onOpen={onOpen}
-				onDelete={onDelete}
+				{onToggleRecord}
+				{onToggleAll}
+				{onOpen}
+				{onDelete}
 			/>
 		{/if}
 	</div>

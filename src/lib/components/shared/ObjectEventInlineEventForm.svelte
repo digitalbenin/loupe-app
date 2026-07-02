@@ -24,7 +24,7 @@
 			bind:value={formState[field.name]}
 			error={validationState.fieldErrors[field.name] ?? ''}
 			required={isEntityFieldRequired('events', field.name)}
-			selectItems={field.entity ? selectOptions[field.entity] ?? [] : []}
+			selectItems={field.entity ? (selectOptions[field.entity] ?? []) : []}
 		/>
 	{/each}
 </form>

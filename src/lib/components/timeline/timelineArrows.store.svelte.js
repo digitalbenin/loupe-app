@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import { watch } from 'runed';
 
 export function createTimelineArrowsStoreContext(params) {
 	if (!params) params = {};
@@ -13,8 +14,8 @@ export function createTimelineArrowsStoreContext(params) {
 		map.set(item.id, reactiveValue);
 	});
 
-	$effect(() => {
-		if (params.data) data = params.data();
+	watch(() => params.data?.() ?? [], (newData) => {
+		data = newData;
 	});
 
 	const context = {

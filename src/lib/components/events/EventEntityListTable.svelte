@@ -31,7 +31,10 @@
 </script>
 
 <div class="table-responsive">
-	<table class="table align-middle mb-0" style={`width: 100%; min-width: ${TABLE_MIN_WIDTH}; table-layout: fixed;`}>
+	<table
+		class="table align-middle mb-0"
+		style={`width: 100%; min-width: ${TABLE_MIN_WIDTH}; table-layout: fixed;`}
+	>
 		<colgroup>
 			<col style={`width: ${SELECT_COLUMN_WIDTH};`} />
 			<col style={`width: ${TITLE_COLUMN_WIDTH};`} />
@@ -85,10 +88,14 @@
 							{formatValue(String(record.title ?? '').trim() || 'untitled', 'title')}
 						</button>
 					</td>
-					<td class="align-middle">{formatValue(record.linkedObjectsCount, 'linkedObjectsCount')}</td>
+					<td class="align-middle"
+						>{formatValue(record.linkedObjectsCount, 'linkedObjectsCount')}</td
+					>
 					<td class="align-middle text-break">{formatValue(record.type, 'type')}</td>
 					<td class="align-middle text-break">{formatValue(record.dateEdtf, 'dateEdtf')}</td>
-					<td class="align-middle text-break">{formatValue(record.locationStart, 'locationStart')}</td>
+					<td class="align-middle text-break"
+						>{formatValue(record.locationStart, 'locationStart')}</td
+					>
 					<td class="align-middle text-break">{formatValue(record.locationEnd, 'locationEnd')}</td>
 					<td class="align-middle">
 						<BaseButton

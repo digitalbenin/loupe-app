@@ -10,6 +10,7 @@
 		parseEdtfValueToModel,
 		validateEdtfValue
 	} from '$lib/utils/edtf.js';
+	import { watch } from 'runed';
 
 	let { id = crypto.randomUUID(), value = $bindable(), showSecondarySummary = false } = $props();
 
@@ -186,10 +187,10 @@
 
 	syncFromValue(initialValue);
 
-	$effect(() => {
-		const nextValue = typeof value === 'string' ? value : '';
-		if (nextValue !== lastSyncedValue) {
-			syncFromValue(nextValue);
+	watch(() => value, (nextValue) => {
+		const normalized = typeof nextValue === 'string' ? nextValue : '';
+		if (normalized !== lastSyncedValue) {
+			syncFromValue(normalized);
 		}
 	});
 </script>

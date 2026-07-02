@@ -26,7 +26,10 @@
 		}
 
 		return [
-			{ value: '', label: field.clearLabel ?? `No ${String(field.label ?? 'selection').toLowerCase()}` },
+			{
+				value: '',
+				label: field.clearLabel ?? `No ${String(field.label ?? 'selection').toLowerCase()}`
+			},
 			...selectItems
 		];
 	});

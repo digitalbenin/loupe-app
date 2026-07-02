@@ -19,10 +19,11 @@
 		...restProps
 	} = $props();
 
+	import { watch } from 'runed';
+
 	// Workaround for bits-ui pointer-events bug
-	$effect(() => {
-		if (!open) {
-			// When dropdown closes, remove pointer-events: none from body
+	watch(() => open, (isOpen) => {
+		if (!isOpen) {
 			setTimeout(() => {
 				document.body.style.pointerEvents = '';
 			}, 100);
