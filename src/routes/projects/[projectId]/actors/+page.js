@@ -1,3 +1,3 @@
-import { createEntityListLoad } from '$lib/routes/entity-page-loaders.js';
+import { createEntityListLoad } from '$lib/loaders/entity-page-loaders.js';
 
 export const load = createEntityListLoad('actors');
