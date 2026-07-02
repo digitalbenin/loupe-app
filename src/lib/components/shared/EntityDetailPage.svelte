@@ -3,8 +3,8 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityEditForm from './EntityEditForm.svelte';
-	import EntityPageHeader from './EntityPageHeader.svelte';
+	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 
 	let { data, extraSections } = $props();
 </script>

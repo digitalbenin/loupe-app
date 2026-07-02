@@ -4,8 +4,8 @@
 	import { updateEntity } from '$lib/api/entity-lifecycle.js';
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
-	import EntityFormField from './EntityFormField.svelte';
-	import { jsonValueToEntries, urlListValueToEntries } from '../../utils/form-utils.js';
+	import EntityFormField from '$lib/components/shared/EntityFormField.svelte';
+	import { jsonValueToEntries, urlListValueToEntries } from '$lib/utils/form-utils.js';
 
 	let { record, config, entity, selectOptions, projectId } = $props();
 

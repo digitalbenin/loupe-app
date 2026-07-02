@@ -6,11 +6,11 @@
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
 	import { getFieldOptionLabel } from '$lib/config/entities.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
-	import DeleteEntitiesDialog from './DeleteEntitiesDialog.svelte';
-	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
-	import EntityListHeader from './EntityListHeader.svelte';
-	import EntityListBulkActions from './EntityListBulkActions.svelte';
-	import EntityListTable from './EntityListTable.svelte';
+	import DeleteEntitiesDialog from '$lib/components/shared/DeleteEntitiesDialog.svelte';
+	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
+	import EntityListHeader from '$lib/components/shared/EntityListHeader.svelte';
+	import EntityListBulkActions from '$lib/components/shared/EntityListBulkActions.svelte';
+	import EntityListTable from '$lib/components/shared/EntityListTable.svelte';
 	import { deleteEntity, deleteEntities } from '$lib/api/entity-lifecycle.js';
 
 	let { data } = $props();

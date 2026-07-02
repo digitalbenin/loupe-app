@@ -6,7 +6,7 @@
 	import BaseInput from '$lib/components/base/BaseInput.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
-	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
+	import ProjectDeleteDialog from '$lib/components/shared/ProjectDeleteDialog.svelte';
 	import { createEntity, deleteProject } from '$lib/api/entity-lifecycle.js';
 	import { getEntityConfig } from '$lib/config/entities.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';

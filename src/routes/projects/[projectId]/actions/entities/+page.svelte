@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
 	import { parseEntityImportCsv, importEntityRecords } from '$lib/services/object-import.js';
 

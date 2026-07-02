@@ -1,5 +1,5 @@
 <script>
-	import EntityListPage from '$lib/components/entity-pages/EntityListPage.svelte';
+	import EntityListPage from '$lib/components/shared/EntityListPage.svelte';
 
 	let { data } = $props();
 </script>

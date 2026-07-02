@@ -7,8 +7,8 @@
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
-	import ObjectEventInlineEventForm from './ObjectEventInlineEventForm.svelte';
-	import ObjectEventLinkFormPanel from './ObjectEventLinkFormPanel.svelte';
+	import ObjectEventInlineEventForm from '$lib/components/shared/ObjectEventInlineEventForm.svelte';
+	import ObjectEventLinkFormPanel from '$lib/components/shared/ObjectEventLinkFormPanel.svelte';
 
 	let {
 		open = $bindable(false),

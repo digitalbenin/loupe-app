@@ -2,9 +2,9 @@
 	import { invalidateAll } from '$app/navigation';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
-	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
-	import EntityMentionLink from './EntityMentionLink.svelte';
-	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
+	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
+	import EntityMentionLink from '$lib/components/shared/EntityMentionLink.svelte';
+	import ObjectEventLinkDialog from '$lib/components/shared/ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink } from '$lib/api/object-events.js';
 
 	let { linkedObjects = [], linkedDataError = '', eventId, projectId, selectOptions } = $props();

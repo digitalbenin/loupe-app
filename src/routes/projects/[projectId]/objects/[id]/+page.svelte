@@ -1,5 +1,5 @@
 <script>
-	import ObjectDetailPage from '$lib/components/entity-pages/ObjectDetailPage.svelte';
+	import ObjectDetailPage from '$lib/components/objects/ObjectDetailPage.svelte';
 
 	let { data } = $props();
 </script>

@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import { seedProvenanceResearchProject } from '$lib/dev/provenance-research-seed.js';
 
 	let { data } = $props();

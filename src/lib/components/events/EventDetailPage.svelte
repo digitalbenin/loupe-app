@@ -1,6 +1,6 @@
 <script>
-	import EntityDetailPage from './EntityDetailPage.svelte';
-	import LinkedObjectsSection from './LinkedObjectsSection.svelte';
+	import EntityDetailPage from '$lib/components/shared/EntityDetailPage.svelte';
+	import LinkedObjectsSection from '$lib/components/events/LinkedObjectsSection.svelte';
 
 	let { data } = $props();
 </script>

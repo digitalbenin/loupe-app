@@ -1,6 +1,6 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityMentionLink from './EntityMentionLink.svelte';
+	import EntityMentionLink from '$lib/components/shared/EntityMentionLink.svelte';
 
 	let {
 		entityType,

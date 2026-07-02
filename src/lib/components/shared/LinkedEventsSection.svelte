@@ -5,10 +5,10 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { EVENT_TYPE_LABELS } from '$lib/config/event-types.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
-	import DeleteEntityDialog from './DeleteEntityDialog.svelte';
-	import LinkedEventsObjectCard from './LinkedEventsObjectCard.svelte';
-	import LinkedEventsRelatedCard from './LinkedEventsRelatedCard.svelte';
-	import ObjectEventLinkDialog from './ObjectEventLinkDialog.svelte';
+	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
+	import LinkedEventsObjectCard from '$lib/components/shared/LinkedEventsObjectCard.svelte';
+	import LinkedEventsRelatedCard from '$lib/components/shared/LinkedEventsRelatedCard.svelte';
+	import ObjectEventLinkDialog from '$lib/components/shared/ObjectEventLinkDialog.svelte';
 	import { deleteObjectEventLink, reorderObjectEventLinks } from '$lib/api/object-events.js';
 	import {
 		getGeneratedObjectEventSentence,

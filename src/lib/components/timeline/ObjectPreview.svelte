@@ -1,6 +1,6 @@
 <script>
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
-	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
+	import EntityListMediaPreview from '$lib/components/shared/EntityListMediaPreview.svelte';
 
 	const timelineStore = getTimelineStoreContext();
 

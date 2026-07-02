@@ -1,8 +1,8 @@
 <script>
-	import ActorEntityListTable from './ActorEntityListTable.svelte';
-	import EventEntityListTable from './EventEntityListTable.svelte';
-	import ObjectEntityListTable from './ObjectEntityListTable.svelte';
-	import ReferenceEntityListTable from './ReferenceEntityListTable.svelte';
+	import ActorEntityListTable from '$lib/components/actors/ActorEntityListTable.svelte';
+	import EventEntityListTable from '$lib/components/events/EventEntityListTable.svelte';
+	import ObjectEntityListTable from '$lib/components/objects/ObjectEntityListTable.svelte';
+	import ReferenceEntityListTable from '$lib/components/references/ReferenceEntityListTable.svelte';
 
 	let {
 		entity,

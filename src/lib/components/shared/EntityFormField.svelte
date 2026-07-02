@@ -4,8 +4,8 @@
 	import BaseSelect from '$lib/components/base/BaseSelect.svelte';
 	import BaseTextArea from '$lib/components/base/BaseTextArea.svelte';
 	import BaseUrlListEditor from '$lib/components/base/BaseUrlListEditor.svelte';
-	import EdtfIntervalField from './EdtfIntervalField.svelte';
-	import EntityMediaField from './EntityMediaField.svelte';
+	import EdtfIntervalField from '$lib/components/shared/EdtfIntervalField.svelte';
+	import EntityMediaField from '$lib/components/shared/EntityMediaField.svelte';
 
 	let {
 		field,

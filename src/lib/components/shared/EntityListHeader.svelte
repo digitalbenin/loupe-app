@@ -1,6 +1,6 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityPageHeader from './EntityPageHeader.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 
 	let {
 		title,

@@ -1,5 +1,5 @@
 <script>
-	import EventDetailPage from '$lib/components/entity-pages/EventDetailPage.svelte';
+	import EventDetailPage from '$lib/components/events/EventDetailPage.svelte';
 
 	let { data } = $props();
 </script>

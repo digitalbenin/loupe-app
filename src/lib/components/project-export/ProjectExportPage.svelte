@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityPageHeader from '$lib/components/entity-pages/EntityPageHeader.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
 	import { downloadProjectExport, PROJECT_EXPORT_FORMATS } from '$lib/services/project-export.js';
 

@@ -1,5 +1,5 @@
 <script>
-	import EntityFormField from '$lib/components/entity-pages/EntityFormField.svelte';
+	import EntityFormField from '$lib/components/shared/EntityFormField.svelte';
 	import { isEntityFieldRequired } from '$lib/entities/validation.js';
 
 	let {

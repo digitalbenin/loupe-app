@@ -1,6 +1,6 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityListSelectionCheckbox from './EntityListSelectionCheckbox.svelte';
+	import EntityListSelectionCheckbox from '$lib/components/shared/EntityListSelectionCheckbox.svelte';
 
 	let {
 		records = [],

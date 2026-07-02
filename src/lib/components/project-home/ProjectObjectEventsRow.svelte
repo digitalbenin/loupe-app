@@ -1,6 +1,6 @@
 <script>
 	import { resolve } from '$app/paths';
-	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
+	import EntityListMediaPreview from '$lib/components/shared/EntityListMediaPreview.svelte';
 	import ProjectEventTile from './ProjectEventTile.svelte';
 	import Timeline from './Timeline.svelte';
 

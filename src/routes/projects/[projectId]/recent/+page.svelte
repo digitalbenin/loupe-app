@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityListMediaPreview from '$lib/components/entity-pages/EntityListMediaPreview.svelte';
+	import EntityListMediaPreview from '$lib/components/shared/EntityListMediaPreview.svelte';
 	import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
 	import { isImageMediaEntry, isPdfMediaEntry } from '$lib/services/assets.js';
 

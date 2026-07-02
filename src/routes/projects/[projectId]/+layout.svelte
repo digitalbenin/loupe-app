@@ -5,8 +5,8 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseDropdownMenu from '$lib/components/base/BaseDropdownMenu.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
-	import ProjectDeleteDialog from '$lib/components/entity-pages/ProjectDeleteDialog.svelte';
-	import ProjectSideMenu from '$lib/components/entity-pages/ProjectSideMenu.svelte';
+	import ProjectDeleteDialog from '$lib/components/shared/ProjectDeleteDialog.svelte';
+	import ProjectSideMenu from '$lib/components/shared/ProjectSideMenu.svelte';
 	import { deleteProject } from '$lib/api/entity-lifecycle.js';
 	import { downloadProjectBackup } from '$lib/services/project-backup.js';
 
