@@ -3,7 +3,7 @@ import { getEntityConfig } from '$lib/config/entities.js';
 import { createRecords } from '$lib/db/queries.js';
 import { normalizeMediaEntries } from '$lib/services/assets.js';
 import { validateEdtfValue } from '$lib/utils/edtf.js';
-import { normalizeOptionalValue } from '$lib/utils/payload.js';
+import { normalizeOptionalValue, now } from '$lib/utils/payload.js';
 
 export const IMPORTABLE_ENTITIES = ['objects', 'actors', 'events', 'references'];
 
@@ -476,10 +476,6 @@ export function parseEntityImportCsv(entity, source) {
 // batch-insert them. The per-entity payload shape lives in
 // `buildImportedEntityPayload`. The batch insert is a thin wrapper around
 // the generic `createRecords` primitive in `api/records.js`.
-
-function now() {
-	return new Date().toISOString();
-}
 
 function buildImportedEntityPayload(entity, projectId, record, timestamp) {
 	const commonFields = {

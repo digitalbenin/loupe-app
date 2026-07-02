@@ -6,11 +6,11 @@ import { createWorker } from 'opfs-worker';
 
 let fileSystemPromise;
 
-function isRecord(value) {
+export function isRecord(value) {
 	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isRemoteUrl(value) {
+export function isRemoteUrl(value) {
 	return /^https?:\/\//i.test(String(value ?? ''));
 }
 
@@ -34,7 +34,7 @@ function getFileSystem() {
 	return fileSystemPromise;
 }
 
-function getBaseName(name) {
+export function getBaseName(name) {
 	return String(name ?? '').split(/[\\/]/).pop() ?? '';
 }
 

@@ -26,9 +26,7 @@ const PROJECT_IMPORT_ENTITY_LABELS = {
 	objectEvents: 'Importing event links'
 };
 
-function now() {
-	return new Date().toISOString();
-}
+import { now } from '$lib/utils/payload.js';
 
 function cloneRow(row) {
 	return JSON.parse(JSON.stringify(row));

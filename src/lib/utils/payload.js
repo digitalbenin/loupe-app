@@ -88,3 +88,7 @@ export function normalizeFieldValue(field, value) {
 		preserveEmptyString: field.preserveEmpty === true
 	});
 }
+
+export function now() {
+	return new Date().toISOString();
+}

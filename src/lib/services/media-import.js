@@ -1,3 +1,5 @@
+import { now } from '$lib/utils/payload.js';
+import { getBaseName } from './assets.js';
 import { updateRecord } from '$lib/db/queries.js';
 import { mergeMediaEntries, processAndStoreImages } from './assets.js';
 
@@ -64,10 +66,6 @@ function escapeRegExp(value) {
 
 function getFileExtension(name) {
 	return String(name ?? '').split('.').pop()?.toLowerCase() ?? '';
-}
-
-function getBaseName(path) {
-	return String(path ?? '').split(/[\\/]/).pop() ?? '';
 }
 
 function stripExtension(name) {
@@ -314,10 +312,6 @@ export function analyzeObjectMediaImport(files, objects) {
 // media, update the parent record. The `analyze*` functions above decide
 // *which* files belong to which records; these functions execute the
 // upload + persistence once the user has confirmed the assignments.
-
-function now() {
-	return new Date().toISOString();
-}
 
 export async function importEntityMediaRecords(projectId, entity, assignments, options = {}) {
 	if (!projectId) {

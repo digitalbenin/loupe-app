@@ -11,14 +11,8 @@ import {
 	buildProjectBackup as apiBuildProjectBackup,
 	importProjectBackup as apiImportProjectBackup
 } from '$lib/api/backup.js';
-
-function now() {
-	return new Date().toISOString();
-}
-
-function isRecord(value) {
-	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+import { now } from '$lib/utils/payload.js';
+import { isRecord } from './assets.js';
 
 function sanitizeFileNameSegment(value) {
 	const normalized = String(value ?? '')

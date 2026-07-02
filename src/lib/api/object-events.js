@@ -13,11 +13,9 @@ import {
 } from '$lib/db/queries.js';
 import { normalizeIdArray, normalizeOptionalValue } from '$lib/utils/payload.js';
 
-import { wrapDbCall } from './result.js';
+import { now } from '$lib/utils/payload.js';
 
-function now() {
-	return new Date().toISOString();
-}
+import { wrapDbCall } from './result.js';
 
 function normalizeObjectEventActorRoleValues(values) {
 	const normalized = Object.fromEntries(

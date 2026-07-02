@@ -5,6 +5,7 @@ import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { getProjectSummary } from '$lib/api/projects.js';
 import { createRecords } from '$lib/db/queries.js';
 import { normalizeEdtfValue } from '$lib/utils/edtf.js';
+import { now } from '$lib/utils/payload.js';
 
 const VALID_EVENT_TYPES = new Set(EVENT_TYPE_VALUES);
 const DEFAULT_EVENT_TITLE = 'unkown';
@@ -13,10 +14,6 @@ const SEED_FETCH_PATH = '/import-samples/provenance_research_update.json';
 const IMPORT_CHUNK_SIZE = 200;
 
 const EVENT_ENTITIES = ['objects', 'actors', 'events', 'references'];
-
-function now() {
-	return new Date().toISOString();
-}
 
 function normalizeText(value) {
 	if (typeof value !== 'string') {

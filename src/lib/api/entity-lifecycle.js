@@ -17,7 +17,7 @@ import {
 } from '$lib/services/assets.js';
 import { removeProjectAssets } from '$lib/services/assets.js';
 
-import { normalizeFieldValue } from '$lib/utils/payload.js';
+import { normalizeFieldValue, now } from '$lib/utils/payload.js';
 
 import {
 	createRecord,
@@ -25,10 +25,6 @@ import {
 	deleteRecord,
 	updateRecord
 } from '$lib/db/queries.js';
-
-function now() {
-	return new Date().toISOString();
-}
 
 function buildEntityPayload(config, values, files) {
 	const timestamp = now();

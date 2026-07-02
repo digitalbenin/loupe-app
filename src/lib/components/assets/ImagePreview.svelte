@@ -6,11 +6,9 @@
 	let isModalOpen = $state(false);
 	let viewerFailed = $state(false);
 
-	let viewer;
+	import { isRemoteUrl } from '$lib/services/assets.js';
 
-	function isRemoteUrl(value) {
-		return /^https?:\/\//i.test(String(value ?? ''));
-	}
+	let viewer;
 
 	function destroyViewer() {
 		if (!viewer) {

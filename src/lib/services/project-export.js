@@ -55,18 +55,10 @@ const ZIP_FILE_NAMES = {
 	'object-events': 'object-event-relations.csv'
 };
 
+import { sanitizeFileNameSegment } from './project-backup.js';
+
 function nowDateStamp() {
 	return new Date().toISOString().slice(0, 10);
-}
-
-function sanitizeFileNameSegment(value) {
-	const normalized = String(value ?? '')
-		.trim()
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '');
-
-	return normalized || 'project';
 }
 
 function deepClone(value) {
