@@ -20,8 +20,7 @@
 					transition:fade
 					class="btn btn-sm btn-secondary w-100 h-100 p-0 m-0 d-flex align-items-center justify-content-center"
 					aria-label="scroll to event"
-					onclick={() =>
-						timelineStore.scrolltoElement(arrowState.element)}
+					onclick={() => timelineStore.scrolltoElement(arrowState.element)}
 				>
 					<i class="bi bi-arrow-left-short"></i>
 				</button>
@@ -44,8 +43,7 @@
 					transition:fade
 					class="btn btn-sm btn-secondary w-100 h-100 p-0 m-0 d-flex align-items-center justify-content-center"
 					aria-label="scroll to event"
-					onclick={() =>
-						timelineStore.scrolltoElement(arrowState.element)}
+					onclick={() => timelineStore.scrolltoElement(arrowState.element)}
 				>
 					<i class="bi bi-arrow-right-short"></i>
 				</button>

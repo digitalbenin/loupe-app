@@ -2,20 +2,32 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import { extent } from 'd3-array';
-	import { scaleTime } from 'd3-scale';
-	import edtf, { parse } from 'edtf';
-	import { mapEDTF } from '$lib/utils/timeline.js';
-	import ProjectObjectEventsRow from '$lib/components/project-home/ProjectObjectEventsRow.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
 	import { queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
-	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
-	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';
 	import { watch } from 'runed';
+	import { queryParameters, ssp } from 'sveltekit-search-params';
 
 	let { data } = $props();
+
+	const params = queryParameters(
+		{
+			objectId: ssp.array([]),
+			ownerId: ssp.array([]),
+			eventType: ssp.array([]),
+			eventDateFrom: ssp.string(''),
+			eventDateTo: ssp.string(''),
+			actorId: ssp.array([]),
+			actorRole: ssp.array([]),
+			searchField: ssp.array([]),
+			searchTerm: ssp.array([])
+		},
+		{
+			pushHistory: false,
+			showDefaults: false
+		}
+	);
+
 	const hasAnyObjects = $derived(data.totalObjectCountInProject > 0);
 	const pageSize = $derived(data.objectsPageSize ?? 100);
 	const initialObjectRows = $derived(
@@ -36,166 +48,45 @@
 	let currentPage = $state(1);
 	let hasMoreObjects = $state(false);
 	let loadingMoreObjects = $state(false);
-	let applyingFilters = $state(false);
 	let loadMoreError = $state('');
-	let loadMoreSentinel = $state(null);
 	let appliedRouteStateKey = $state('');
 
-	function normalizeArrayValues(values) {
-		if (!Array.isArray(values)) {
-			return [];
-		}
-
-		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
+	function handleFiltersChange(filters = {}) {
+		params.objectId = filters.objectIds ?? params.objectId;
+		params.ownerId = filters.ownerIds ?? params.ownerId;
+		params.eventType = filters.eventTypes ?? params.eventType;
+		params.eventDateFrom = filters.eventDateFrom ?? params.eventDateFrom;
+		params.eventDateTo = filters.eventDateTo ?? params.eventDateTo;
+		params.actorId = filters.actorIds ?? params.actorId;
+		params.actorRole = filters.actorRoles ?? params.actorRole;
+		params.searchField = filters.searchFields ?? params.searchField;
+		params.searchTerm = filters.searchTerms ?? params.searchTerm;
 	}
 
-	function normalizeOrderedValues(values) {
-		if (!Array.isArray(values)) {
-			return [];
-		}
-
-		return values.map((value) => String(value ?? '').trim());
-	}
-
-	async function handleFiltersChange(filters = {}) {
-		const nextUrl = new URL(page.url);
-		const objectIds = normalizeArrayValues(filters.objectIds ?? data.selectedObjectIds);
-		const ownerIds = normalizeArrayValues(filters.ownerIds ?? data.selectedOwnerIds);
-		const eventTypes = normalizeArrayValues(filters.eventTypes ?? data.selectedEventTypes);
-		const eventDateFrom = String(filters.eventDateFrom ?? data.selectedEventDateFrom ?? '').trim();
-		const eventDateTo = String(filters.eventDateTo ?? data.selectedEventDateTo ?? '').trim();
-		const actorIds = normalizeArrayValues(filters.actorIds ?? data.selectedActorIds);
-		const actorRoleFilters = normalizeArrayValues(
-			filters.actorRoles ?? data.selectedActorRoleFilters
-		);
-		const searchFields = normalizeOrderedValues(filters.searchFields ?? data.selectedSearchFields);
-		const searchTerms = normalizeOrderedValues(filters.searchTerms ?? data.selectedSearchTerms);
-
-		nextUrl.searchParams.delete('objectId');
-		for (const objectId of objectIds) {
-			nextUrl.searchParams.append('objectId', objectId);
-		}
-
-		nextUrl.searchParams.delete('ownerId');
-		for (const ownerId of ownerIds) {
-			nextUrl.searchParams.append('ownerId', ownerId);
-		}
-
-		nextUrl.searchParams.delete('eventType');
-		for (const eventType of eventTypes) {
-			nextUrl.searchParams.append('eventType', eventType);
-		}
-
-		if (eventDateFrom) {
-			nextUrl.searchParams.set('eventDateFrom', eventDateFrom);
-		} else {
-			nextUrl.searchParams.delete('eventDateFrom');
-		}
-
-		if (eventDateTo) {
-			nextUrl.searchParams.set('eventDateTo', eventDateTo);
-		} else {
-			nextUrl.searchParams.delete('eventDateTo');
-		}
-
-		nextUrl.searchParams.delete('actorId');
-		for (const actorId of actorIds) {
-			nextUrl.searchParams.append('actorId', actorId);
-		}
-
-		nextUrl.searchParams.delete('actorRole');
-		for (const actorRoleFilter of actorRoleFilters) {
-			nextUrl.searchParams.append('actorRole', actorRoleFilter);
-		}
-
-		nextUrl.searchParams.delete('searchField');
-		nextUrl.searchParams.delete('searchTerm');
-		const searchRowCount = Math.max(searchFields.length, searchTerms.length);
-		for (let index = 0; index < searchRowCount; index += 1) {
-			const field = String(searchFields[index] ?? '').trim();
-			const term = String(searchTerms[index] ?? '').trim();
-
-			if (!term) {
-				continue;
-			}
-
-			nextUrl.searchParams.append('searchField', field || 'all');
-			nextUrl.searchParams.append('searchTerm', term);
-		}
-
-		const nextPath = resolve(`${nextUrl.pathname}${nextUrl.search}`);
-		const currentPath = resolve(`${page.url.pathname}${page.url.search}`);
-
-		if (nextPath === currentPath) {
-			return;
-		}
-
-		applyingFilters = true;
-
-		try {
-			await goto(nextPath, {
-				replaceState: true,
-				noScroll: true,
-				keepFocus: true,
-				invalidateAll: true
-			});
-		} catch (error) {
-			applyingFilters = false;
-			throw error;
-		}
-	}
-
-	function buildCurrentQueryKey() {
-		return JSON.stringify({
-			projectId: data.projectId,
-			objectIds: data.selectedObjectIds,
-			ownerIds: data.selectedOwnerIds,
-			eventTypes: data.selectedEventTypes,
-			eventDateFrom: data.selectedEventDateFrom,
-			eventDateTo: data.selectedEventDateTo,
-			actorIds: data.selectedActorIds,
-			actorRoles: data.selectedActorRoleFilters,
-			searchFields: data.selectedSearchFields,
-			searchTerms: data.selectedSearchTerms
-		});
-	}
-
-	function buildPageOptions(nextPage) {
+	function getFilterSnapshot() {
 		return {
-			objectIds: data.selectedObjectIds,
-			ownerIds: data.selectedOwnerIds,
-			eventTypes: data.selectedEventTypes,
-			eventDateFrom: data.selectedEventDateFrom,
-			eventDateTo: data.selectedEventDateTo,
-			actorIds: data.selectedActorIds,
-			actorRoles: data.selectedActorRoleFilters,
-			searchFields: data.selectedSearchFields,
-			searchTerms: data.selectedSearchTerms,
-			page: nextPage,
-			pageSize
+			objectIds: params.objectId ?? [],
+			ownerIds: params.ownerId ?? [],
+			eventTypes: params.eventType ?? [],
+			eventDateFrom: params.eventDateFrom ?? '',
+			eventDateTo: params.eventDateTo ?? '',
+			actorIds: params.actorId ?? [],
+			actorRoles: params.actorRole ?? [],
+			searchFields: params.searchField ?? [],
+			searchTerms: params.searchTerm ?? []
 		};
 	}
 
-	function shouldPrefetchNextPage() {
-		if (
-			typeof window === 'undefined' ||
-			!loadMoreSentinel ||
-			!hasMoreObjects ||
-			loadingMoreObjects ||
-			data.objectsWithEventsError
-		) {
-			return false;
-		}
+	function buildCurrentQueryKey() {
+		return JSON.stringify({ projectId: data.projectId, ...getFilterSnapshot() });
+	}
 
-		const sentinelRect = loadMoreSentinel.getBoundingClientRect();
-
-		return sentinelRect.top - window.innerHeight < 960;
+	function buildPageOptions(nextPage) {
+		return { ...getFilterSnapshot(), page: nextPage, pageSize };
 	}
 
 	async function loadNextObjectPage() {
-		if (loadingMoreObjects || !hasMoreObjects || data.objectsWithEventsError) {
-			return;
-		}
+		if (loadingMoreObjects || !hasMoreObjects || data.objectsWithEventsError) return;
 
 		loadingMoreObjects = true;
 		loadMoreError = '';
@@ -203,34 +94,20 @@
 		const nextPage = currentPage + 1;
 
 		try {
-			const result = await getProjectObjectsWithEventsPage(
+			const result = await queryProjectObjectsWithEventsPage(
 				data.projectId,
 				buildPageOptions(nextPage)
 			);
 
-			if (requestKey !== buildCurrentQueryKey()) {
-				return;
-			}
+			if (requestKey !== buildCurrentQueryKey()) return;
+			if (result.error) throw new Error(result.error);
 
-			if (result.error) {
-				throw new Error(result.error);
-			}
-
-			const nextRows = Array.isArray(result.data?.items) ? result.data.items : [];
-			const existingIds = new Set(loadedObjectRows.map((row) => row.id));
-			loadedObjectRows = [
-				...loadedObjectRows,
-				...nextRows.filter((row) => !existingIds.has(row.id))
-			];
+			const nextRows = result.data?.items ?? [];
+			const existingIds = new Set(loadedObjectRows.map((r) => r.id));
+			loadedObjectRows = [...loadedObjectRows, ...nextRows.filter((r) => !existingIds.has(r.id))];
 			totalObjectCount = result.data?.totalCount ?? totalObjectCount;
 			hasMoreObjects = Boolean(result.data?.hasMore);
 			currentPage = result.data?.page ?? nextPage;
-
-			queueMicrotask(() => {
-				if (requestKey === buildCurrentQueryKey() && shouldPrefetchNextPage()) {
-					void loadNextObjectPage();
-				}
-			});
 		} catch (error) {
 			if (requestKey === buildCurrentQueryKey()) {
 				loadMoreError = error instanceof Error ? error.message : String(error);
@@ -242,99 +119,21 @@
 		}
 	}
 
+	// Reset pagination when filters or server data change
 	watch(
 		() => routeStateKey,
 		(key) => {
-			if (key === appliedRouteStateKey) {
-				return;
-			}
+			if (key === appliedRouteStateKey) return;
 
 			appliedRouteStateKey = key;
 			loadedObjectRows = [...initialObjectRows];
 			totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
 			currentPage = 1;
 			hasMoreObjects = Boolean(data.objectsWithEventsHasMore);
-			applyingFilters = false;
 			loadingMoreObjects = false;
 			loadMoreError = '';
-
-			queueMicrotask(() => {
-				if (shouldPrefetchNextPage()) {
-					void loadNextObjectPage();
-				}
-			});
 		}
 	);
-
-	let loadMoreObserver;
-
-	watch(
-		[() => loadMoreSentinel, () => hasMoreObjects, () => data.objectsWithEventsError],
-		([sentinel, hasMore, listError]) => {
-			loadMoreObserver?.disconnect();
-			loadMoreObserver = null;
-
-			if (!sentinel || !hasMore || listError) {
-				return;
-			}
-
-			loadMoreObserver = new IntersectionObserver(
-				(entries) => {
-					if (entries.some((entry) => entry.isIntersecting)) {
-						void loadNextObjectPage();
-					}
-				},
-				{ rootMargin: '960px 0px' }
-			);
-
-			loadMoreObserver.observe(sentinel);
-		}
-	);
-
-	watch(
-		[
-			() => loadedObjectRows.length,
-			() => hasMoreObjects,
-			() => loadingMoreObjects,
-			() => loadMoreSentinel,
-			() => data.objectsWithEventsError
-		],
-		() => {
-			if (shouldPrefetchNextPage()) {
-				void loadNextObjectPage();
-			}
-		}
-	);
-
-	// start creating timescale
-	const min = $derived(
-		loadedObjectRows
-			.map((row) =>
-				row.linkedEvents
-					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).beginOfTheBegin)
-					.filter(Boolean)
-			)
-			.flat()
-	);
-	const max = $derived(
-		loadedObjectRows
-			.map((row) =>
-				row.linkedEvents
-					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).endOfTheEnd)
-					.filter(Boolean)
-			)
-			.flat()
-	);
-	let pixelsPerYear = $state(4);
-	const extentMinMax = $derived(extent([...min, ...max]));
-	const maxRange = $derived(
-		(extentMinMax[1]?.getFullYear() - extentMinMax[0]?.getFullYear()) * pixelsPerYear
-	);
-	const xScale = $derived(scaleTime().domain(extentMinMax).range([0, maxRange]));
-
-	let heigth = $state(0);
-	let simple = $state(false);
-	let root = $state();
 </script>
 
 <svelte:head>
@@ -430,34 +229,27 @@
 			ownerFacetItems={data.ownerFacetItems}
 			eventTypeFacetCounts={data.eventTypeFacetCounts}
 			actorFacetItems={data.actorFacetItems}
-			selectedObjectIds={data.selectedObjectIds}
-			selectedOwnerIds={data.selectedOwnerIds}
-			selectedEventTypes={data.selectedEventTypes}
-			selectedEventDateFrom={data.selectedEventDateFrom}
-			selectedEventDateTo={data.selectedEventDateTo}
-			selectedActorIds={data.selectedActorIds}
-			selectedActorRoleFilters={data.selectedActorRoleFilters}
-			selectedSearchFields={data.selectedSearchFields}
-			selectedSearchTerms={data.selectedSearchTerms}
+			selectedObjectIds={params.objectId ?? []}
+			selectedOwnerIds={params.ownerId ?? []}
+			selectedEventTypes={params.eventType ?? []}
+			selectedEventDateFrom={params.eventDateFrom ?? ''}
+			selectedEventDateTo={params.eventDateTo ?? ''}
+			selectedActorIds={params.actorId ?? []}
+			selectedActorRoleFilters={params.actorRole ?? []}
+			selectedSearchFields={params.searchField ?? []}
+			selectedSearchTerms={params.searchTerm ?? []}
 			onFiltersChange={handleFiltersChange}
 		/>
 
-		<!-- {#if applyingFilters}
-			<section class="bg-white border rounded p-4 d-flex align-items-center justify-content-center">
-				<div class="d-inline-flex align-items-center gap-3 text-body-secondary">
-					<span class="spinner-border" aria-hidden="true"></span>
-					<div class="d-flex flex-column gap-1">
-						<span class="fw-semibold text-body-emphasis">Updating object list</span>
-						<span class="small">Fetching filtered results...</span>
-					</div>
-				</div>
-			</section> -->
 		{#if data.objectsWithEventsError}
 			<div class="alert alert-danger">{data.objectsWithEventsError}</div>
 		{:else if loadedObjectRows.length === 0}
 			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<Timeline objects={loadedObjectRows} totalCount={totalObjectCount || data.objectsWithEventsTotalCount} />
+			<Timeline
+				objects={loadedObjectRows}
+				totalCount={totalObjectCount || data.objectsWithEventsTotalCount}
+			/>
 			{#if loadMoreError}
 				<div
 					class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
@@ -473,19 +265,15 @@
 			{/if}
 
 			{#if hasMoreObjects}
-				<!-- <div
-					bind:this={loadMoreSentinel}
-					class="d-flex align-items-center justify-content-center py-3"
-				>
-					{#if loadingMoreObjects}
-						<div class="d-inline-flex align-items-center gap-2 small text-body-secondary">
-							<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-							<span>Loading more objects...</span>
-						</div>
-					{:else}
-						<div class="small text-body-secondary">Scroll to load more</div>
-					{/if}
-				</div> -->
+				<div class="d-flex align-items-center justify-content-center py-3">
+					<BaseButton
+						class="btn btn-outline-secondary btn-sm"
+						text={loadingMoreObjects ? 'Loading...' : 'Load more'}
+						icon={loadingMoreObjects ? 'arrow-repeat' : 'plus-lg'}
+						onClick={loadNextObjectPage}
+						disabled={loadingMoreObjects}
+					/>
+				</div>
 			{/if}
 		{/if}
 	{/if}

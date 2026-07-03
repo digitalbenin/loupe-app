@@ -3,44 +3,28 @@ import {
 	getProjectContextOptions,
 	getProjectFilterFacets
 } from '$lib/api/projects.js';
+import { readSspArrayParam } from '$lib/utils/url-params.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
-function normalizeQueryValues(values) {
-	return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
-}
-
-function normalizeOrderedQueryValues(values) {
-	return values.map((value) => String(value ?? '').trim());
-}
-
 export async function load({ params, url }) {
-	const selectedObjectIds = normalizeQueryValues(url.searchParams.getAll('objectId'));
-	const selectedOwnerIds = normalizeQueryValues(url.searchParams.getAll('ownerId'));
-	const selectedEventTypes = normalizeQueryValues(url.searchParams.getAll('eventType'));
-	const selectedEventDateFrom = String(url.searchParams.get('eventDateFrom') ?? '').trim();
-	const selectedEventDateTo = String(url.searchParams.get('eventDateTo') ?? '').trim();
-	const selectedActorIds = normalizeQueryValues(url.searchParams.getAll('actorId'));
-	const selectedActorRoleFilters = normalizeObjectEventActorRoleFilters(url.searchParams.getAll('actorRole'));
-	const selectedSearchFields = normalizeOrderedQueryValues(url.searchParams.getAll('searchField'));
-	const selectedSearchTerms = normalizeOrderedQueryValues(url.searchParams.getAll('searchTerm'));
+	const objectIds = readSspArrayParam(url.searchParams, 'objectId');
+	const ownerIds = readSspArrayParam(url.searchParams, 'ownerId');
+	const eventTypes = readSspArrayParam(url.searchParams, 'eventType');
+	const eventDateFrom = String(url.searchParams.get('eventDateFrom') ?? '').trim();
+	const eventDateTo = String(url.searchParams.get('eventDateTo') ?? '').trim();
+	const actorIds = readSspArrayParam(url.searchParams, 'actorId');
+	const actorRoles = normalizeObjectEventActorRoleFilters(readSspArrayParam(url.searchParams, 'actorRole'));
+	const searchFields = readSspArrayParam(url.searchParams, 'searchField');
+	const searchTerms = readSspArrayParam(url.searchParams, 'searchTerm');
 
 	const filterOptions = {
-		objectIds: selectedObjectIds,
-		ownerIds: selectedOwnerIds,
-		eventTypes: selectedEventTypes,
-		eventDateFrom: selectedEventDateFrom,
-		eventDateTo: selectedEventDateTo,
-		actorIds: selectedActorIds,
-		actorRoles: selectedActorRoleFilters,
-		searchFields: selectedSearchFields,
-		searchTerms: selectedSearchTerms
+		objectIds, ownerIds, eventTypes, eventDateFrom, eventDateTo,
+		actorIds, actorRoles, searchFields, searchTerms
 	};
 
 	const [filteredObjectsResult, facetsResult, contextOptionsResult] = await Promise.all([
 		getProjectObjectsWithEvents(params.projectId, filterOptions),
-		getProjectFilterFacets(params.projectId, {
-			...filterOptions
-		}),
+		getProjectFilterFacets(params.projectId, filterOptions),
 		getProjectContextOptions(params.projectId)
 	]);
 
@@ -63,14 +47,14 @@ export async function load({ params, url }) {
 		eventTypeFacetCounts: facetsResult.data?.eventTypeFacetCounts ?? {},
 		actorFacetItems: facetsResult.data?.actorFacetItems ?? [],
 		facetsError: facetsResult.error,
-		selectedObjectIds,
-		selectedOwnerIds,
-		selectedEventTypes,
-		selectedEventDateFrom,
-		selectedEventDateTo,
-		selectedActorIds,
-		selectedActorRoleFilters,
-		selectedSearchFields,
-		selectedSearchTerms
+		selectedObjectIds: objectIds,
+		selectedOwnerIds: ownerIds,
+		selectedEventTypes: eventTypes,
+		selectedEventDateFrom: eventDateFrom,
+		selectedEventDateTo: eventDateTo,
+		selectedActorIds: actorIds,
+		selectedActorRoleFilters: actorRoles,
+		selectedSearchFields: searchFields,
+		selectedSearchTerms: searchTerms
 	};
 }
