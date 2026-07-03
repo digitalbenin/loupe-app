@@ -1351,18 +1351,31 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 	}
 
 	// ---- 2. Owner facet ----
-	const ownerRows = await db
+	const hasEventOrActorFilters = eventTypeFilters.length > 0 || !!eventDateFrom || !!eventDateTo
+		|| actorIdFilters.length > 0 || actorRoleFilters.length > 0;
+
+	let ownerQuery = db
 		.select({
 			ownerId: objects.ownerId,
 			ownerName: actors.name,
 			count: countDistinct(objects.id)
 		})
 		.from(objects)
-		.leftJoin(actors, eq(actors.id, objects.ownerId))
-		.innerJoin(objectEvents, eq(objectEvents.objectId, objects.id))
-		.innerJoin(events, eq(events.id, objectEvents.eventId))
-		.where(and(...buildBaseConditions({ owner: true })))
-		.groupBy(objects.ownerId, actors.name);
+		.leftJoin(actors, eq(actors.id, objects.ownerId));
+
+	if (hasEventOrActorFilters) {
+		ownerQuery = ownerQuery
+			.innerJoin(objectEvents, eq(objectEvents.objectId, objects.id))
+			.innerJoin(events, eq(events.id, objectEvents.eventId))
+			.where(and(...buildBaseConditions({ owner: true })));
+	} else {
+		const ownerObjConds = [eq(objects.projectId, projectId)];
+		if (objectIdFilters.length > 0) ownerObjConds.push(inArray(objects.id, objectIdFilters));
+		if (ownerIdFilters.length > 0) ownerObjConds.push(inArray(objects.ownerId, ownerIdFilters));
+		ownerQuery = ownerQuery.where(and(...ownerObjConds));
+	}
+
+	const ownerRows = await ownerQuery.groupBy(objects.ownerId, actors.name);
 
 	const ownerFacetItems = ownerRows
 		.filter(row => row.ownerId)
