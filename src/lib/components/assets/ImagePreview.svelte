@@ -75,7 +75,9 @@
 	{/snippet}
 	{#snippet body()}
 		{#if viewerFailed}
-			<div class="w-100 h-100 d-flex align-items-center justify-content-center bg-black rounded overflow-auto">
+			<div
+				class="w-100 h-100 d-flex align-items-center justify-content-center bg-black rounded overflow-auto"
+			>
 				<img src={url} {alt} class="img-fluid" style="max-height: 100%;" />
 			</div>
 		{:else}

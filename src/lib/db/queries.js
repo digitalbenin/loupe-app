@@ -4,7 +4,7 @@ import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
 import { PROJECT_HOME_SEARCH_FIELD_DEFINITIONS } from '$lib/config/project-home-search-fields.js';
 import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
-import { parseEdtfValueToModel } from '$lib/utils/edtf.js';
+import { toEventDateFilterColumns } from '$lib/utils/edtf.js';
 import {
 	normalizeObjectEventActorRoleFilters,
 	parseObjectEventActorRoleFilter
@@ -464,6 +464,8 @@ function enrichRelationRow(row, maps) {
 		eventTitle: maps.events.get(row.eventId) ?? '',
 		eventType: eventRow?.type ?? null,
 		eventDateEdtf: eventRow?.dateEdtf ?? '',
+		eventDateFilterStart: eventRow?.dateFilterStart ?? null,
+		eventDateFilterEnd: eventRow?.dateFilterEnd ?? null,
 		eventLocationStart: eventRow?.locationStart ?? '',
 		eventLocationEnd: eventRow?.locationEnd ?? '',
 		eventDescription: eventRow?.description ?? '',
@@ -517,7 +519,7 @@ function compareObjectEventSortOrder(left, right) {
 	return String(left?.id ?? '').localeCompare(String(right?.id ?? ''));
 }
 
-async function getEnrichedObjectEventRows(projectId) {
+export async function getEnrichedObjectEventRows(projectId) {
 	const db = await getDb();
 	const [relationRows, objectRows, eventRows, actorRows, referenceRows] = await Promise.all([
 		db
@@ -542,6 +544,56 @@ async function getEnrichedObjectEventRows(projectId) {
 	};
 
 	return relationRows.map((row) => enrichRelationRow(row, maps));
+}
+
+// Fetches enriched rows plus entity options in one pass, so the route can share
+// the data between getProjectObjectsWithEventsPage, getProjectFilterFacets, and
+// getProjectContextOptions instead of fetching everything three times.
+export async function getProjectHomeData(projectId) {
+	const db = await getDb();
+	const [relationRows, objectRows, eventRows, actorRows, referenceRows] = await Promise.all([
+		db
+			.select()
+			.from(objectEvents)
+			.where(eq(objectEvents.projectId, projectId))
+			.orderBy(desc(objectEvents.updatedAt)),
+		listRecords('objects', projectId),
+		listRecords('events', projectId),
+		listRecords('actors', projectId),
+		listRecords('references', projectId)
+	]);
+
+	const maps = {
+		objects: buildLabelMap(objectRows, 'title'),
+		objectRows: buildRowMap(objectRows),
+		events: buildLabelMap(eventRows, 'title', () => 'untitled'),
+		eventRows: buildRowMap(eventRows),
+		actors: buildLabelMap(actorRows, 'name'),
+		references: buildLabelMap(referenceRows, 'title'),
+		referenceRows: buildRowMap(referenceRows)
+	};
+
+	const enrichedRows = relationRows.map((row) => enrichRelationRow(row, maps));
+
+	function toOptions(rows, field, emptyFallback = null) {
+		return rows.map((row) => {
+			const label = String(row[field] ?? '').trim();
+			return {
+				value: row.id,
+				label: label || (emptyFallback ?? row.id)
+			};
+		});
+	}
+
+	return {
+		enrichedRows,
+		entityOptions: {
+			objects: toOptions(objectRows, 'title'),
+			events: toOptions(eventRows, 'title', 'untitled'),
+			actors: toOptions(actorRows, 'name'),
+			references: toOptions(referenceRows, 'title')
+		}
+	};
 }
 
 export async function listRecords(entity, projectId, options = {}) {
@@ -614,17 +666,28 @@ export async function getRecordById(entity, id, projectId) {
 	return record ?? null;
 }
 
+// When writing an `events` row that includes an EDTF date, precompute
+// sortable/filterable ISO date bounds so filtering never has to re-parse the
+// EDTF string on read.
+function withEventDateFilterColumns(entity, values) {
+	if (entity !== 'events' || !values || !('dateEdtf' in values)) {
+		return values;
+	}
+
+	return { ...values, ...toEventDateFilterColumns(values.dateEdtf) };
+}
+
 export async function createRecord(entity, values) {
 	const db = await getDb();
 	const table = getTable(entity);
-	const [record] = await db.insert(table).values(values).returning();
+	const [record] = await db.insert(table).values(withEventDateFilterColumns(entity, values)).returning();
 	return record;
 }
 
 export async function createRecords(entity, values) {
 	const db = await getDb();
 	const table = getTable(entity);
-	return db.insert(table).values(values).returning();
+	return db.insert(table).values(values.map((entry) => withEventDateFilterColumns(entity, entry))).returning();
 }
 
 export async function getDashboardSummary(projectId) {
@@ -650,77 +713,18 @@ export async function getRecentItemsPerEntity(projectId, limit = 5) {
 	return Object.fromEntries(scopedEntities.map((entity, i) => [entity, results[i]]));
 }
 
-function isFourDigitYear(value) {
-	return /^\d{4}$/.test(String(value ?? ''));
-}
-
-function boundPartToNumber(part, fallback) {
-	if (!part || part === 'XX') {
-		return fallback;
-	}
-
-	const parsed = Number.parseInt(String(part), 10);
-	return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function createComparableDate(bound, edge) {
-	if (!bound || bound.kind !== 'known' || !isFourDigitYear(bound.year)) {
-		return null;
-	}
-
-	const year = Number.parseInt(bound.year, 10);
-	const isStart = edge === 'start';
-	const monthFallback = isStart ? 1 : 12;
-	const dayFallback = isStart ? 1 : 31;
-	const month = boundPartToNumber(bound.month, monthFallback);
-	const day = boundPartToNumber(bound.day, dayFallback);
-	const date = new Date(Date.UTC(year, Math.max(0, month - 1), day));
-
-	return Number.isFinite(date.getTime()) ? date : null;
-}
-
-function toEventDateBounds(eventDateEdtf) {
-	const parsed = parseEdtfValueToModel(eventDateEdtf);
-
-	if (!parsed?.supported) {
-		return { start: null, end: null };
-	}
-
-	if (parsed.kind === 'single') {
-		const singleBound = parsed.models?.single?.date;
-		return {
-			start: createComparableDate(singleBound, 'start'),
-			end: createComparableDate(singleBound, 'end')
-		};
-	}
-
-	const period = parsed.models?.period;
-	if (!period) {
-		return { start: null, end: null };
-	}
-
-	return {
-		start: createComparableDate(period.start, 'start'),
-		end: createComparableDate(period.end, 'end')
-	};
-}
-
-function toFilterDate(value, edge) {
+// Validates a plain YYYY-MM-DD filter value and returns it as-is, so it can be
+// compared lexicographically against the precomputed `date_filter_start` /
+// `date_filter_end` columns (also plain ISO date strings) without any Date
+// parsing on the hot path.
+function toFilterDate(value) {
 	const trimmed = String(value ?? '').trim();
 	if (!trimmed) {
 		return null;
 	}
 
 	const date = new Date(`${trimmed}T00:00:00Z`);
-	if (!Number.isFinite(date.getTime())) {
-		return null;
-	}
-
-	if (edge === 'end') {
-		date.setUTCHours(23, 59, 59, 999);
-	}
-
-	return date;
+	return Number.isFinite(date.getTime()) ? trimmed : null;
 }
 
 function normalizeStringArray(values) {
@@ -741,16 +745,17 @@ function eventMatchesFilters(relation, filters) {
 		return true;
 	}
 
-	const eventBounds = toEventDateBounds(relation.eventDateEdtf);
-	if (!eventBounds.start || !eventBounds.end) {
+	if (!relation.eventDateFilterStart || !relation.eventDateFilterEnd) {
 		return false;
 	}
 
-	if (filters.eventDateFrom && eventBounds.end < filters.eventDateFrom) {
+	// ISO (YYYY-MM-DD) date strings compare correctly with plain string
+	// comparison, so this avoids re-parsing the EDTF value on every check.
+	if (filters.eventDateFrom && relation.eventDateFilterEnd < filters.eventDateFrom) {
 		return false;
 	}
 
-	if (filters.eventDateTo && eventBounds.start > filters.eventDateTo) {
+	if (filters.eventDateTo && relation.eventDateFilterStart > filters.eventDateTo) {
 		return false;
 	}
 
@@ -865,12 +870,12 @@ async function buildProjectObjectsWithEvents(projectId, options = {}) {
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
-	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
-	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const eventDateFrom = toFilterDate(options.eventDateFrom);
+	const eventDateTo = toFilterDate(options.eventDateTo);
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 	const [objectRows, relationRows] = await Promise.all([
 		listRecords('objects', projectId),
-		getEnrichedObjectEventRows(projectId)
+		options.enrichedRows ?? getEnrichedObjectEventRows(projectId)
 	]);
 	const allObjectIds = new Set(objectRows.map((row) => row.id));
 	const relationsByObjectId = groupRelationsByObjectId(relationRows, allObjectIds);
@@ -967,12 +972,12 @@ export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	const eventTypeFilters = normalizeStringArray(options.eventTypes ?? options.eventType);
 	const actorIdFilters = normalizeStringArray(options.actorIds ?? options.actorId);
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles ?? options.actorRole);
-	const eventDateFrom = toFilterDate(options.eventDateFrom, 'start');
-	const eventDateTo = toFilterDate(options.eventDateTo, 'end');
+	const eventDateFrom = toFilterDate(options.eventDateFrom);
+	const eventDateTo = toFilterDate(options.eventDateTo);
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 	const [objectRows, relationRows, actorRows] = await Promise.all([
 		listRecords('objects', projectId),
-		getEnrichedObjectEventRows(projectId),
+		options.enrichedRows ?? getEnrichedObjectEventRows(projectId),
 		listRecords('actors', projectId)
 	]);
 	const allObjectIds = new Set(objectRows.map((row) => row.id));
@@ -1174,7 +1179,7 @@ export async function getEntityOptions(entity, projectId) {
 	}));
 }
 
-export async function getProjectContextOptions(projectId) {
+export async function getProjectContextOptions(projectId, options = {}) {
 	if (!projectId) {
 		return {
 			objects: [],
@@ -1184,7 +1189,7 @@ export async function getProjectContextOptions(projectId) {
 		};
 	}
 
-	const [objectOptions, eventOptions, actorOptions, referenceOptions] = await Promise.all([
+	const { objects: objectOptions, events: eventOptions, actors: actorOptions, references: referenceOptions } = options.entityOptions ?? await Promise.all([
 		getEntityOptions('objects', projectId),
 		getEntityOptions('events', projectId),
 		getEntityOptions('actors', projectId),
@@ -1276,7 +1281,11 @@ export async function searchProjectAssets(projectId) {
 export async function updateRecord(entity, id, values) {
 	const db = await getDb();
 	const table = getTable(entity);
-	const [record] = await db.update(table).set(values).where(eq(table.id, id)).returning();
+	const [record] = await db
+		.update(table)
+		.set(withEventDateFilterColumns(entity, values))
+		.where(eq(table.id, id))
+		.returning();
 	return record;
 }
 

@@ -558,3 +558,76 @@ export function formatEdtfIntervalForDisplay(value) {
 		return trimmed;
 	}
 }
+
+// --- Comparable date bounds -------------------------------------------------
+// Used to precompute sortable/filterable ISO date bounds for an EDTF value,
+// so SQL can filter on `date_filter_start` / `date_filter_end` directly
+// instead of parsing the EDTF string on every filter evaluation.
+
+function isFourDigitYear(value) {
+	return /^\d{4}$/.test(String(value ?? ''));
+}
+
+function boundPartToNumber(part, fallback) {
+	if (!part || part === 'XX') {
+		return fallback;
+	}
+
+	const parsed = Number.parseInt(String(part), 10);
+	return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export function createComparableDate(bound, edge) {
+	if (!bound || bound.kind !== 'known' || !isFourDigitYear(bound.year)) {
+		return null;
+	}
+
+	const year = Number.parseInt(bound.year, 10);
+	const isStart = edge === 'start';
+	const monthFallback = isStart ? 1 : 12;
+	const dayFallback = isStart ? 1 : 31;
+	const month = boundPartToNumber(bound.month, monthFallback);
+	const day = boundPartToNumber(bound.day, dayFallback);
+	const date = new Date(Date.UTC(year, Math.max(0, month - 1), day));
+
+	return Number.isFinite(date.getTime()) ? date : null;
+}
+
+export function toEventDateBounds(eventDateEdtf) {
+	const parsed = parseEdtfValueToModel(eventDateEdtf);
+
+	if (!parsed?.supported) {
+		return { start: null, end: null };
+	}
+
+	if (parsed.kind === 'single') {
+		const singleBound = parsed.models?.single?.date;
+		return {
+			start: createComparableDate(singleBound, 'start'),
+			end: createComparableDate(singleBound, 'end')
+		};
+	}
+
+	const period = parsed.models?.period;
+	if (!period) {
+		return { start: null, end: null };
+	}
+
+	return {
+		start: createComparableDate(period.start, 'start'),
+		end: createComparableDate(period.end, 'end')
+	};
+}
+
+// Returns ISO date strings (YYYY-MM-DD) suitable for storage in the
+// `date_filter_start` / `date_filter_end` text columns, or null if the
+// EDTF value has no resolvable year-based bound.
+export function toEventDateFilterColumns(eventDateEdtf) {
+	const bounds = toEventDateBounds(eventDateEdtf);
+
+	return {
+		dateFilterStart: bounds.start ? bounds.start.toISOString().slice(0, 10) : null,
+		dateFilterEnd: bounds.end ? bounds.end.toISOString().slice(0, 10) : null
+	};
+}
+

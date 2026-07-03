@@ -63,6 +63,6 @@ export function listEntityRecords(entity, projectId, options = {}) {
 	return wrapDbCall(async () => listRecords(entity, projectId, options));
 }
 
-export function getProjectContextOptions(projectId) {
-	return wrapDbCall(async () => getProjectContextOptionsQuery(projectId));
+export function getProjectContextOptions(projectId, options = {}) {
+	return wrapDbCall(async () => getProjectContextOptionsQuery(projectId, options));
 }

@@ -2,7 +2,11 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
+import { toEventDateFilterColumns } from '$lib/utils/edtf.js';
+
 import { schema } from './schema.js';
+
+const BACKFILL_BATCH_SIZE = 50;
 
 const DATABASE_URL = 'idb://db-provenance-tool';
 
@@ -39,6 +43,7 @@ CREATE INDEX IF NOT EXISTS objects_project_id_updated_at_idx ON objects (project
 CREATE INDEX IF NOT EXISTS events_project_id_title_idx ON events (project_id, title);
 CREATE INDEX IF NOT EXISTS events_project_id_type_idx ON events (project_id, type);
 CREATE INDEX IF NOT EXISTS events_project_id_updated_at_idx ON events (project_id, updated_at);
+CREATE INDEX IF NOT EXISTS events_project_id_date_filter_idx ON events (project_id, date_filter_start, date_filter_end);
 
 CREATE INDEX IF NOT EXISTS references_project_id_title_idx ON "references" (project_id, title);
 CREATE INDEX IF NOT EXISTS references_project_id_updated_at_idx ON "references" (project_id, updated_at);
@@ -330,6 +335,56 @@ async function createClient() {
 		await client.exec(`ALTER TABLE events ALTER COLUMN type SET NOT NULL;`);
 	} catch (e) {
 		// Ignore if the column is already not null
+	}
+
+	try {
+		await client.exec('ALTER TABLE events ADD COLUMN date_filter_start text;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		await client.exec('ALTER TABLE events ADD COLUMN date_filter_end text;');
+	} catch (e) {
+		// Ignore if column already exists
+	}
+
+	try {
+		const staleEventsResult = await client.query(`
+			SELECT id, date_edtf FROM events
+			WHERE date_edtf IS NOT NULL AND date_filter_start IS NULL;
+		`);
+
+		const staleRows = staleEventsResult.rows ?? [];
+
+		if (staleRows.length > 0) {
+			// Bulk-update in batches to avoid hundreds of individual round-trips.
+			// Construct a single UPDATE ... FROM (VALUES ...) for each batch.
+			for (let i = 0; i < staleRows.length; i += BACKFILL_BATCH_SIZE) {
+				const batch = staleRows.slice(i, i + BACKFILL_BATCH_SIZE);
+				const valueClauses = [];
+				const params = [];
+				let paramIndex = 1;
+
+				for (const row of batch) {
+					const { dateFilterStart, dateFilterEnd } = toEventDateFilterColumns(row.date_edtf);
+					valueClauses.push(`($${paramIndex}::uuid, $${paramIndex + 1}::text, $${paramIndex + 2}::text)`);
+					params.push(row.id, dateFilterStart, dateFilterEnd);
+					paramIndex += 3;
+				}
+
+				await client.query(`
+					UPDATE events AS e SET
+						date_filter_start = updates.date_filter_start,
+						date_filter_end = updates.date_filter_end
+					FROM (VALUES ${valueClauses.join(', ')})
+						AS updates(id, date_filter_start, date_filter_end)
+					WHERE e.id = updates.id;
+				`, params);
+			}
+		}
+	} catch (e) {
+		// Ignore if events table/columns are not ready yet
 	}
 
 	await client.exec(createIndexesSql);

@@ -1,8 +1,5 @@
-import {
-	getProjectContextOptions,
-	getProjectFilterFacets,
-	getProjectObjectsWithEventsPage
-} from '$lib/api/projects.js';
+import { getProjectContextOptions, getProjectFilterFacets, getProjectObjectsWithEventsPage } from '$lib/api/projects.js';
+import { getProjectHomeData } from '$lib/db/queries.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
 const PROJECT_HOME_PAGE_SIZE = 100;
@@ -25,6 +22,9 @@ export async function load({ params, url }) {
 	const selectedActorRoleFilters = normalizeObjectEventActorRoleFilters(url.searchParams.getAll('actorRole'));
 	const selectedSearchFields = normalizeOrderedQueryValues(url.searchParams.getAll('searchField'));
 	const selectedSearchTerms = normalizeOrderedQueryValues(url.searchParams.getAll('searchTerm'));
+
+	const { enrichedRows, entityOptions } = await getProjectHomeData(params.projectId);
+
 	const [objectsWithEventsResult, facetsResult, contextOptionsResult] = await Promise.all([
 		getProjectObjectsWithEventsPage(params.projectId, {
 			objectIds: selectedObjectIds,
@@ -36,6 +36,7 @@ export async function load({ params, url }) {
 			actorRoles: selectedActorRoleFilters,
 			searchFields: selectedSearchFields,
 			searchTerms: selectedSearchTerms,
+			enrichedRows,
 			page: 1,
 			pageSize: PROJECT_HOME_PAGE_SIZE
 		}),
@@ -48,9 +49,10 @@ export async function load({ params, url }) {
 			actorIds: selectedActorIds,
 			actorRoles: selectedActorRoleFilters,
 			searchFields: selectedSearchFields,
-			searchTerms: selectedSearchTerms
+			searchTerms: selectedSearchTerms,
+			enrichedRows
 		}),
-		getProjectContextOptions(params.projectId)
+		getProjectContextOptions(params.projectId, { entityOptions })
 	]);
 
 	return {

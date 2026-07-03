@@ -19,7 +19,9 @@ const INTERNAL_ID_EXPORT_FIELDS = new Set([
 ]);
 const INTERNAL_METADATA_EXPORT_FIELDS = new Set([
 	'createdAt',
-	'updatedAt'
+	'updatedAt',
+	'dateFilterStart',
+	'dateFilterEnd'
 ]);
 const CSV_TABLE_ENTITIES = ['objects', 'actors', 'events', 'references', 'object-events'];
 

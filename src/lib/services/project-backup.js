@@ -14,7 +14,7 @@ import {
 import { now } from '$lib/utils/payload.js';
 import { isRecord } from './assets.js';
 
-function sanitizeFileNameSegment(value) {
+export function sanitizeFileNameSegment(value) {
 	const normalized = String(value ?? '')
 		.trim()
 		.toLowerCase()

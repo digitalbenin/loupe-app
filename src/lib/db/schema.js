@@ -67,6 +67,8 @@ export const events = pgTable(
 		title: text('title').notNull(),
 		type: eventTypeEnum('type').notNull(),
 		dateEdtf: text('date_edtf'),
+		dateFilterStart: text('date_filter_start'),
+		dateFilterEnd: text('date_filter_end'),
 		locationStart: text('location_start'),
 		locationEnd: text('location_end'),
 		description: text('description'),
@@ -79,7 +81,12 @@ export const events = pgTable(
 	(table) => [
 		index('events_project_id_title_idx').on(table.projectId, table.title),
 		index('events_project_id_type_idx').on(table.projectId, table.type),
-		index('events_project_id_updated_at_idx').on(table.projectId, table.updatedAt)
+		index('events_project_id_updated_at_idx').on(table.projectId, table.updatedAt),
+		index('events_project_id_date_filter_idx').on(
+			table.projectId,
+			table.dateFilterStart,
+			table.dateFilterEnd
+		)
 	]
 );
 
