@@ -9,14 +9,14 @@
 	import { mapEDTF } from '$lib/utils/timeline.js';
 	import ProjectObjectEventsRow from '$lib/components/project-home/ProjectObjectEventsRow.svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
-	import { getProjectObjectsWithEventsPage } from '$lib/api/projects.js';
+	import { queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 	import TimelinexAxis from '$lib/components/project-home/TimelinexAxis.svelte';
 	import ProjectObjectEventsRowHeader from '$lib/components/project-home/ProjectObjectEventsRowHeader.svelte';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';
 	import { watch } from 'runed';
 
 	let { data } = $props();
-	const hasAnyObjects = $derived(data.objectOptions.length > 0);
+	const hasAnyObjects = $derived(data.totalObjectCountInProject > 0);
 	const pageSize = $derived(data.objectsPageSize ?? 100);
 	const initialObjectRows = $derived(
 		Array.isArray(data.objectsWithEvents) ? data.objectsWithEvents : []
@@ -457,7 +457,7 @@
 		{:else if loadedObjectRows.length === 0}
 			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<Timeline objects={loadedObjectRows} />
+			<Timeline objects={loadedObjectRows} totalCount={totalObjectCount || data.objectsWithEventsTotalCount} />
 			{#if loadMoreError}
 				<div
 					class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"

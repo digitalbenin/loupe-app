@@ -10,17 +10,18 @@
 
 <div class="position-sticky z-1" style="width:{MARGIN}px;left:{OBJECT_PREVIEW_WIDTH}px">
 	{#each events as event (event.id)}
+		{@const arrowState = timelineArrowsStore.items.get(event.id)}
 		<div
 			class="d-flex align-items-center flex-grow-0 flex-shrink-0 ps-1 my-1"
 			style="height: {EVENT_SPAN_HEIGHT}px;"
 		>
-			{#if !timelineArrowsStore.items.get(event.id).current && timelineArrowsStore.items.get(event.id).direction === 'left'}
+			{#if arrowState && !arrowState.current && arrowState.direction === 'left'}
 				<button
 					transition:fade
 					class="btn btn-sm btn-secondary w-100 h-100 p-0 m-0 d-flex align-items-center justify-content-center"
 					aria-label="scroll to event"
 					onclick={() =>
-						timelineStore.scrolltoElement(timelineArrowsStore.items.get(event.id).element)}
+						timelineStore.scrolltoElement(arrowState.element)}
 				>
 					<i class="bi bi-arrow-left-short"></i>
 				</button>
@@ -33,17 +34,18 @@
 
 <div class="position-sticky z-1" style="width:{MARGIN}px;right:0px">
 	{#each events as event (event.id)}
+		{@const arrowState = timelineArrowsStore.items.get(event.id)}
 		<div
 			class="d-flex align-items-center flex-grow-0 flex-shrink-0 pe-1 my-1"
 			style="height: {EVENT_SPAN_HEIGHT}px;"
 		>
-			{#if !timelineArrowsStore.items.get(event.id).current && timelineArrowsStore.items.get(event.id).direction === 'right'}
+			{#if arrowState && !arrowState.current && arrowState.direction === 'right'}
 				<button
 					transition:fade
 					class="btn btn-sm btn-secondary w-100 h-100 p-0 m-0 d-flex align-items-center justify-content-center"
 					aria-label="scroll to event"
 					onclick={() =>
-						timelineStore.scrolltoElement(timelineArrowsStore.items.get(event.id).element)}
+						timelineStore.scrolltoElement(arrowState.element)}
 				>
 					<i class="bi bi-arrow-right-short"></i>
 				</button>

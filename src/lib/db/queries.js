@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { ENTITY_CONFIG, getScopedEntities } from '$lib/config/entities.js';
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
@@ -966,6 +966,471 @@ export async function listProjectObjectsWithEventsPage(projectId, options = {}) 
 	};
 }
 
+// ---------------------------------------------------------------------------
+// New SQL-backed query functions (coexist alongside old JS-based ones)
+// ---------------------------------------------------------------------------
+
+// Build event-level filter conditions. Uses inArray for array params (so
+// PGlite receives proper IN ($1, $2) binding) and sql` for scalar/jsonb ops.
+// References tables by Drizzle column objects (e.g. ${events.type}) which
+// resolve to actual table names, not aliases — so they work in any context.
+function buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters) {
+	const conditions = [];
+
+	if (Array.isArray(eventTypeFilters) && eventTypeFilters.length > 0) {
+		conditions.push(inArray(events.type, eventTypeFilters));
+	}
+	if (eventDateFrom) {
+		conditions.push(sql`${events.dateFilterEnd} >= ${eventDateFrom}`);
+	}
+	if (eventDateTo) {
+		conditions.push(sql`${events.dateFilterStart} <= ${eventDateTo}`);
+	}
+	if (Array.isArray(actorIdFilters) && actorIdFilters.length > 0) {
+		// Use per-actor `?` conditions (jsonb ? text) instead of `?|` with
+		// text[] — the latter has binding issues with PGlite. Each UUID is
+		// bound as a separate `$n` parameter, which is fine since this array
+		// is always small (user-selected).
+		const perActorConditions = [];
+		for (const actorId of actorIdFilters) {
+			perActorConditions.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
+			perActorConditions.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
+			perActorConditions.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
+		}
+		conditions.push(sql`(${sql.join(perActorConditions, sql` OR `)})`);
+	}
+	if (Array.isArray(actorRoleFilters) && actorRoleFilters.length > 0) {
+		const roleConditions = [];
+		for (const filterValue of actorRoleFilters) {
+			const parsed = parseObjectEventActorRoleFilter(filterValue);
+			if (!parsed) continue;
+			const column = parsed.roleKey === 'source'
+				? objectEvents.sourceActorIds
+				: parsed.roleKey === 'target'
+					? objectEvents.targetActorIds
+					: objectEvents.intermediateActorIds;
+			roleConditions.push(sql`${column} ? ${parsed.actorId}`);
+		}
+		if (roleConditions.length > 0) {
+			conditions.push(sql`(${sql.join(roleConditions, sql` OR `)})`);
+		}
+	}
+
+	return conditions;
+}
+
+// Single-query paginated fetch using a Drizzle CTE for object-level pagination.
+// All structured filters applied via SQL (inArray for arrays, sql` for scalars).
+// Text search kept as JS post-filter on the reduced result set.
+export async function queryProjectObjectsWithEventsPage(projectId, options = {}) {
+	const objectIdFilters = normalizeStringArray(options.objectIds);
+	const ownerIdFilters = normalizeStringArray(options.ownerIds);
+	const eventTypeFilters = normalizeStringArray(options.eventTypes);
+	const actorIdFilters = normalizeStringArray(options.actorIds);
+	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles);
+	const eventDateFrom = toFilterDate(options.eventDateFrom);
+	const eventDateTo = toFilterDate(options.eventDateTo);
+	const searchRows = normalizeSearchRows(
+		options.searchFields ?? options.searchField,
+		options.searchTerms ?? options.searchTerm
+	);
+	const hasActiveTextSearch = searchRows.length > 0;
+
+	const pagination = normalizePaginationOptions(options);
+	const pageSize = pagination?.pageSize ?? 100;
+	const page = pagination?.page ?? 1;
+	const offset = pagination?.offset ?? 0;
+
+	const db = await getDb();
+
+	// ---- Object-level filter conditions ----
+	const objConds = [eq(objects.projectId, projectId)];
+	if (objectIdFilters.length > 0) objConds.push(inArray(objects.id, objectIdFilters));
+	if (ownerIdFilters.length > 0) objConds.push(inArray(objects.ownerId, ownerIdFilters));
+
+	// ---- Event-level filter conditions ----
+	const eventConds = buildEventFilterConditions(
+		eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters
+	);
+	const hasEventFilters = eventConds.length > 0;
+
+	// ---- CTE: paginated matching objects ----
+	const cteConds = [...objConds];
+	if (hasEventFilters) {
+		cteConds.push(sql`EXISTS (
+			SELECT 1
+			FROM ${objectEvents}
+			INNER JOIN ${events} ON ${events.id} = ${objectEvents.eventId}
+			WHERE ${objectEvents.objectId} = ${objects.id}
+				AND ${objectEvents.projectId} = ${projectId}
+				AND ${and(...eventConds)}
+		)`);
+	}
+
+	const matchingObjectsCte = db.$with('matching_objects').as(
+		db.select()
+			.from(objects)
+			.where(and(...cteConds))
+			.orderBy(asc(objects.title), asc(objects.id))
+			.limit(pageSize + 1)
+			.offset(offset)
+	);
+
+	// ---- Main query: CTE rows JOINed with object_events + events ----
+	const rows = await db.with(matchingObjectsCte)
+		.select({
+			objId: matchingObjectsCte.id,
+			objTitle: matchingObjectsCte.title,
+			objInventoryNumber: matchingObjectsCte.inventoryNumber,
+			objOwnerId: matchingObjectsCte.ownerId,
+			objMedia: matchingObjectsCte.media,
+			objMetadata: matchingObjectsCte.metadata,
+			objLink: matchingObjectsCte.link,
+			objImportMedia: matchingObjectsCte.importMedia,
+			objCreatedAt: matchingObjectsCte.createdAt,
+			objUpdatedAt: matchingObjectsCte.updatedAt,
+			oeId: objectEvents.id,
+			oeEventId: objectEvents.eventId,
+			oeObjectId: objectEvents.objectId,
+			oeSortOrder: objectEvents.sortOrder,
+			oeNotes: objectEvents.notes,
+			oeSourceActorIds: objectEvents.sourceActorIds,
+			oeTargetActorIds: objectEvents.targetActorIds,
+			oeIntermediateActorIds: objectEvents.intermediateActorIds,
+			oeReferenceIds: objectEvents.referenceIds,
+			oeCreatedAt: objectEvents.createdAt,
+			oeUpdatedAt: objectEvents.updatedAt,
+			eventTitle: events.title,
+			eventType: events.type,
+			eventDateEdtf: events.dateEdtf,
+			eventDateFilterStart: events.dateFilterStart,
+			eventDateFilterEnd: events.dateFilterEnd,
+			eventLocationStart: events.locationStart,
+			eventLocationEnd: events.locationEnd,
+			eventDescription: events.description,
+			eventNotes: events.notes,
+			eventPrice: events.price,
+			eventCurrency: events.currency
+		})
+		.from(matchingObjectsCte)
+		.innerJoin(objectEvents, eq(objectEvents.objectId, matchingObjectsCte.id))
+		.innerJoin(events, eq(events.id, objectEvents.eventId))
+		.where(and(
+			eq(objectEvents.projectId, projectId),
+			eq(events.projectId, projectId),
+			...eventConds
+		))
+		.orderBy(asc(matchingObjectsCte.title), asc(objectEvents.sortOrder));
+
+	// ---- Count query (lightweight, no CTE needed) ----
+	const countConds = [...objConds];
+	if (hasEventFilters) {
+		countConds.push(sql`EXISTS (
+			SELECT 1
+			FROM ${objectEvents}
+			INNER JOIN ${events} ON ${events.id} = ${objectEvents.eventId}
+			WHERE ${objectEvents.objectId} = ${objects.id}
+				AND ${objectEvents.projectId} = ${projectId}
+				AND ${and(...eventConds)}
+		)`);
+	}
+	const [countResult] = await db
+		.select({ count: countDistinct(objects.id) })
+		.from(objects)
+		.where(and(...countConds));
+	const totalCount = Number(countResult?.count ?? 0);
+
+	// ---- Enrich: group linked events by object, resolve actor/reference names ----
+	const objectRowMap = new Map();
+	const linkedEventsByObjectId = new Map();
+
+	for (const row of rows) {
+		const id = row.objId;
+		if (!objectRowMap.has(id)) {
+			objectRowMap.set(id, {
+				id,
+				title: row.objTitle,
+				inventoryNumber: row.objInventoryNumber,
+				ownerId: row.objOwnerId,
+				media: row.objMedia ?? [],
+				metadata: row.objMetadata,
+				link: row.objLink,
+				importMedia: row.objImportMedia ?? [],
+				createdAt: row.objCreatedAt,
+				updatedAt: row.objUpdatedAt,
+				linkedEvents: []
+			});
+			linkedEventsByObjectId.set(id, []);
+		}
+
+		linkedEventsByObjectId.get(id).push({
+			id: row.oeId,
+			eventId: row.oeEventId,
+			objectId: row.oeObjectId,
+			eventTitle: row.eventTitle ?? '',
+			eventType: row.eventType ?? null,
+			eventDateEdtf: row.eventDateEdtf ?? '',
+			eventDateFilterStart: row.eventDateFilterStart ?? null,
+			eventDateFilterEnd: row.eventDateFilterEnd ?? null,
+			eventLocationStart: row.eventLocationStart ?? '',
+			eventLocationEnd: row.eventLocationEnd ?? '',
+			eventDescription: row.eventDescription ?? '',
+			eventNotes: row.eventNotes ?? '',
+			eventPrice: row.eventPrice ?? '',
+			eventCurrency: row.eventCurrency ?? '',
+			sortOrder: Number.isFinite(Number(row.oeSortOrder)) ? Number(row.oeSortOrder) : 0,
+			notes: row.oeNotes ?? '',
+			createdAt: row.oeCreatedAt ?? '',
+			updatedAt: row.oeUpdatedAt ?? '',
+			sourceActorIds: normalizeIdList(row.oeSourceActorIds),
+			targetActorIds: normalizeIdList(row.oeTargetActorIds),
+			intermediateActorIds: normalizeIdList(row.oeIntermediateActorIds),
+			referenceIds: normalizeIdList(row.oeReferenceIds)
+		});
+	}
+
+	// Actor name enrichment (single project-wide query)
+	const actorRows = await db
+		.select({ id: actors.id, name: actors.name })
+		.from(actors)
+		.where(eq(actors.projectId, projectId));
+	const actorNameMap = new Map(actorRows.map(a => [a.id, a.name]));
+
+	// Reference enrichment (single project-wide query)
+	const refRows = await db
+		.select({ id: references.id, title: references.title, media: references.media })
+		.from(references)
+		.where(eq(references.projectId, projectId));
+	const refTitleMap = new Map(refRows.map(r => [r.id, r.title]));
+	const refMediaMap = new Map(refRows.map(r => [r.id, r.media]));
+
+	// Build final objects with enriched linked events
+	const resultObjects = [];
+	for (const [id, obj] of objectRowMap) {
+		const linkedEvents = linkedEventsByObjectId.get(id) ?? [];
+
+		for (const ev of linkedEvents) {
+			const actorGroups = OBJECT_EVENT_ACTOR_ROLES.map(role => {
+				const ids = ev[role.idsField] ?? [];
+				return {
+					key: role.key,
+					label: role.label,
+					idsField: role.idsField,
+					actorsField: role.actorsField,
+					actorIds: ids,
+					actors: ids.map(aid => ({ id: aid, name: actorNameMap.get(aid) ?? aid }))
+				};
+			});
+			const combinedActors = buildCombinedActors(actorGroups);
+
+			ev.actorGroups = actorGroups;
+			ev.actorIds = combinedActors.map(a => a.id);
+			ev.actors = combinedActors;
+			ev.sourceActors = actorGroups.find(g => g.key === 'source')?.actors ?? [];
+			ev.targetActors = actorGroups.find(g => g.key === 'target')?.actors ?? [];
+			ev.intermediateActors = actorGroups.find(g => g.key === 'intermediate')?.actors ?? [];
+			ev.object = { id, title: obj.title, media: obj.media };
+			ev.objects = [{ id, title: obj.title, media: obj.media }];
+			ev.references = (ev.referenceIds ?? []).map(rid => ({
+				id: rid,
+				title: refTitleMap.get(rid) ?? rid,
+				media: refMediaMap.get(rid) ?? []
+			}));
+		}
+
+		linkedEvents.sort(compareObjectEventSortOrder);
+
+		resultObjects.push({
+			...obj,
+			linkedEvents
+		});
+	}
+
+	// Apply text search post-filter
+	if (hasActiveTextSearch) {
+		return {
+			items: resultObjects.filter(obj => objectMatchesSearchRows(obj, obj.linkedEvents, searchRows)),
+			totalCount,
+			page,
+			pageSize,
+			hasMore: rows.length > pageSize
+		};
+	}
+
+	return {
+		items: resultObjects,
+		totalCount,
+		page,
+		pageSize,
+		hasMore: rows.length > pageSize
+	};
+}
+
+// Facet computation using SQL GROUP BY for event type and owner,
+// JS aggregation for actor facet.
+export async function queryProjectObjectFilterFacets(projectId, options = {}) {
+	const objectIdFilters = normalizeStringArray(options.objectIds);
+	const ownerIdFilters = normalizeStringArray(options.ownerIds);
+	const eventTypeFilters = normalizeStringArray(options.eventTypes);
+	const actorIdFilters = normalizeStringArray(options.actorIds);
+	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles);
+	const eventDateFrom = toFilterDate(options.eventDateFrom);
+	const eventDateTo = toFilterDate(options.eventDateTo);
+	const searchRows = normalizeSearchRows(
+		options.searchFields ?? options.searchField,
+		options.searchTerms ?? options.searchTerm
+	);
+
+	const db = await getDb();
+
+	// ---- Shared base condition builder (excludes each facet's own dimension) ----
+	function buildBaseConditions(exclude = {}) {
+		const conditions = [eq(objectEvents.projectId, projectId)];
+
+		if (objectIdFilters.length > 0) {
+			conditions.push(inArray(objects.id, objectIdFilters));
+		}
+		if (ownerIdFilters.length > 0 && !exclude.owner) {
+			conditions.push(inArray(objects.ownerId, ownerIdFilters));
+		}
+		if (eventTypeFilters.length > 0 && !exclude.eventType) {
+			conditions.push(inArray(events.type, eventTypeFilters));
+		}
+		if (eventDateFrom) {
+			conditions.push(sql`${events.dateFilterEnd} >= ${eventDateFrom}`);
+		}
+		if (eventDateTo) {
+			conditions.push(sql`${events.dateFilterStart} <= ${eventDateTo}`);
+		}
+		if (actorIdFilters.length > 0 && !exclude.actor) {
+			const perActorConditions = [];
+			for (const actorId of actorIdFilters) {
+				perActorConditions.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
+				perActorConditions.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
+				perActorConditions.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
+			}
+			conditions.push(sql`(${sql.join(perActorConditions, sql` OR `)})`);
+		}
+		if (actorRoleFilters.length > 0 && !exclude.actor) {
+			const roleConds = [];
+			for (const filterValue of actorRoleFilters) {
+				const parsed = parseObjectEventActorRoleFilter(filterValue);
+				if (!parsed) continue;
+				const column = parsed.roleKey === 'source'
+					? objectEvents.sourceActorIds
+					: parsed.roleKey === 'target'
+						? objectEvents.targetActorIds
+						: objectEvents.intermediateActorIds;
+				roleConds.push(sql`${column} ? ${parsed.actorId}`);
+			}
+			if (roleConds.length > 0) {
+				conditions.push(sql`(${sql.join(roleConds, sql` OR `)})`);
+			}
+		}
+
+		return conditions;
+	}
+
+	// ---- 1. Event type facet ----
+	const eventTypeRows = await db
+		.select({
+			type: events.type,
+			count: countDistinct(objects.id)
+		})
+		.from(objects)
+		.innerJoin(objectEvents, eq(objectEvents.objectId, objects.id))
+		.innerJoin(events, eq(events.id, objectEvents.eventId))
+		.where(and(...buildBaseConditions({ eventType: true })))
+		.groupBy(events.type);
+
+	const eventTypeFacetCounts = Object.fromEntries(
+		EVENT_TYPE_VALUES.map(t => [t, 0])
+	);
+	for (const row of eventTypeRows) {
+		eventTypeFacetCounts[row.type] = Number(row.count);
+	}
+
+	// ---- 2. Owner facet ----
+	const ownerRows = await db
+		.select({
+			ownerId: objects.ownerId,
+			ownerName: actors.name,
+			count: countDistinct(objects.id)
+		})
+		.from(objects)
+		.leftJoin(actors, eq(actors.id, objects.ownerId))
+		.innerJoin(objectEvents, eq(objectEvents.objectId, objects.id))
+		.innerJoin(events, eq(events.id, objectEvents.eventId))
+		.where(and(...buildBaseConditions({ owner: true })))
+		.groupBy(objects.ownerId, actors.name);
+
+	const ownerFacetItems = ownerRows
+		.filter(row => row.ownerId)
+		.map(row => ({
+			id: row.ownerId,
+			name: row.ownerName ?? row.ownerId,
+			totalCount: Number(row.count)
+		}))
+		.sort((a, b) => b.totalCount !== a.totalCount ? b.totalCount - a.totalCount : String(a.name).localeCompare(String(b.name)));
+
+	// ---- 3. Actor facet ----
+	const actorRows = await db
+		.select({
+			objectId: objectEvents.objectId,
+			sourceActorIds: objectEvents.sourceActorIds,
+			targetActorIds: objectEvents.targetActorIds,
+			intermediateActorIds: objectEvents.intermediateActorIds
+		})
+		.from(objectEvents)
+		.innerJoin(objects, eq(objects.id, objectEvents.objectId))
+		.innerJoin(events, eq(events.id, objectEvents.eventId))
+		.where(and(...buildBaseConditions({ actor: true })));
+
+	const actorNameRows = await db
+		.select({ id: actors.id, name: actors.name })
+		.from(actors)
+		.where(eq(actors.projectId, projectId));
+	const actorNameMap = new Map(actorNameRows.map(a => [a.id, a.name]));
+
+	const actorFacetMap = new Map();
+	for (const row of actorRows) {
+		for (const role of OBJECT_EVENT_ACTOR_ROLES) {
+			for (const actorId of normalizeIdList(row[role.idsField])) {
+				if (!actorFacetMap.has(actorId)) {
+					actorFacetMap.set(actorId, {
+						id: actorId,
+						name: actorNameMap.get(actorId) ?? actorId,
+						totalCount: 0,
+						roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map(r => [r.key, 0])),
+						_objectRoles: new Set()
+					});
+				}
+				actorFacetMap.get(actorId)._objectRoles.add(`${row.objectId}:${role.key}`);
+			}
+		}
+	}
+
+	for (const entry of actorFacetMap.values()) {
+		const byRole = new Map();
+		for (const key of entry._objectRoles) {
+			const [oid, roleKey] = key.split(':');
+			if (!byRole.has(roleKey)) byRole.set(roleKey, new Set());
+			byRole.get(roleKey).add(oid);
+		}
+		const all = new Set();
+		for (const s of byRole.values()) for (const oid of s) all.add(oid);
+		entry.totalCount = all.size;
+		for (const [rk, s] of byRole) entry.roleCounts[rk] = s.size;
+		delete entry._objectRoles;
+	}
+
+	const actorFacetItems = Array.from(actorFacetMap.values())
+		.filter(e => e.totalCount > 0)
+		.sort((a, b) => b.totalCount !== a.totalCount ? b.totalCount - a.totalCount : String(a.name).localeCompare(String(b.name)));
+
+	return { ownerFacetItems, eventTypeFacetCounts, actorFacetItems };
+}
+
 export async function getProjectObjectFilterFacets(projectId, options = {}) {
 	const objectIdFilters = normalizeStringArray(options.objectIds ?? options.objectId);
 	const ownerIdFilters = normalizeStringArray(options.ownerIds ?? options.ownerId);
@@ -1169,8 +1634,38 @@ export async function getProjectById(id) {
 	return getRecordById('projects', id);
 }
 
-export async function getEntityOptions(entity, projectId) {
-	const rows = await listRecords(entity, projectId);
+export async function getEntityOptions(entity, projectId, options = {}) {
+	const db = await getDb();
+	const table = getTable(entity);
+	const conditions = [];
+
+	if (ENTITY_CONFIG[entity]?.projectScoped) {
+		conditions.push(eq(table.projectId, projectId));
+	}
+
+	// When object filters are active, scope object options to matching objects
+	if (entity === 'objects' && options.objectFilters) {
+		const { objectIdFilters, ownerIdFilters, eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters } = options.objectFilters;
+
+		if (objectIdFilters.length > 0) conditions.push(inArray(objects.id, objectIdFilters));
+		if (ownerIdFilters.length > 0) conditions.push(inArray(objects.ownerId, ownerIdFilters));
+
+		const eventConds = buildEventFilterConditions(
+			eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters
+		);
+		if (eventConds.length > 0) {
+			conditions.push(sql`EXISTS (
+				SELECT 1
+				FROM ${objectEvents}
+				INNER JOIN ${events} ON ${events.id} = ${objectEvents.eventId}
+				WHERE ${objectEvents.objectId} = ${objects.id}
+					AND ${objectEvents.projectId} = ${projectId}
+					AND ${and(...eventConds)}
+			)`);
+		}
+	}
+
+	const rows = await db.select().from(table).where(and(...conditions));
 	const labelField = ENTITY_CONFIG[entity].titleField;
 
 	return rows.map((row) => ({
@@ -1189,8 +1684,17 @@ export async function getProjectContextOptions(projectId, options = {}) {
 		};
 	}
 
-	const { objects: objectOptions, events: eventOptions, actors: actorOptions, references: referenceOptions } = options.entityOptions ?? await Promise.all([
-		getEntityOptions('objects', projectId),
+	if (options.entityOptions) {
+		return {
+			objects: options.entityOptions.objects ?? [],
+			events: options.entityOptions.events ?? [],
+			actors: options.entityOptions.actors ?? [],
+			references: options.entityOptions.references ?? []
+		};
+	}
+
+	const [objectOptions, eventOptions, actorOptions, referenceOptions] = await Promise.all([
+		getEntityOptions('objects', projectId, { objectFilters: options.objectFilters }),
 		getEntityOptions('events', projectId),
 		getEntityOptions('actors', projectId),
 		getEntityOptions('references', projectId)

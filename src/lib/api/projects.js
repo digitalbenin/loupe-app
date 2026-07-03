@@ -8,6 +8,8 @@ import {
 	listProjectObjectsWithEvents,
 	listProjectObjectsWithEventsPage,
 	getProjectObjectFilterFacets,
+	queryProjectObjectsWithEventsPage as queryProjectObjectsWithEventsPageQuery,
+	queryProjectObjectFilterFacets as queryProjectObjectFilterFacetsQuery,
 	getProjectContextOptions as getProjectContextOptionsQuery,
 	listRecords,
 	updateRecord
@@ -57,6 +59,14 @@ export function getProjectObjectsWithEventsPage(projectId, options = {}) {
 
 export function getProjectFilterFacets(projectId, options = {}) {
 	return wrapDbCall(async () => getProjectObjectFilterFacets(projectId, options));
+}
+
+export function queryProjectObjectsWithEventsPage(projectId, options = {}) {
+	return wrapDbCall(async () => queryProjectObjectsWithEventsPageQuery(projectId, options));
+}
+
+export function queryProjectFilterFacets(projectId, options = {}) {
+	return wrapDbCall(async () => queryProjectObjectFilterFacetsQuery(projectId, options));
 }
 
 export function listEntityRecords(entity, projectId, options = {}) {

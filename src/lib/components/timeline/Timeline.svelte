@@ -11,13 +11,13 @@
 	import TimelineDialog from './TimelineDialog.svelte';
 	import TimelineObjectDialog from './TimelineObjectDialog.svelte';
 
-	const { objects } = $props();
+	const { objects, totalCount } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
 </script>
 
 <div class="position-relative">
 	<div class="d-flex align-items-center justify-content-between mb-2">
-		<div>{timeLineStore.data.length} objects</div>
+		<div>{totalCount ?? timeLineStore.data.length} objects</div>
 		<div class="d-flex align-items-center gap-4">
 			<div class="d-flex align-items-center gap-2">
 				<input type="checkbox" class="form-check-input" bind:checked={timeLineStore.simpleView} />

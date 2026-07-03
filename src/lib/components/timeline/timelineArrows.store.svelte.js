@@ -9,32 +9,34 @@ export function createTimelineArrowsStoreContext(params) {
 	const map = new SvelteMap();
 	let data = $state(params.data?.() || []);
 
-	data.forEach((item) => {
-		const reactiveValue = $state({ current: false, direction: null, element: null });
-		map.set(item.id, reactiveValue);
-	});
+	function populateMap(items) {
+		const newIds = new Set(items.map((item) => item.id));
+
+		for (const [key] of map) {
+			if (!newIds.has(key)) {
+				map.delete(key);
+			}
+		}
+
+		for (const item of items) {
+			if (!map.has(item.id)) {
+				const reactiveValue = $state({ current: false, direction: null, element: null });
+				map.set(item.id, reactiveValue);
+			}
+		}
+	}
+
+	populateMap(data);
 
 	watch(() => params.data?.() ?? [], (newData) => {
 		data = newData;
+		populateMap(newData);
 	});
 
 	const context = {
 		set data(newData) {
 			data = newData;
-			const newIds = new Set(data.map((item) => item.id));
-
-			for (const [key] of map) {
-				if (!newIds.has(key)) {
-					map.delete(key);
-				}
-			}
-
-			data.forEach((item) => {
-				if (!map.has(item.id)) {
-					const reactiveValue = $state({ current: false, direction: null, element: null });
-					map.set(item.id, reactiveValue);
-				}
-			});
+			populateMap(newData);
 		},
 		get items() {
 			return map;
