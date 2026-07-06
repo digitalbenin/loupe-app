@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 
-import { getProject, getProjectObjectsWithEvents, listEntityRecords } from '$lib/api/projects.js';
+import { getProject, queryProjectObjectsWithEvents, listEntityRecords } from '$lib/api/projects.js';
 import { listAllObjectEventRecords } from '$lib/api/object-events.js';
 
 const MULTI_VALUE_SEPARATOR = '|';
@@ -418,7 +418,7 @@ async function loadProjectExportRows(projectId, filters = {}) {
 			listEntityRecords('actors', projectId),
 			listEntityRecords('events', projectId),
 			listEntityRecords('references', projectId),
-			getProjectObjectsWithEvents(projectId, normalizedFilters)
+			queryProjectObjectsWithEvents(projectId, normalizedFilters)
 		]);
 
 		const projectRow = projectResult.data;

@@ -5,9 +5,7 @@ import {
 	getProjectById,
 	getRecentItemsPerEntity,
 	getRelatedRecords,
-	listProjectObjectsWithEvents,
-	listProjectObjectsWithEventsPage,
-	getProjectObjectFilterFacets,
+	queryProjectObjectsWithEvents as queryProjectObjectsWithEventsQuery,
 	queryProjectObjectsWithEventsPage as queryProjectObjectsWithEventsPageQuery,
 	queryProjectObjectFilterFacets as queryProjectObjectFilterFacetsQuery,
 	getProjectContextOptions as getProjectContextOptionsQuery,
@@ -49,16 +47,8 @@ export function getProjectRecentItems(projectId, limit = 5) {
 	return wrapDbCall(async () => getRecentItemsPerEntity(projectId, limit));
 }
 
-export function getProjectObjectsWithEvents(projectId, options = {}) {
-	return wrapDbCall(async () => listProjectObjectsWithEvents(projectId, options));
-}
-
-export function getProjectObjectsWithEventsPage(projectId, options = {}) {
-	return wrapDbCall(async () => listProjectObjectsWithEventsPage(projectId, options));
-}
-
-export function getProjectFilterFacets(projectId, options = {}) {
-	return wrapDbCall(async () => getProjectObjectFilterFacets(projectId, options));
+export function queryProjectObjectsWithEvents(projectId, options = {}) {
+	return wrapDbCall(async () => queryProjectObjectsWithEventsQuery(projectId, options));
 }
 
 export function queryProjectObjectsWithEventsPage(projectId, options = {}) {

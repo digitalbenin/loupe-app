@@ -1,7 +1,7 @@
 import {
-	getProjectObjectsWithEvents,
+	queryProjectObjectsWithEvents,
 	getProjectContextOptions,
-	getProjectFilterFacets
+	queryProjectFilterFacets
 } from '$lib/api/projects.js';
 import { readSspArrayParam } from '$lib/utils/url-params.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
@@ -23,8 +23,8 @@ export async function load({ params, url }) {
 	};
 
 	const [filteredObjectsResult, facetsResult, contextOptionsResult] = await Promise.all([
-		getProjectObjectsWithEvents(params.projectId, filterOptions),
-		getProjectFilterFacets(params.projectId, filterOptions),
+		queryProjectObjectsWithEvents(params.projectId, filterOptions),
+		queryProjectFilterFacets(params.projectId, filterOptions),
 		getProjectContextOptions(params.projectId)
 	]);
 

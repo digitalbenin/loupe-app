@@ -1,5 +1,6 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { watch } from 'runed';
 	import { EVENT_TYPE_SELECT_ITEMS } from '$lib/config/event-types.js';
 	import {
 		normalizeObjectEventActorRoleFilters,
@@ -42,12 +43,33 @@
 			return right.count - left.count;
 		}
 
-		return String(left.label ?? left.value ?? '').localeCompare(String(right.label ?? right.value ?? ''));
+		return String(left.label ?? left.value ?? '').localeCompare(
+			String(right.label ?? right.value ?? '')
+		);
 	}
 
-	function getSelectedOptionRows(options, selectedValues) {
+	// Single generic label cache for ALL filter types. When cross-filters (date,
+	// event type, text search, actor) exclude an option from facet results, the
+	// cached label keeps the filter chip visible with a proper title. Populated
+	// from every option/actor source below.
+	let labelCache = $state({});
+
+	function getSelectedOptionRows(options, selectedValues, labelCache) {
 		const selectedValueSet = new Set(selectedValues);
-		return options.filter((option) => selectedValueSet.has(option.value));
+		const matched = options.filter((option) => selectedValueSet.has(option.value));
+
+		// Append any selected values that disappeared due to cross-filters,
+		// using the cached label so the chip still shows the object title.
+		if (labelCache) {
+			const foundValues = new Set(matched.map((m) => m.value));
+			for (const value of selectedValues) {
+				if (!foundValues.has(value) && labelCache[value]) {
+					matched.push({ value, label: labelCache[value] });
+				}
+			}
+		}
+
+		return matched;
 	}
 
 	const normalizedSelectedObjectIds = $derived(normalizeArrayValues(selectedObjectIds));
@@ -76,6 +98,19 @@
 			.filter((option) => option.value && option.label)
 	);
 
+	// Populate the generic label cache whenever any options arrive, so filter
+	// chips stay visible even when cross-filters exclude them from facet results.
+	watch(
+		() => [normalizedObjectOptions, ownerOptions, actorFacetItems],
+		([objects, owners, actors]) => {
+			for (const opt of objects) labelCache[opt.value] = opt.label;
+			for (const opt of owners) labelCache[opt.value] = opt.label;
+			for (const actor of actors) {
+				if (actor.name) labelCache[actor.id] = actor.name;
+			}
+		}
+	);
+
 	const ownerOptions = $derived(
 		ownerFacetItems
 			.map((ownerFacet) => ({
@@ -85,7 +120,9 @@
 			}))
 			.sort(compareFacetRows)
 	);
-	const selectedObjectRows = $derived(getSelectedOptionRows(normalizedObjectOptions, normalizedSelectedObjectIds));
+	const selectedObjectRows = $derived(
+		getSelectedOptionRows(normalizedObjectOptions, normalizedSelectedObjectIds, labelCache)
+	);
 
 	const eventTypeOptions = $derived.by(() => {
 		const labelByValue = new Map(
@@ -105,25 +142,30 @@
 
 		return [
 			...countedOptions,
-			...EVENT_TYPE_SELECT_ITEMS
-				.filter((eventType) => !existingValues.has(eventType.value))
-				.map((eventType) => ({
+			...EVENT_TYPE_SELECT_ITEMS.filter((eventType) => !existingValues.has(eventType.value)).map(
+				(eventType) => ({
 					value: eventType.value,
 					label: eventType.label,
 					count: 0
-				}))
+				})
+			)
 		];
 	});
 
-	const actorFacetById = $derived(new Map(actorFacetItems.map((actorFacet) => [actorFacet.id, actorFacet])));
-	const selectedOwnerRows = $derived(getSelectedOptionRows(ownerOptions, normalizedSelectedOwnerIds));
+	const actorFacetById = $derived(
+		new Map(actorFacetItems.map((actorFacet) => [actorFacet.id, actorFacet]))
+	);
+	const selectedOwnerRows = $derived(
+		getSelectedOptionRows(ownerOptions, normalizedSelectedOwnerIds, labelCache)
+	);
 	const selectedEventTypeRows = $derived(
 		getSelectedOptionRows(eventTypeOptions, normalizedSelectedEventTypes)
 	);
 	const selectedActorFilterRows = $derived.by(() => {
 		const rows = normalizedSelectedActorIds.map((actorId) => {
 			const actorFacet = actorFacetById.get(actorId);
-			const actorName = String(actorFacet?.name ?? actorId).trim() || actorId;
+			const actorName =
+				String(actorFacet?.name ?? labelCache[actorId] ?? actorId).trim() || actorId;
 			const totalCount = Number(actorFacet?.totalCount ?? 0);
 
 			return {
@@ -141,13 +183,19 @@
 			}
 
 			const actorFacet = actorFacetById.get(parsedFilter.actorId);
-			const actorName = String(actorFacet?.name ?? parsedFilter.actorId).trim() || parsedFilter.actorId;
+			const actorName =
+				String(
+					actorFacet?.name ?? labelCache[parsedFilter.actorId] ?? parsedFilter.actorId
+				).trim() || parsedFilter.actorId;
 			const roleLabel = String(parsedFilter.role.label ?? parsedFilter.roleKey).toLowerCase();
 			const roleCount = Number(actorFacet?.roleCounts?.[parsedFilter.roleKey] ?? 0);
 
 			rows.push({
 				key: `actor-role:${filterValue}`,
-				text: roleCount > 0 ? `${actorName} (${roleLabel}: ${roleCount})` : `${actorName} (${roleLabel})`,
+				text:
+					roleCount > 0
+						? `${actorName} (${roleLabel}: ${roleCount})`
+						: `${actorName} (${roleLabel})`,
 				removeValue: filterValue,
 				type: 'actor-role'
 			});
@@ -257,7 +305,10 @@
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{:else}
 							{#each selectedEventTypeRows as row (row.value)}
-								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedEventType(row.value)} />
+								<ProjectFilterSelectedRow
+									text={`${row.label} (${row.count})`}
+									onRemove={() => removeSelectedEventType(row.value)}
+								/>
 							{/each}
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{/if}
@@ -298,7 +349,10 @@
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{:else}
 							{#each selectedObjectRows as row (row.value)}
-								<ProjectFilterSelectedRow text={row.label} onRemove={() => removeSelectedObject(row.value)} />
+								<ProjectFilterSelectedRow
+									text={row.label}
+									onRemove={() => removeSelectedObject(row.value)}
+								/>
 							{/each}
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{/if}
@@ -311,7 +365,10 @@
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{:else}
 							{#each selectedOwnerRows as row (row.value)}
-								<ProjectFilterSelectedRow text={`${row.label} (${row.count})`} onRemove={() => removeSelectedOwner(row.value)} />
+								<ProjectFilterSelectedRow
+									text={`${row.label} (${row.count})`}
+									onRemove={() => removeSelectedOwner(row.value)}
+								/>
 							{/each}
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{/if}
