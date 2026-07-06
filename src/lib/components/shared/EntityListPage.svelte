@@ -145,17 +145,16 @@
 		isDeleting = true;
 		deleteError = '';
 
-		try {
-			await deleteEntity(data.entity, recordToDelete.id);
+		const deleteResult = await deleteEntity(data.entity, recordToDelete.id);
+		if (deleteResult.error) {
+			deleteError = deleteResult.error;
+		} else {
 			selectedIds = selectedIds.filter((id) => id !== recordToDelete.id);
 			await invalidateAll();
 			showDeleteDialog = false;
 			recordToDelete = null;
-		} catch (error) {
-			deleteError = error.message || String(error);
-		} finally {
-			isDeleting = false;
 		}
+		isDeleting = false;
 	}
 
 	async function handleBulkDelete() {
@@ -163,18 +162,17 @@
 		isBulkDeleting = true;
 		bulkDeleteError = '';
 
-		try {
-			await deleteEntities(data.entity, bulkDeleteIds);
+		const bulkResult = await deleteEntities(data.entity, bulkDeleteIds);
+		if (bulkResult.error) {
+			bulkDeleteError = bulkResult.error;
+			await invalidateAll();
+		} else {
 			selectedIds = [];
 			await invalidateAll();
 			showBulkDeleteDialog = false;
 			bulkDeleteIds = [];
-		} catch (error) {
-			bulkDeleteError = error.message || String(error);
-			await invalidateAll();
-		} finally {
-			isBulkDeleting = false;
 		}
+		isBulkDeleting = false;
 	}
 
 	function promptDelete(record) {

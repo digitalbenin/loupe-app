@@ -1,7 +1,6 @@
 export {
 	toFilterDate,
 	normalizeStringArray,
-	normalizeIdList,
 	normalizeSearchRows,
 	buildTextSearchColumnConditions,
 	buildEventFilterConditions

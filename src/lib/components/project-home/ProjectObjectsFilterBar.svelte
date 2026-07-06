@@ -12,6 +12,7 @@
 	import ProjectFilterMultiSelectModal from './ProjectFilterMultiSelectModal.svelte';
 	import ProjectFilterSelectedRow from './ProjectFilterSelectedRow.svelte';
 	import ProjectHomeSearchFilters from './ProjectHomeSearchFilters.svelte';
+	import { normalizeStringArray } from '$lib/utils/payload.js';
 
 	let {
 		objectOptions = [],
@@ -29,14 +30,6 @@
 		selectedSearchTerms = [],
 		onFiltersChange = () => {}
 	} = $props();
-
-	function normalizeArrayValues(values) {
-		if (!Array.isArray(values)) {
-			return [];
-		}
-
-		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
-	}
 
 	function compareFacetRows(left, right) {
 		if (right.count !== left.count) {
@@ -72,10 +65,10 @@
 		return matched;
 	}
 
-	const normalizedSelectedObjectIds = $derived(normalizeArrayValues(selectedObjectIds));
-	const normalizedSelectedOwnerIds = $derived(normalizeArrayValues(selectedOwnerIds));
-	const normalizedSelectedEventTypes = $derived(normalizeArrayValues(selectedEventTypes));
-	const normalizedSelectedActorIds = $derived(normalizeArrayValues(selectedActorIds));
+	const normalizedSelectedObjectIds = $derived(normalizeStringArray(selectedObjectIds));
+	const normalizedSelectedOwnerIds = $derived(normalizeStringArray(selectedOwnerIds));
+	const normalizedSelectedEventTypes = $derived(normalizeStringArray(selectedEventTypes));
+	const normalizedSelectedActorIds = $derived(normalizeStringArray(selectedActorIds));
 	const normalizedSelectedActorRoleFilters = $derived(
 		normalizeObjectEventActorRoleFilters(selectedActorRoleFilters)
 	);

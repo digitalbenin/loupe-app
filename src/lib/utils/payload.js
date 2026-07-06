@@ -35,13 +35,15 @@ export function normalizeOptionalValue(value, { preserveEmptyString = false } = 
 	return value ? value : null;
 }
 
-export function normalizeIdArray(value) {
-	if (!Array.isArray(value)) {
-		return [];
+export function normalizeStringArray(values) {
+	if (!Array.isArray(values)) {
+		const single = String(values ?? '').trim();
+		return single ? [single] : [];
 	}
 
-	return Array.from(new Set(value.filter(Boolean)));
+	return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
 }
+
 
 export function normalizeUrlListValue(value) {
 	const items = Array.isArray(value)

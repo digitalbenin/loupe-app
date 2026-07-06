@@ -68,16 +68,16 @@
 		submitError = '';
 		saving = true;
 
-		try {
-			normalizeSpecialFields();
-			const allFiles = Object.values(filesByField).flat();
-			const record = await createEntity(data.entity, formState, allFiles);
+		normalizeSpecialFields();
+		const allFiles = Object.values(filesByField).flat();
+		const result = await createEntity(data.entity, formState, allFiles);
+		if (result.error) {
+			submitError = result.error;
+		} else {
+			const record = result.data;
 			await goto(resolve(`/projects/${data.projectId}/${data.entity}/${record.id}`));
-		} catch (error) {
-			submitError = error instanceof Error ? error.message : String(error);
-		} finally {
-			saving = false;
 		}
+		saving = false;
 	}
 </script>
 

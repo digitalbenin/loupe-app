@@ -11,7 +11,7 @@ import {
 	listRecords,
 	updateRecord
 } from '$lib/db/queries.js';
-import { normalizeIdArray, normalizeOptionalValue } from '$lib/utils/payload.js';
+import { normalizeStringArray, normalizeOptionalValue } from '$lib/utils/payload.js';
 
 import { now } from '$lib/utils/payload.js';
 
@@ -19,7 +19,7 @@ import { wrapDbCall } from './result.js';
 
 function normalizeObjectEventActorRoleValues(values) {
 	const normalized = Object.fromEntries(
-		OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, normalizeIdArray(values?.[role.idsField])])
+		OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, normalizeStringArray(values?.[role.idsField])])
 	);
 
 	const hasGroupedActors = OBJECT_EVENT_ACTOR_ROLES.some(
@@ -27,7 +27,7 @@ function normalizeObjectEventActorRoleValues(values) {
 	);
 
 	if (!hasGroupedActors && Array.isArray(values?.actorIds)) {
-		normalized.intermediateActorIds = normalizeIdArray(values.actorIds);
+		normalized.intermediateActorIds = normalizeStringArray(values.actorIds);
 	}
 
 	return normalized;
@@ -88,7 +88,7 @@ export async function createObjectEventLink(values) {
 		objectId,
 		eventId: values.eventId,
 		...actorRoleValues,
-		referenceIds: normalizeIdArray(values.referenceIds),
+		referenceIds: normalizeStringArray(values.referenceIds),
 		sortOrder,
 		notes: normalizeOptionalValue(values.notes),
 		createdAt: timestamp,
@@ -114,7 +114,7 @@ export async function updateObjectEventLink(id, values) {
 		objectId: normalizeOptionalValue(values.objectId),
 		eventId: values.eventId,
 		...actorRoleValues,
-		referenceIds: normalizeIdArray(values.referenceIds),
+		referenceIds: normalizeStringArray(values.referenceIds),
 		notes: normalizeOptionalValue(values.notes),
 		updatedAt: now()
 	};

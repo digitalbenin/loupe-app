@@ -26,6 +26,8 @@ import {
 	updateRecord
 } from '$lib/db/queries.js';
 
+import { wrapDbCall } from './result.js';
+
 function buildEntityPayload(config, values, files) {
 	const timestamp = now();
 	const recordId = crypto.randomUUID();
@@ -57,92 +59,102 @@ function applyMediaIfNeeded(payload, config, storedMedia) {
 	}
 }
 
-export async function createEntity(entity, values, files = []) {
-	const config = getEntityConfig(entity);
+export function createEntity(entity, values, files = []) {
+	return wrapDbCall(async () => {
+		const config = getEntityConfig(entity);
 
-	if (!config) {
-		throw new Error(`Unsupported entity: ${entity}`);
-	}
+		if (!config) {
+			throw new Error(`Unsupported entity: ${entity}`);
+		}
 
-	assertValidEntityForm(entity, values, config);
+		assertValidEntityForm(entity, values, config);
 
-	const { payload, projectId, recordId } = buildEntityPayload(config, values, files);
+		const { payload, projectId, recordId } = buildEntityPayload(config, values, files);
 
-	if (files.length && projectId) {
-		const storedMedia = await processAndStoreImages(files, {
-			projectId,
-			entity,
-			recordId
-		});
+		if (files.length && projectId) {
+			const storedMedia = await processAndStoreImages(files, {
+				projectId,
+				entity,
+				recordId
+			});
 
-		applyMediaIfNeeded(payload, config, storedMedia);
-	}
+			applyMediaIfNeeded(payload, config, storedMedia);
+		}
 
-	return createRecord(entity, payload);
+		return createRecord(entity, payload);
+	});
 }
 
-export async function updateEntity(entity, id, values, files = []) {
-	const config = getEntityConfig(entity);
+export function updateEntity(entity, id, values, files = []) {
+	return wrapDbCall(async () => {
+		const config = getEntityConfig(entity);
 
-	if (!config) {
-		throw new Error(`Unsupported entity: ${entity}`);
-	}
+		if (!config) {
+			throw new Error(`Unsupported entity: ${entity}`);
+		}
 
-	assertValidEntityForm(entity, values, config);
+		assertValidEntityForm(entity, values, config);
 
-	const timestamp = now();
-	const projectId = config.projectScoped ? values.projectId : null;
-	const payload = {
-		updatedAt: timestamp
-	};
+		const timestamp = now();
+		const projectId = config.projectScoped ? values.projectId : null;
+		const payload = {
+			updatedAt: timestamp
+		};
 
-	for (const field of config.fields) {
-		if (field.type === 'files') {
-			if (field.name in values && Array.isArray(values[field.name])) {
-				payload[field.name] = values[field.name];
+		for (const field of config.fields) {
+			if (field.type === 'files') {
+				if (field.name in values && Array.isArray(values[field.name])) {
+					payload[field.name] = values[field.name];
+				}
+				continue;
 			}
-			continue;
+
+			if (field.name in values) {
+				payload[field.name] = normalizeFieldValue(field, values[field.name]);
+			}
 		}
 
-		if (field.name in values) {
-			payload[field.name] = normalizeFieldValue(field, values[field.name]);
+		if (files.length && projectId) {
+			const storedMedia = await processAndStoreImages(files, {
+				projectId,
+				entity,
+				recordId: id,
+				startIndex: Array.isArray(payload.media) ? payload.media.length : 0
+			});
+
+			applyMediaIfNeeded(payload, config, storedMedia);
+			if (Array.isArray(payload.media) && storedMedia.length) {
+				payload.media = mergeMediaEntries(payload.media, storedMedia);
+			}
 		}
-	}
 
-	if (files.length && projectId) {
-		const storedMedia = await processAndStoreImages(files, {
-			projectId,
-			entity,
-			recordId: id,
-			startIndex: Array.isArray(payload.media) ? payload.media.length : 0
-		});
-
-		applyMediaIfNeeded(payload, config, storedMedia);
-		if (Array.isArray(payload.media) && storedMedia.length) {
-			payload.media = mergeMediaEntries(payload.media, storedMedia);
-		}
-	}
-
-	return updateRecord(entity, id, payload);
+		return updateRecord(entity, id, payload);
+	});
 }
 
-export async function deleteEntity(entity, id) {
-	await deleteRecord(entity, id);
-}
-
-export async function deleteEntities(entity, ids) {
-	const uniqueIds = Array.from(new Set((ids ?? []).filter(Boolean)));
-
-	for (const id of uniqueIds) {
+export function deleteEntity(entity, id) {
+	return wrapDbCall(async () => {
 		await deleteRecord(entity, id);
-	}
+	});
+}
+
+export function deleteEntities(entity, ids) {
+	return wrapDbCall(async () => {
+		const uniqueIds = Array.from(new Set((ids ?? []).filter(Boolean)));
+
+		for (const id of uniqueIds) {
+			await deleteRecord(entity, id);
+		}
+	});
 }
 
 // Project deletion is special: it must wipe the OPFS folder at
 // `/projects/{id}` before deleting the `projects` row, because the DB
 // cascade only handles rows. Lives here next to the other entity lifecycle
 // operations because that's its conceptual home.
-export async function deleteProject(id) {
-	await removeProjectAssets(id);
-	await deleteRecord('projects', id);
+export function deleteProject(id) {
+	return wrapDbCall(async () => {
+		await removeProjectAssets(id);
+		await deleteRecord('projects', id);
+	});
 }

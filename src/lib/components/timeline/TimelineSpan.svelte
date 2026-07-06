@@ -99,7 +99,7 @@
 				{...props}
 				onclick={() => (timelineStore.selected = event)}
 			>
-				{#if parsedEDTF.values}
+				{#if parsedEDTF?.values}
 					{#if parsedEDTF.type === 'Interval'}
 						{#if parsedEDTF.values[0] && parsedEDTF.values[0] !== Infinity}
 							<TimelineSpanDate

@@ -1,3 +1,5 @@
+import { normalizeUrlListValue } from '$lib/utils/payload.js';
+
 export function jsonValueToEntries(value) {
 	if (Array.isArray(value)) {
 		return value;
@@ -15,19 +17,8 @@ export function jsonValueToEntries(value) {
 }
 
 export function urlListValueToEntries(value) {
-	const items = Array.isArray(value)
-		? value.map((entry) => (typeof entry === 'string' ? entry : entry?.value))
-		: value && typeof value === 'object'
-			? Object.values(value).map((entry) => (typeof entry === 'string' ? entry : entry?.value))
-			: typeof value === 'string'
-				? value.split(/\r?\n/)
-				: [];
-
-	return items
-		.map((entry) => String(entry ?? '').trim())
-		.filter(Boolean)
-		.map((entry) => ({
-			id: crypto.randomUUID(),
-			value: entry
-		}));
+	return normalizeUrlListValue(value).map((entry) => ({
+		id: crypto.randomUUID(),
+		value: entry
+	}));
 }

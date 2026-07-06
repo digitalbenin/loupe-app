@@ -178,8 +178,11 @@
 		eventSubmitError = '';
 		eventSaving = true;
 
-		try {
-			const record = await createEntity('events', eventFormState);
+		const eventResult = await createEntity('events', eventFormState);
+		if (eventResult.error) {
+			eventSubmitError = eventResult.error;
+		} else {
+			const record = eventResult.data;
 			const nextOption = {
 				value: record.id,
 				label: getEventOptionLabel(record)
@@ -198,11 +201,8 @@
 			} catch {
 				// Keep the local option list even if the page context refresh fails.
 			}
-		} catch (error) {
-			eventSubmitError = error.message || String(error);
-		} finally {
-			eventSaving = false;
 		}
+		eventSaving = false;
 	}
 </script>
 

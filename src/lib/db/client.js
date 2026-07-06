@@ -127,6 +127,14 @@ DROP TABLE IF EXISTS projects CASCADE;
 DROP TYPE IF EXISTS event_type CASCADE;
 `;
 
+async function trySql(client, sql) {
+	try { await client.exec(sql); } catch (e) { /* ignore */ }
+}
+
+async function ensureColumn(client, table, column, type) {
+	await trySql(client, `ALTER TABLE ${table} ADD COLUMN ${column} ${type};`);
+}
+
 async function createClient() {
 	const client = new PGlite(DATABASE_URL);
 
@@ -158,197 +166,93 @@ async function createClient() {
 	}
 
 	// Apply migrations if necessary
-	try {
-		await client.exec('ALTER TABLE objects RENAME COLUMN images TO media;');
-	} catch (e) {
-		// Ignore if column doesn't exist or already renamed
-	}
+	// Table renames
+	await trySql(client, 'ALTER TABLE objects RENAME COLUMN images TO media;');
+	await trySql(client, 'ALTER TABLE "references" RENAME COLUMN images TO media;');
 
-	try {
-		await client.exec('ALTER TABLE "references" RENAME COLUMN images TO media;');
-	} catch (e) {
-		// Ignore if column doesn't exist or already renamed
-	}
+	// Column additions
+	await ensureColumn(client, 'objects', 'import_media', 'jsonb');
+	await ensureColumn(client, '"references"', 'import_media', 'jsonb');
+	await ensureColumn(client, 'objects', 'owner_id', 'uuid REFERENCES actors(id) ON DELETE SET NULL');
+	await ensureColumn(client, 'object_events', 'reference_ids', 'jsonb');
+	await ensureColumn(client, 'object_events', 'source_actor_ids', 'jsonb');
+	await ensureColumn(client, 'object_events', 'target_actor_ids', 'jsonb');
+	await ensureColumn(client, 'object_events', 'intermediate_actor_ids', 'jsonb');
+	await ensureColumn(client, 'events', 'date_filter_start', 'text');
+	await ensureColumn(client, 'events', 'date_filter_end', 'text');
 
-	try {
-		await client.exec('ALTER TABLE objects ADD COLUMN import_media jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
+	// Sort order migration
+	await trySql(client, 'ALTER TABLE object_events ADD COLUMN sort_order integer NOT NULL DEFAULT 0;');
+	await trySql(client, `
+		WITH ordered_links AS (
+			SELECT id, ROW_NUMBER() OVER (PARTITION BY object_id ORDER BY created_at, id) - 1 AS sort_order
+			FROM object_events
+		)
+		UPDATE object_events
+		SET sort_order = ordered_links.sort_order
+		FROM ordered_links
+		WHERE object_events.id = ordered_links.id;
+	`);
 
-	try {
-		await client.exec('ALTER TABLE "references" ADD COLUMN import_media jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
+	// Legacy actor data migrations
+	await trySql(client, `
+		UPDATE object_events
+		SET intermediate_actor_ids = actor_ids
+		WHERE intermediate_actor_ids IS NULL AND actor_ids IS NOT NULL;
+	`);
+	await trySql(client, `
+		UPDATE object_events
+		SET intermediate_actor_ids = jsonb_build_array(actor_id)
+		WHERE intermediate_actor_ids IS NULL AND actor_id IS NOT NULL;
+	`);
+	await trySql(client, `
+		UPDATE object_events
+		SET source_actor_ids = '[]'::jsonb
+		WHERE source_actor_ids IS NULL;
+	`);
+	await trySql(client, `
+		UPDATE object_events
+		SET target_actor_ids = '[]'::jsonb
+		WHERE target_actor_ids IS NULL;
+	`);
+	await trySql(client, `
+		UPDATE object_events
+		SET intermediate_actor_ids = '[]'::jsonb
+		WHERE intermediate_actor_ids IS NULL;
+	`);
+	await trySql(client, `
+		UPDATE object_events
+		SET reference_ids = CASE
+			WHEN reference_id IS NOT NULL THEN jsonb_build_array(reference_id)
+			ELSE '[]'::jsonb
+		END
+		WHERE reference_ids IS NULL;
+	`);
 
-	try {
-		await client.exec(
-			'ALTER TABLE objects ADD COLUMN owner_id uuid REFERENCES actors(id) ON DELETE SET NULL;'
-		);
-	} catch (e) {
-		// Ignore if column already exists
-	}
+	// Links migration (object → array)
+	await trySql(client, `
+		UPDATE actors
+		SET links = COALESCE(
+			(SELECT jsonb_agg(value ORDER BY key) FROM jsonb_each_text(links)),
+			'[]'::jsonb
+		)
+		WHERE links IS NOT NULL AND jsonb_typeof(links) = 'object';
+	`);
 
-	try {
-		await client.exec(`
-	      UPDATE actors
-	      SET links = COALESCE(
-	        (
-	          SELECT jsonb_agg(value ORDER BY key)
-	          FROM jsonb_each_text(links)
-	        ),
-	        '[]'::jsonb
-	      )
-	      WHERE links IS NOT NULL AND jsonb_typeof(links) = 'object';
-	    `);
-	} catch (e) {
-		// Ignore if links is already stored as an array or the table does not exist yet
-	}
+	// Event type migration
+	await trySql(client, `
+		UPDATE events
+		SET type = 'unknown'
+		WHERE type IS NULL OR type NOT IN (${eventTypeValueListSql});
+	`);
+	await trySql(client, `
+		ALTER TABLE events
+		ALTER COLUMN type TYPE event_type
+		USING type::event_type;
+	`);
+	await trySql(client, 'ALTER TABLE events ALTER COLUMN type SET NOT NULL;');
 
-	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN reference_ids jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN source_actor_ids jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN target_actor_ids jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN intermediate_actor_ids jsonb;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec('ALTER TABLE object_events ADD COLUMN sort_order integer NOT NULL DEFAULT 0;');
-		await client.exec(`
-			WITH ordered_links AS (
-				SELECT
-					id,
-					ROW_NUMBER() OVER (PARTITION BY object_id ORDER BY created_at, id) - 1 AS sort_order
-				FROM object_events
-			)
-			UPDATE object_events
-			SET sort_order = ordered_links.sort_order
-			FROM ordered_links
-			WHERE object_events.id = ordered_links.id;
-		`);
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec(`
-	      UPDATE object_events
-	      SET intermediate_actor_ids = actor_ids
-	      WHERE intermediate_actor_ids IS NULL AND actor_ids IS NOT NULL;
-    `);
-	} catch (e) {
-		// Ignore if legacy actor_ids column doesn't exist
-	}
-
-	try {
-		await client.exec(`
-	      UPDATE object_events
-	      SET intermediate_actor_ids = jsonb_build_array(actor_id)
-	      WHERE intermediate_actor_ids IS NULL AND actor_id IS NOT NULL;
-	    `);
-	} catch (e) {
-		// Ignore if legacy actor_id column doesn't exist
-	}
-
-	try {
-		await client.exec(`
-	      UPDATE object_events
-	      SET source_actor_ids = '[]'::jsonb
-	      WHERE source_actor_ids IS NULL;
-	    `);
-	} catch (e) {
-		// Ignore if the new column does not exist yet
-	}
-
-	try {
-		await client.exec(`
-	      UPDATE object_events
-	      SET target_actor_ids = '[]'::jsonb
-	      WHERE target_actor_ids IS NULL;
-	    `);
-	} catch (e) {
-		// Ignore if the new column does not exist yet
-	}
-
-	try {
-		await client.exec(`
-	      UPDATE object_events
-	      SET intermediate_actor_ids = '[]'::jsonb
-	      WHERE intermediate_actor_ids IS NULL;
-	    `);
-	} catch (e) {
-		// Ignore if the new column does not exist yet
-	}
-
-	try {
-		await client.exec(`
-      UPDATE object_events
-      SET reference_ids = CASE
-        WHEN reference_id IS NOT NULL THEN jsonb_build_array(reference_id)
-        ELSE '[]'::jsonb
-      END
-      WHERE reference_ids IS NULL;
-    `);
-	} catch (e) {
-		// Ignore if legacy reference_id column doesn't exist
-	}
-
-	try {
-		await client.exec(`
-      UPDATE events
-      SET type = 'unknown'
-      WHERE type IS NULL OR type NOT IN (${eventTypeValueListSql});
-    `);
-	} catch (e) {
-		// Ignore if events table does not exist yet
-	}
-
-	try {
-		await client.exec(`
-      ALTER TABLE events
-      ALTER COLUMN type TYPE event_type
-      USING type::event_type;
-    `);
-	} catch (e) {
-		// Ignore if the column already uses the enum type
-	}
-
-	try {
-		await client.exec(`ALTER TABLE events ALTER COLUMN type SET NOT NULL;`);
-	} catch (e) {
-		// Ignore if the column is already not null
-	}
-
-	try {
-		await client.exec('ALTER TABLE events ADD COLUMN date_filter_start text;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
-	try {
-		await client.exec('ALTER TABLE events ADD COLUMN date_filter_end text;');
-	} catch (e) {
-		// Ignore if column already exists
-	}
-
+	// Backfill date filter columns for existing events
 	try {
 		const staleEventsResult = await client.query(`
 			SELECT id, date_edtf FROM events
@@ -358,8 +262,6 @@ async function createClient() {
 		const staleRows = staleEventsResult.rows ?? [];
 
 		if (staleRows.length > 0) {
-			// Bulk-update in batches to avoid hundreds of individual round-trips.
-			// Construct a single UPDATE ... FROM (VALUES ...) for each batch.
 			for (let i = 0; i < staleRows.length; i += BACKFILL_BATCH_SIZE) {
 				const batch = staleRows.slice(i, i + BACKFILL_BATCH_SIZE);
 				const valueClauses = [];

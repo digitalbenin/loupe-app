@@ -5,7 +5,7 @@ import { toEventDateFilterColumns } from '$lib/utils/edtf.js';
 
 import { getDb } from '../client.js';
 import { actors, events, objectEvents, objects, projects, references } from '../schema.js';
-import { normalizeIdList } from './filter-criteria.js';
+import { normalizeStringArray } from '$lib/utils/payload.js';
 
 const tables = {
 	projects,
@@ -96,9 +96,9 @@ function buildRelationCountMaps(relationRows) {
 			eventObjectSets.get(row.eventId).add(row.objectId);
 		}
 		const actorIds = new Set([
-			...normalizeIdList(row.sourceActorIds),
-			...normalizeIdList(row.targetActorIds),
-			...normalizeIdList(row.intermediateActorIds)
+			...normalizeStringArray(row.sourceActorIds),
+			...normalizeStringArray(row.targetActorIds),
+			...normalizeStringArray(row.intermediateActorIds)
 		]);
 		for (const actorId of actorIds) {
 			if (!actorEventSets.has(actorId)) actorEventSets.set(actorId, new Set());

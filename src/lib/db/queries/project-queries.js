@@ -14,7 +14,6 @@ import {
 	toFilterDate,
 	normalizeStringArray,
 	normalizeSearchRows,
-	normalizeIdList,
 	buildTextSearchColumnConditions,
 	buildEventFilterConditions
 } from './filter-criteria.js';
@@ -39,7 +38,7 @@ function buildRowMap(rows) {
 
 function buildActorGroups(row, maps) {
 	return OBJECT_EVENT_ACTOR_ROLES.map((role) => {
-		const actorIds = normalizeIdList(row[role.idsField]);
+		const actorIds = normalizeStringArray(row[role.idsField]);
 		return {
 			key: role.key,
 			label: role.label,
@@ -77,7 +76,7 @@ function enrichRelationRow(row, maps) {
 	const objectRow = objectId ? maps.objectRows.get(objectId) : null;
 	const eventRow = maps.eventRows.get(row.eventId) ?? null;
 	const object = objectId ? { id: objectId, title: maps.objects.get(objectId) ?? objectId, media: objectRow?.media ?? [] } : null;
-	const referenceIds = normalizeIdList(row.referenceIds);
+	const referenceIds = normalizeStringArray(row.referenceIds);
 	const actorGroups = buildActorGroups(row, maps);
 	const actors = buildCombinedActors(actorGroups);
 	const actorIds = actors.map((actor) => actor.id);
@@ -383,10 +382,10 @@ async function enrichObjectsWithEvents(rows, projectId) {
 			notes: row.oeNotes ?? '',
 			createdAt: row.oeCreatedAt ?? '',
 			updatedAt: row.oeUpdatedAt ?? '',
-			sourceActorIds: normalizeIdList(row.oeSourceActorIds),
-			targetActorIds: normalizeIdList(row.oeTargetActorIds),
-			intermediateActorIds: normalizeIdList(row.oeIntermediateActorIds),
-			referenceIds: normalizeIdList(row.oeReferenceIds)
+			sourceActorIds: normalizeStringArray(row.oeSourceActorIds),
+			targetActorIds: normalizeStringArray(row.oeTargetActorIds),
+			intermediateActorIds: normalizeStringArray(row.oeIntermediateActorIds),
+			referenceIds: normalizeStringArray(row.oeReferenceIds)
 		});
 	}
 
@@ -531,7 +530,7 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 	const actorFacetMap = new Map();
 	for (const row of actorRows) {
 		for (const role of OBJECT_EVENT_ACTOR_ROLES) {
-			for (const actorId of normalizeIdList(row[role.idsField])) {
+			for (const actorId of normalizeStringArray(row[role.idsField])) {
 				if (!actorFacetMap.has(actorId)) {
 					actorFacetMap.set(actorId, { id: actorId, name: actorNameMap.get(actorId) ?? actorId, totalCount: 0, roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map(r => [r.key, 0])), _objectRoles: new Set() });
 				}

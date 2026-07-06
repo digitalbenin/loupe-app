@@ -1,26 +1,20 @@
 import edtf, { parse } from 'edtf';
+import { getDateFromDateTime } from '$lib/utils/timeline.js';
 
 export const OBJECT_PREVIEW_WIDTH = 200;
 export const EVENT_SPAN_HEIGHT = 20;
 export const INTERVAL_OPEN_UNKNOWN = 100;
 export const MARGIN = 24;
 
-export const getDateFromDateTime = (unix) => {
-	const utcDate = new Date(unix);
-	return new Date(
-		utcDate.getUTCFullYear(),
-		utcDate.getUTCMonth(),
-		utcDate.getUTCDate(),
-		utcDate.getUTCHours(),
-		utcDate.getUTCMinutes(),
-		utcDate.getUTCSeconds(),
-		utcDate.getUTCMilliseconds()
-	);
-};
-
 export const parseEdtfDate = (event) => {
-	const parsed = parse(event.eventDateEdtf);
-	const partsedEdtf = edtf(event.eventDateEdtf);
+	if (!event?.eventDateEdtf) return null;
+	let parsed, partsedEdtf;
+	try {
+		parsed = parse(event.eventDateEdtf);
+		partsedEdtf = edtf(event.eventDateEdtf);
+	} catch {
+		return null;
+	}
 	if (parsed.type === 'Date') {
 		return {
 			...parsed,
@@ -69,6 +63,7 @@ export const parseEdtfDate = (event) => {
 };
 
 export const parseIntervalWidth = (parsedEDTF, xScale) => {
+	if (!parsedEDTF) return false;
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
 		const end = parsedEDTF.valuesParsed[1];
@@ -116,6 +111,7 @@ export const parseIntervalWidth = (parsedEDTF, xScale) => {
 };
 
 export const parseTotalWidth = (parsedEDTF, xScale) => {
+	if (!parsedEDTF) return { start: 0, width: 0 };
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
 		const end = parsedEDTF.valuesParsed[1];

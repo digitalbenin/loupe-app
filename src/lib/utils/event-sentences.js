@@ -46,187 +46,35 @@ const EVENT_INTROS = {
 	unknown: 'This event records an unspecified occurrence'
 };
 
+const ROLE = (key, prefix, firstPrefix) => ({ key, prefix, firstPrefix });
+const SRC = (p, f) => ROLE('source', p, f ?? p);
+const TGT = (p, f) => ROLE('target', p, f ?? p);
+const INT = (p, f) => ROLE('intermediate', p, f ?? p);
+
 const ACTOR_TEMPLATES_BY_TYPE = {
-	auction: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' via ', firstPrefix: ', with ' }
-	],
-	barter: [
-		{ key: 'source', prefix: ', between ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' and ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	bequest: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	'catalogued-for-auction': [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	collection: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' into ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	collected: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' with ', firstPrefix: ', with ' }
-	],
-	'field-collected': [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' with ', firstPrefix: ', with ' }
-	],
-	commission: [
-		{ key: 'source', prefix: ', commissioned by ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', carried out by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', through ', firstPrefix: ', with ' }
-	],
-	production: [
-		{ key: 'source', prefix: ', for ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ' by ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	donation: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	gift: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	'promised-gift': [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	endowment: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	exchange: [
-		{ key: 'source', prefix: ', between ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' and ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	exhibition: [
-		{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	fair: [
-		{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	'colonial-exhibition': [
-		{ key: 'source', prefix: ', with contributions from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', presented by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	inheritance: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	loan: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	'long-term-loan': [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	'return-of-loan': [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	rental: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	purchase: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ' by ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	sale: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	transfer: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	restitution: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	recovered: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	rehoused: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' to ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	confiscated: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	looted: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ' by ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	stolen: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	sequestered: [
-		{ key: 'source', prefix: ', from ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ' by ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ' through ', firstPrefix: ', with ' }
-	],
-	celebration: [
-		{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	ceremony: [
-		{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	masquerade: [
-		{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', organized through ', firstPrefix: ', with ' }
-	],
-	'sacred-use': [
-		{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', for ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', guided by ', firstPrefix: ', with ' }
-	]
+	auction: [SRC(', from '), TGT(' to '), INT(' via ')],
+	barter: [SRC(', between '), TGT(' and '), INT(' through ')],
+	'catalogued-for-auction': [SRC(', from '), TGT(' for '), INT(' through ')],
+	celebration: [SRC(', with '), TGT(', for '), INT(', organized through ')],
+	ceremony: [SRC(', with '), TGT(', for '), INT(', organized through ')],
+	collected: [SRC(', from '), TGT(' by '), INT(' with ')],
+	collection: [SRC(', from '), TGT(' into '), INT(' through ')],
+	'colonial-exhibition': [SRC(', with contributions from '), TGT(', presented by '), INT(', organized through ')],
+	commission: [SRC(', commissioned by '), TGT(', carried out by '), INT(', through ')],
+	confiscated: [SRC(', from '), TGT(' by '), INT(' through ')],
+	exchange: [SRC(', between '), TGT(' and '), INT(' through ')],
+	exhibition: [SRC(', with contributions from '), TGT(', presented by '), INT(', organized through ')],
+	endowment: [SRC(', from '), TGT(' for '), INT(' through ')],
+	fair: [SRC(', with contributions from '), TGT(', presented by '), INT(', organized through ')],
+	'field-collected': [SRC(', from '), TGT(' by '), INT(' with ')],
+	looted: [SRC(', from '), TGT(' by ', ' by '), INT(' through ')],
+	masquerade: [SRC(', with '), TGT(', for '), INT(', organized through ')],
+	production: [SRC(', for '), TGT(' by ', ' by '), INT(' through ')],
+	purchase: [SRC(', from '), TGT(' by ', ' by '), INT(' through ')],
+	recovered: [SRC(', from '), TGT(' by '), INT(' through ')],
+	'sacred-use': [SRC(', with '), TGT(', for '), INT(', guided by ')],
+	sequestered: [SRC(', from '), TGT(' by '), INT(' through ')],
+	stolen: [SRC(', from '), TGT(' by '), INT(' through ')]
 };
 
 export function isUnknownEventTitle(value) {
@@ -299,9 +147,7 @@ export function getAllActorNames(groups) {
 export function buildActorSentenceParts(type, groups) {
 	const groupsByKey = new Map((Array.isArray(groups) ? groups : []).map((group) => [group.key, group]));
 	const template = ACTOR_TEMPLATES_BY_TYPE[String(type ?? '').trim()] ?? [
-		{ key: 'source', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'target', prefix: ', with ', firstPrefix: ', with ' },
-		{ key: 'intermediate', prefix: ', with ', firstPrefix: ', with ' }
+		SRC(', with '), TGT(', with '), INT(', with ')
 	];
 
 	return template.reduce((parts, entry) => {

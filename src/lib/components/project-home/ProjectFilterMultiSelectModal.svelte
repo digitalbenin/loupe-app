@@ -2,6 +2,7 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import { watch } from 'runed';
+	import { normalizeStringArray } from '$lib/utils/payload.js';
 
 	let {
 		isOpen = $bindable(false),
@@ -15,21 +16,13 @@
 		size = 'md'
 	} = $props();
 
-	function normalizeArrayValues(values) {
-		if (!Array.isArray(values)) {
-			return [];
-		}
-
-		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
-	}
-
 	function toggleArrayValue(values, value) {
 		const normalizedValue = String(value ?? '').trim();
 		if (!normalizedValue) {
-			return normalizeArrayValues(values);
+			return normalizeStringArray(values);
 		}
 
-		const normalizedValues = normalizeArrayValues(values);
+		const normalizedValues = normalizeStringArray(values);
 		if (normalizedValues.includes(normalizedValue)) {
 			return normalizedValues.filter((entry) => entry !== normalizedValue);
 		}
@@ -44,7 +37,7 @@
 		() => isOpen,
 		(open, wasOpen) => {
 			if (open && !wasOpen) {
-				draftSelectedValues = [...normalizeArrayValues(selectedValues)];
+				draftSelectedValues = [...normalizeStringArray(selectedValues)];
 				searchTerm = '';
 			}
 		}
@@ -70,7 +63,7 @@
 	}
 
 	function handleApply() {
-		onApply(normalizeArrayValues(draftSelectedValues));
+		onApply(normalizeStringArray(draftSelectedValues));
 		isOpen = false;
 	}
 </script>

@@ -5,6 +5,8 @@ import { parseObjectEventActorRoleFilter } from '$lib/utils/object-event-actor-f
 
 import { events, objectEvents, objects } from '../schema.js';
 
+export { normalizeStringArray } from '$lib/utils/payload.js';
+
 export function toFilterDate(value) {
 	const trimmed = String(value ?? '').trim();
 	if (!trimmed) {
@@ -13,23 +15,6 @@ export function toFilterDate(value) {
 
 	const date = new Date(`${trimmed}T00:00:00Z`);
 	return Number.isFinite(date.getTime()) ? trimmed : null;
-}
-
-export function normalizeStringArray(values) {
-	if (Array.isArray(values)) {
-		return Array.from(new Set(values.map((value) => String(value ?? '').trim()).filter(Boolean)));
-	}
-
-	const single = String(values ?? '').trim();
-	return single ? [single] : [];
-}
-
-export function normalizeIdList(value) {
-	if (!Array.isArray(value)) {
-		return [];
-	}
-
-	return value.filter(Boolean);
 }
 
 export function normalizeSearchRows(searchFields, searchTerms) {

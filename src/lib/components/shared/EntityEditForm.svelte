@@ -88,26 +88,27 @@
 		submitError = '';
 		saving = true;
 
-		try {
-			normalizeSpecialFields();
+		submitError = '';
+		saving = true;
 
-			if (config.projectScoped) {
-				formState.projectId = projectId;
-			}
+		normalizeSpecialFields();
 
-			const allFiles = Object.values(filesByField).flat();
-			await updateEntity(entity, record.id, formState, allFiles);
+		if (config.projectScoped) {
+			formState.projectId = projectId;
+		}
 
+		const allFiles = Object.values(filesByField).flat();
+		const result = await updateEntity(entity, record.id, formState, allFiles);
+
+		if (result.error) {
+			submitError = result.error;
+		} else {
 			originalState = getInitialState();
 			formState = JSON.parse(JSON.stringify(originalState));
 			filesByField = {};
-
 			await invalidateAll();
-		} catch (error) {
-			submitError = error.message || String(error);
-		} finally {
-			saving = false;
 		}
+		saving = false;
 	}
 </script>
 

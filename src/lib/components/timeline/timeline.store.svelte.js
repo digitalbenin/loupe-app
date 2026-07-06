@@ -27,7 +27,10 @@ export function createTimelineStoreContext(params) {
 		data
 			.map((row) =>
 				row.linkedEvents
-					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).beginOfTheBegin)
+					.map((event) => {
+						if (!event.eventDateEdtf) return null;
+						try { return mapEDTF(edtf(event.eventDateEdtf))?.beginOfTheBegin; } catch { return null; }
+					})
 					.filter(Boolean)
 			)
 			.flat()
@@ -36,7 +39,10 @@ export function createTimelineStoreContext(params) {
 		data
 			.map((row) =>
 				row.linkedEvents
-					.map((event) => mapEDTF(edtf(event.eventDateEdtf)).endOfTheEnd)
+					.map((event) => {
+						if (!event.eventDateEdtf) return null;
+						try { return mapEDTF(edtf(event.eventDateEdtf))?.endOfTheEnd; } catch { return null; }
+					})
 					.filter(Boolean)
 			)
 			.flat()
