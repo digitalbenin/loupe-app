@@ -76,7 +76,7 @@
 			const newState = getInitialState();
 			if (!compareState(originalState, newState)) {
 				originalState = newState;
-				formState = JSON.parse(JSON.stringify(originalState));
+				formState = structuredClone(originalState);
 			}
 		}
 	);
@@ -104,7 +104,7 @@
 			submitError = result.error;
 		} else {
 			originalState = getInitialState();
-			formState = JSON.parse(JSON.stringify(originalState));
+			formState = structuredClone(originalState);
 			filesByField = {};
 			await invalidateAll();
 		}

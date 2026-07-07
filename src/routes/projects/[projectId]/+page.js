@@ -1,4 +1,4 @@
-import { getProjectContextOptions, listEntityRecords, queryProjectFilterFacets, queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
+import { countProjectObjects, getProjectContextOptions, queryProjectFilterFacets, queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 import { readSspArrayParam } from '$lib/utils/url-params.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
@@ -22,16 +22,30 @@ export async function load({ params, url }) {
 	};
 
 	const [objectsWithEventsResult, facetsResult, contextOptionsResult, totalObjectCountResult] = await Promise.all([
+		// (1) Paginated objects + linked events
+		//     Enrichment then fetches all actors and only referenced
+		//     references (avoiding JSONB media deserialization for unused rows).
 		queryProjectObjectsWithEventsPage(params.projectId, filterOptions),
+
+		// (2) Filter facets (owner, event type, actor) — 3 SQL queries (GROUP BY for
+		//     event types + owners, then actor name map + raw rows for actor facets).
+		//     Uses the same filters as (1) so facet counts stay in sync.
 		queryProjectFilterFacets(params.projectId, filterOptions),
+
+		// (3) Object dropdown options — 1 SQL query (SELECT id, title only, filtered).
+		//     Only ['objects'] — events/actors/references options are not needed here
 		getProjectContextOptions(params.projectId, {
+			entities: ['objects'],
 			objectFilters: {
 				objectIdFilters: objectIds, ownerIdFilters: ownerIds,
 				eventTypeFilters: eventTypes, eventDateFrom, eventDateTo,
 				actorIdFilters: actorIds, actorRoleFilters: actorRoles
 			}
 		}),
-		listEntityRecords('objects', params.projectId)
+
+		// (4) Lightweight COUNT(*) — 1 SQL query. Only used to gate the empty-state
+		//     ("this project has no objects yet") welcome screen.
+		countProjectObjects(params.projectId)
 	]);
 
 	return {
@@ -43,7 +57,7 @@ export async function load({ params, url }) {
 		objectsWithEventsError: objectsWithEventsResult.error,
 		objectOptions: contextOptionsResult.data?.objects ?? [],
 		objectOptionsError: contextOptionsResult.error,
-		totalObjectCountInProject: totalObjectCountResult.data?.length ?? 0,
+		totalObjectCountInProject: totalObjectCountResult.data ?? 0,
 		ownerFacetItems: facetsResult.data?.ownerFacetItems ?? [],
 		eventTypeFacetCounts: facetsResult.data?.eventTypeFacetCounts ?? {},
 		actorFacetItems: facetsResult.data?.actorFacetItems ?? [],

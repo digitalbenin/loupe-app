@@ -30,8 +30,13 @@
 		saving = true;
 
 		try {
-			const record = await createEntity('projects', formState);
-			await goto(resolve(`/projects/${record.id}`));
+			const result = await createEntity('projects', formState);
+
+			if (result.error) {
+				submitError = result.error;
+			} else {
+				await goto(resolve(`/projects/${result.data.id}`));
+			}
 		} catch (error) {
 			submitError = error instanceof Error ? error.message : String(error);
 		} finally {

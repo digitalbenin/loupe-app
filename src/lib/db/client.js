@@ -53,6 +53,49 @@ CREATE INDEX IF NOT EXISTS object_events_project_id_object_id_sort_order_idx ON 
 CREATE INDEX IF NOT EXISTS object_events_project_id_event_id_idx ON object_events (project_id, event_id);
 `;
 
+const createSearchVectorColumnsSql = `
+ALTER TABLE objects ADD COLUMN IF NOT EXISTS search_vector tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple',
+    coalesce(title, '') || ' ' ||
+    coalesce(inventory_number, '') || ' ' ||
+    coalesce(link, '')
+  )) STORED;
+
+ALTER TABLE actors ADD COLUMN IF NOT EXISTS search_vector tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple',
+    coalesce(name, '') || ' ' ||
+    coalesce(description, '') || ' ' ||
+    coalesce(viaf_id, '') || ' ' ||
+    coalesce(wikidata_id, '')
+  )) STORED;
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS search_vector tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple',
+    coalesce(title, '') || ' ' ||
+    coalesce(date_edtf, '') || ' ' ||
+    coalesce(location_start, '') || ' ' ||
+    coalesce(location_end, '') || ' ' ||
+    coalesce(description, '') || ' ' ||
+    coalesce(notes, '') || ' ' ||
+    coalesce(price, '') || ' ' ||
+    coalesce(currency, '')
+  )) STORED;
+
+ALTER TABLE "references" ADD COLUMN IF NOT EXISTS search_vector tsvector
+  GENERATED ALWAYS AS (to_tsvector('simple',
+    coalesce(title, '') || ' ' ||
+    coalesce(link, '') || ' ' ||
+    coalesce(description, '')
+  )) STORED;
+`;
+
+const createSearchVectorIndexesSql = `
+CREATE INDEX IF NOT EXISTS objects_search_vector_idx ON objects USING GIN (search_vector);
+CREATE INDEX IF NOT EXISTS actors_search_vector_idx ON actors USING GIN (search_vector);
+CREATE INDEX IF NOT EXISTS events_search_vector_idx ON events USING GIN (search_vector);
+CREATE INDEX IF NOT EXISTS references_search_vector_idx ON "references" USING GIN (search_vector);
+`;
+
 const bootstrapSql = `
 CREATE TABLE IF NOT EXISTS projects (
   id uuid PRIMARY KEY,
@@ -288,6 +331,10 @@ async function createClient() {
 	} catch (e) {
 		// Ignore if events table/columns are not ready yet
 	}
+
+	// Full-text search: generated tsvector columns + GIN indexes
+	await client.exec(createSearchVectorColumnsSql);
+	await client.exec(createSearchVectorIndexesSql);
 
 	await client.exec(createIndexesSql);
 

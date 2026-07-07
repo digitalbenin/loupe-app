@@ -64,7 +64,7 @@ function nowDateStamp() {
 }
 
 function deepClone(value) {
-	return JSON.parse(JSON.stringify(value));
+	return structuredClone(value);
 }
 
 function stripMediaFields(value) {

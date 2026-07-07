@@ -17,7 +17,6 @@ const tables = {
 };
 
 const FULL_TEXT_SEARCH_CONFIG = 'simple';
-const SEARCHABLE_FIELD_TYPES = new Set(['text', 'textarea', 'select', 'edtf-interval', 'json', 'url-list']);
 
 export function getTable(entity) {
 	const table = tables[entity];
@@ -50,35 +49,14 @@ function buildPrefixTsQuery(value) {
 	return tokens.map((token) => `${token}:*`).join(' & ');
 }
 
-function getSearchableColumns(entity, table) {
-	const config = ENTITY_CONFIG[entity];
-	if (!config) return [];
-	return config.fields
-		.filter((field) => SEARCHABLE_FIELD_TYPES.has(field.type))
-		.map((field) => table[field.name])
-		.filter(Boolean);
-}
-
-function buildSearchDocument(entity, table) {
-	const searchableColumns = getSearchableColumns(entity, table);
-	if (!searchableColumns.length) return null;
-	return searchableColumns.reduce(
-		(document, column) => sql`${document} || ' ' || coalesce(cast(${column} as text), '')`,
-		sql`''`
-	);
-}
-
-function getTextSearchParts(entity, table, options = {}) {
+function getTextSearchParts(options = {}) {
 	const tsQuery = buildPrefixTsQuery(options.search);
 	if (!tsQuery) return null;
-	const document = buildSearchDocument(entity, table);
-	if (!document) return null;
-	const vector = sql`to_tsvector(${FULL_TEXT_SEARCH_CONFIG}, ${document})`;
 	const query = sql`to_tsquery(${FULL_TEXT_SEARCH_CONFIG}, ${tsQuery})`;
 	return {
 		search: normalizeSearchValue(options.search),
-		condition: sql`${vector} @@ ${query}`,
-		rank: sql`ts_rank_cd(${vector}, ${query})`
+		condition: sql`search_vector @@ ${query}`,
+		rank: sql`ts_rank_cd(search_vector, ${query})`
 	};
 }
 
@@ -148,7 +126,7 @@ export async function listRecords(entity, projectId, options = {}) {
 	const table = getTable(entity);
 	const scopeFilter = getScopeFilter(entity, projectId);
 	const pagination = normalizePaginationOptions(options);
-	const textSearch = getTextSearchParts(entity, table, options);
+	const textSearch = getTextSearchParts(options);
 	const titleField = ENTITY_CONFIG[entity].titleField;
 	const orderField = table[titleField] ?? table.updatedAt;
 	const filters = [scopeFilter, textSearch?.condition].filter(Boolean);
@@ -175,7 +153,7 @@ export async function countRecords(entity, projectId, options = {}) {
 	const db = await getDb();
 	const table = getTable(entity);
 	const scopeFilter = getScopeFilter(entity, projectId);
-	const textSearch = getTextSearchParts(entity, table, options);
+	const textSearch = getTextSearchParts(options);
 	const filters = [scopeFilter, textSearch?.condition].filter(Boolean);
 	const query = filters.length
 		? db.select({ count: count() }).from(table).where(and(...filters))

@@ -225,6 +225,7 @@
 		</section>
 	{:else}
 		<ProjectObjectsFilterBar
+			projectId={data.projectId}
 			objectOptions={data.objectOptions}
 			ownerFacetItems={data.ownerFacetItems}
 			eventTypeFacetCounts={data.eventTypeFacetCounts}

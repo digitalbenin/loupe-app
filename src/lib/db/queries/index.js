@@ -24,7 +24,6 @@ export {
 } from './records.js';
 
 export {
-	getEnrichedObjectEventRows,
 	queryProjectObjectsWithEventsPage,
 	queryProjectObjectsWithEvents,
 	queryProjectObjectFilterFacets,

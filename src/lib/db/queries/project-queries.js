@@ -130,29 +130,6 @@ function compareObjectEventSortOrder(left, right) {
 	return String(left?.id ?? '').localeCompare(String(right?.id ?? ''));
 }
 
-export async function getEnrichedObjectEventRows(projectId) {
-	const db = await getDb();
-	const [relationRows, objectRows, eventRows, actorRows, referenceRows] = await Promise.all([
-		db.select().from(objectEvents).where(eq(objectEvents.projectId, projectId)).orderBy(desc(objectEvents.updatedAt)),
-		listRecords('objects', projectId),
-		listRecords('events', projectId),
-		listRecords('actors', projectId),
-		listRecords('references', projectId)
-	]);
-
-	const maps = {
-		objects: buildLabelMap(objectRows, 'title'),
-		objectRows: buildRowMap(objectRows),
-		events: buildLabelMap(eventRows, 'title', () => 'untitled'),
-		eventRows: buildRowMap(eventRows),
-		actors: buildLabelMap(actorRows, 'name'),
-		references: buildLabelMap(referenceRows, 'title'),
-		referenceRows: buildRowMap(referenceRows)
-	};
-
-	return relationRows.map((row) => enrichRelationRow(row, maps));
-}
-
 // ---------------------------------------------------------------------------
 // Column selector shared across paginated and non-paginated queries
 // ---------------------------------------------------------------------------
@@ -389,12 +366,27 @@ async function enrichObjectsWithEvents(rows, projectId) {
 		});
 	}
 
+	const referencedRefIds = new Set();
+	for (const row of rows) {
+		for (const refId of normalizeStringArray(row.oeReferenceIds)) {
+			referencedRefIds.add(refId);
+		}
+	}
+
 	const actorRows = await db.select({ id: actors.id, name: actors.name }).from(actors).where(eq(actors.projectId, projectId));
 	const actorNameMap = new Map(actorRows.map(a => [a.id, a.name]));
 
-	const refRows = await db.select({ id: references.id, title: references.title, media: references.media }).from(references).where(eq(references.projectId, projectId));
-	const refTitleMap = new Map(refRows.map(r => [r.id, r.title]));
-	const refMediaMap = new Map(refRows.map(r => [r.id, r.media]));
+	const refTitleMap = new Map();
+	const refMediaMap = new Map();
+	if (referencedRefIds.size > 0) {
+		const refRows = await db.select({ id: references.id, title: references.title, media: references.media })
+			.from(references)
+			.where(and(eq(references.projectId, projectId), inArray(references.id, [...referencedRefIds])));
+		for (const r of refRows) {
+			refTitleMap.set(r.id, r.title);
+			refMediaMap.set(r.id, r.media);
+		}
+	}
 
 	const resultObjects = [];
 	for (const [id, obj] of objectRowMap) {
@@ -599,8 +591,12 @@ export async function getEntityOptions(entity, projectId, options = {}) {
 		}
 	}
 
-	const rows = await db.select().from(table).where(and(...conditions));
-	const labelField = ENTITY_CONFIG[entity].titleField;
+	const labelField = ENTITY_CONFIG[entity]?.titleField;
+	const selectColumns = { id: table.id };
+	if (labelField && labelField !== 'id') {
+		selectColumns[labelField] = table[labelField];
+	}
+	const rows = await db.select(selectColumns).from(table).where(and(...conditions));
 	return rows.map((row) => ({
 		value: row.id,
 		label: entity === 'events' ? String(row[labelField] ?? '').trim() || 'untitled' : row[labelField] || row.id
@@ -619,34 +615,144 @@ export async function getProjectContextOptions(projectId, options = {}) {
 		};
 	}
 
-	const [objectOptions, eventOptions, actorOptions, referenceOptions] = await Promise.all([
-		getEntityOptions('objects', projectId, { objectFilters: options.objectFilters }),
-		getEntityOptions('events', projectId),
-		getEntityOptions('actors', projectId),
-		getEntityOptions('references', projectId)
-	]);
+	const entityList = options.entities ?? ['objects', 'events', 'actors', 'references'];
+	const promises = [];
+	const keys = [];
 
-	return { objects: objectOptions, events: eventOptions, actors: actorOptions, references: referenceOptions };
+	if (entityList.includes('objects')) {
+		promises.push(getEntityOptions('objects', projectId, { objectFilters: options.objectFilters }));
+		keys.push('objects');
+	}
+	if (entityList.includes('events')) {
+		promises.push(getEntityOptions('events', projectId));
+		keys.push('events');
+	}
+	if (entityList.includes('actors')) {
+		promises.push(getEntityOptions('actors', projectId));
+		keys.push('actors');
+	}
+	if (entityList.includes('references')) {
+		promises.push(getEntityOptions('references', projectId));
+		keys.push('references');
+	}
+
+	const results = await Promise.all(promises);
+	const result = { objects: [], events: [], actors: [], references: [] };
+	for (let i = 0; i < keys.length; i++) {
+		result[keys[i]] = results[i];
+	}
+	return result;
 }
 
 export async function getRelatedRecords(entity, id, projectId) {
 	const db = await getDb();
 
 	if (entity === 'projects') {
-		const counts = {};
-		for (const scopedEntity of getScopedEntities()) counts[scopedEntity] = await countRecords(scopedEntity, id);
-		return { counts };
+		const scopedEntities = getScopedEntities();
+		const counts = await Promise.all(
+			scopedEntities.map((e) => countRecords(e, id))
+		);
+		return Object.fromEntries(scopedEntities.map((e, i) => [e, counts[i]]));
 	}
 
-	const relationRows = await getEnrichedObjectEventRows(projectId);
+	// Fetch only the relation rows that match the entity + id.
+	let relationRows;
+	if (entity === 'objects') {
+		relationRows = await db
+			.select().from(objectEvents)
+			.where(and(eq(objectEvents.projectId, projectId), eq(objectEvents.objectId, id)))
+			.orderBy(asc(objectEvents.sortOrder));
+	} else if (entity === 'events') {
+		relationRows = await db
+			.select().from(objectEvents)
+			.where(and(eq(objectEvents.projectId, projectId), eq(objectEvents.eventId, id)))
+			.orderBy(asc(objectEvents.sortOrder));
+	} else if (entity === 'actors') {
+		relationRows = await db
+			.select().from(objectEvents)
+			.where(and(
+				eq(objectEvents.projectId, projectId),
+				sql`(${objectEvents.sourceActorIds} ? ${id} OR ${objectEvents.targetActorIds} ? ${id} OR ${objectEvents.intermediateActorIds} ? ${id})`
+			))
+			.orderBy(asc(objectEvents.sortOrder));
+	} else if (entity === 'references') {
+		relationRows = await db
+			.select().from(objectEvents)
+			.where(and(
+				eq(objectEvents.projectId, projectId),
+				sql`${objectEvents.referenceIds} ? ${id}`
+			))
+			.orderBy(asc(objectEvents.sortOrder));
+	} else if (entity === 'object-events') {
+		const [row] = await db
+			.select().from(objectEvents)
+			.where(and(eq(objectEvents.projectId, projectId), eq(objectEvents.id, id)))
+			.limit(1);
+		relationRows = row ? [row] : [];
+	} else {
+		return [];
+	}
 
-	if (entity === 'objects') return relationRows.filter((row) => row.objectId === id).sort(compareObjectEventSortOrder);
-	if (entity === 'actors') return relationRows.filter((row) => row.actorIds.includes(id));
-	if (entity === 'events') return relationRows.filter((row) => row.eventId === id);
-	if (entity === 'references') return relationRows.filter((row) => row.referenceIds.includes(id));
-	if (entity === 'object-events') return relationRows.find((row) => row.id === id) ?? null;
+	if (relationRows.length === 0) {
+		return entity === 'object-events' ? null : [];
+	}
 
-	return [];
+	// Collect only the IDs actually referenced by these relation rows.
+	const objectIds = new Set();
+	const eventIds = new Set();
+	const actorIds = new Set();
+	const referenceIds = new Set();
+
+	for (const row of relationRows) {
+		if (row.objectId) objectIds.add(row.objectId);
+		if (row.eventId) eventIds.add(row.eventId);
+		for (const actorId of normalizeStringArray(row.sourceActorIds)) actorIds.add(actorId);
+		for (const actorId of normalizeStringArray(row.targetActorIds)) actorIds.add(actorId);
+		for (const actorId of normalizeStringArray(row.intermediateActorIds)) actorIds.add(actorId);
+		for (const refId of normalizeStringArray(row.referenceIds)) referenceIds.add(refId);
+	}
+
+	// Fetch only the related rows we need (minimal columns for enrichment).
+	const [objectRows, eventRows, actorRows, referenceRows] = await Promise.all([
+		objectIds.size > 0
+			? db.select({ id: objects.id, title: objects.title, media: objects.media })
+				.from(objects).where(and(eq(objects.projectId, projectId), inArray(objects.id, [...objectIds])))
+			: Promise.resolve([]),
+		eventIds.size > 0
+			? db.select({
+					id: events.id, title: events.title, type: events.type,
+					dateEdtf: events.dateEdtf, dateFilterStart: events.dateFilterStart,
+					dateFilterEnd: events.dateFilterEnd, locationStart: events.locationStart,
+					locationEnd: events.locationEnd, description: events.description,
+					notes: events.notes, price: events.price, currency: events.currency
+				})
+				.from(events).where(and(eq(events.projectId, projectId), inArray(events.id, [...eventIds])))
+			: Promise.resolve([]),
+		actorIds.size > 0
+			? db.select({ id: actors.id, name: actors.name })
+				.from(actors).where(and(eq(actors.projectId, projectId), inArray(actors.id, [...actorIds])))
+			: Promise.resolve([]),
+		referenceIds.size > 0
+			? db.select({ id: references.id, title: references.title, media: references.media })
+				.from(references).where(and(eq(references.projectId, projectId), inArray(references.id, [...referenceIds])))
+			: Promise.resolve([])
+	]);
+
+	const maps = {
+		objects: buildLabelMap(objectRows, 'title'),
+		objectRows: buildRowMap(objectRows),
+		events: buildLabelMap(eventRows, 'title', () => 'untitled'),
+		eventRows: buildRowMap(eventRows),
+		actors: buildLabelMap(actorRows, 'name'),
+		references: buildLabelMap(referenceRows, 'title'),
+		referenceRows: buildRowMap(referenceRows)
+	};
+
+	const enriched = relationRows.map((row) => enrichRelationRow(row, maps));
+
+	if (entity === 'objects') return enriched.sort(compareObjectEventSortOrder);
+	if (entity === 'object-events') return enriched[0] ?? null;
+	return enriched;
 }
 
 export async function searchProjectAssets(projectId) {

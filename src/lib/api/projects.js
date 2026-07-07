@@ -1,4 +1,5 @@
 import {
+	countRecords,
 	createRecord,
 	deleteRecord,
 	getDashboardSummary,
@@ -61,6 +62,10 @@ export function queryProjectFilterFacets(projectId, options = {}) {
 
 export function listEntityRecords(entity, projectId, options = {}) {
 	return wrapDbCall(async () => listRecords(entity, projectId, options));
+}
+
+export function countProjectObjects(projectId) {
+	return wrapDbCall(async () => countRecords('objects', projectId));
 }
 
 export function getProjectContextOptions(projectId, options = {}) {

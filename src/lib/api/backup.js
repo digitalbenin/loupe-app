@@ -12,7 +12,7 @@ import { getClient, getDb } from '$lib/db/client.js';
 import { actors, events, objectEvents, objects, projects, references } from '$lib/db/schema.js';
 import { ensureProjectAssetsRoot, getExportableMediaEntries, normalizeMediaEntries } from '$lib/services/assets.js';
 
-import { wrapDbCall } from './result.js';
+import { dbResponse, wrapDbCall } from './result.js';
 
 const PROJECT_IMPORT_CHUNK_SIZE = 100;
 const PROJECT_IMPORT_PREPARATION_PERCENT = 35;
@@ -29,7 +29,7 @@ const PROJECT_IMPORT_ENTITY_LABELS = {
 import { now } from '$lib/utils/payload.js';
 
 function cloneRow(row) {
-	return JSON.parse(JSON.stringify(row));
+	return structuredClone(row);
 }
 
 function createIdMap(rows) {
@@ -378,11 +378,14 @@ async function insertImportedRows(importRows, options = {}) {
 	return importRows.project;
 }
 
-export function buildProjectBackup(projectId) {
-	return wrapDbCall(async () => {
+export async function buildProjectBackup(projectId) {
+	try {
 		const backupRows = await getProjectBackupRows(projectId);
-		return buildExportPayload(backupRows.project, backupRows);
-	});
+		const payload = buildExportPayload(backupRows.project, backupRows);
+		return dbResponse(payload);
+	} catch (error) {
+		return dbResponse(null, null, error instanceof Error ? error.message : String(error));
+	}
 }
 
 export function importProjectBackup(backup, options = {}) {

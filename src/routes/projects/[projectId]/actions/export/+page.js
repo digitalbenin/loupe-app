@@ -25,7 +25,7 @@ export async function load({ params, url }) {
 	const [filteredObjectsResult, facetsResult, contextOptionsResult] = await Promise.all([
 		queryProjectObjectsWithEvents(params.projectId, filterOptions),
 		queryProjectFilterFacets(params.projectId, filterOptions),
-		getProjectContextOptions(params.projectId)
+		getProjectContextOptions(params.projectId, { entities: ['objects'] })
 	]);
 
 	const filteredObjects = filteredObjectsResult.data ?? [];

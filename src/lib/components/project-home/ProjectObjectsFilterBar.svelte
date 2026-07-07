@@ -15,6 +15,7 @@
 	import { normalizeStringArray } from '$lib/utils/payload.js';
 
 	let {
+		projectId = '',
 		objectOptions = [],
 		ownerFacetItems = [],
 		eventTypeFacetCounts = {},
@@ -101,6 +102,15 @@
 			for (const actor of actors) {
 				if (actor.name) labelCache[actor.id] = actor.name;
 			}
+		}
+	);
+
+	// Reset label cache when switching projects so stale labels from the
+	// previous project don't leak into filter chips.
+	watch(
+		() => projectId,
+		() => {
+			labelCache = {};
 		}
 	);
 

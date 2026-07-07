@@ -40,7 +40,12 @@ export function normalizeSearchRows(searchFields, searchTerms) {
 const OBJ_TEXT_COLUMNS = ['title', 'inventoryNumber', 'link'];
 const EV_TEXT_COLUMNS = ['title', 'description', 'notes', 'price', 'currency', 'locationStart', 'locationEnd'];
 
-const ilike = (col, term) => sql`${col} ILIKE ${'%' + term + '%'}`;
+
+function escapeLikePattern(term) {
+	return term.replace(/[%_\\]/g, '\\$&');
+}
+
+const ilike = (col, term) => sql`${col} ILIKE ${'%' + escapeLikePattern(term) + '%'} ESCAPE '\\'`;
 
 export function buildTextSearchColumnConditions(searchRows, projectId) {
 	if (!Array.isArray(searchRows) || searchRows.length === 0) {
@@ -57,12 +62,12 @@ export function buildTextSearchColumnConditions(searchRows, projectId) {
 
 		if (definition.scope === 'objects') {
 			if (definition.field === 'metadata') {
-				objectConds.push(sql`cast(${objects.metadata} as text) ILIKE ${'%' + term + '%'}`);
+				objectConds.push(sql`cast(${objects.metadata} as text) ILIKE ${'%' + escapeLikePattern(term) + '%'} ESCAPE '\\'`);
 			} else if (definition.field) {
 				objectConds.push(ilike(objects[definition.field], term));
 			} else {
 				for (const col of OBJ_TEXT_COLUMNS) objectConds.push(ilike(objects[col], term));
-				objectConds.push(sql`cast(${objects.metadata} as text) ILIKE ${'%' + term + '%'}`);
+				objectConds.push(sql`cast(${objects.metadata} as text) ILIKE ${'%' + escapeLikePattern(term) + '%'} ESCAPE '\\'`);
 			}
 		}
 
@@ -73,7 +78,7 @@ export function buildTextSearchColumnConditions(searchRows, projectId) {
 		if (definition.scope === 'all') {
 			const objParts = [
 				...OBJ_TEXT_COLUMNS.map(col => ilike(objects[col], term)),
-				sql`cast(${objects.metadata} as text) ILIKE ${'%' + term + '%'}`
+				sql`cast(${objects.metadata} as text) ILIKE ${'%' + escapeLikePattern(term) + '%'} ESCAPE '\\'`
 			];
 			const evParts = EV_TEXT_COLUMNS.map(col => ilike(events[col], term));
 
