@@ -130,15 +130,15 @@
 		deleteError = '';
 		deletingProject = true;
 
-		try {
-			await deleteProject(projectPendingDelete.id);
+		const result = await deleteProject(projectPendingDelete.id);
+
+		if (result.error) {
+			deleteError = result.error;
+		} else {
 			resetDeleteDialog();
 			await invalidateAll();
-		} catch (error) {
-			deleteError = error instanceof Error ? error.message : String(error);
-		} finally {
-			deletingProject = false;
 		}
+		deletingProject = false;
 	}
 
 	async function submitForm(event) {
@@ -151,9 +151,14 @@
 		saving = true;
 
 		try {
-			const record = await createEntity('projects', formState);
-			closeCreateModal();
-			await goto(resolve(`/projects/${record.id}`));
+			const result = await createEntity('projects', formState);
+
+			if (result.error) {
+				submitError = result.error;
+			} else {
+				closeCreateModal();
+				await goto(resolve(`/projects/${result.data.id}`));
+			}
 		} catch (error) {
 			submitError = error instanceof Error ? error.message : String(error);
 		} finally {

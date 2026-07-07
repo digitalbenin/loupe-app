@@ -90,15 +90,15 @@
 		deleteError = '';
 		deletingProject = true;
 
-		try {
-			await deleteProject(data.projectId);
+		const result = await deleteProject(data.projectId);
+
+		if (result.error) {
+			deleteError = result.error;
+		} else {
 			deleteDialogOpen = false;
 			await goto(resolve('/projects'));
-		} catch (error) {
-			deleteError = error instanceof Error ? error.message : String(error);
-		} finally {
-			deletingProject = false;
 		}
+		deletingProject = false;
 	}
 
 	function handleCloseDeleteDialog() {

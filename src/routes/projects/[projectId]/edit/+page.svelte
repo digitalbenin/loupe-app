@@ -52,15 +52,15 @@
 		submitError = '';
 		saving = true;
 
-		try {
-			await updateEntity('projects', data.projectId, formState);
+		const result = await updateEntity('projects', data.projectId, formState);
+
+		if (result.error) {
+			submitError = result.error;
+		} else {
 			await invalidateAll();
 			await goto(resolve(`/projects/${data.projectId}`));
-		} catch (error) {
-			submitError = error instanceof Error ? error.message : String(error);
-		} finally {
-			saving = false;
 		}
+		saving = false;
 	}
 </script>
 
