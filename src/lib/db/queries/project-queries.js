@@ -223,7 +223,7 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 	}
 
 	const matchingObjectsCte = db.$with('matching_objects').as(
-		db.select().from(objects).where(and(...cteConds)).orderBy(asc(objects.title), asc(objects.id)).limit(pageSize + 1).offset(offset)
+		db.select().from(objects).where(and(...cteConds)).orderBy(asc(objects.title), asc(objects.id)).limit(pageSize).offset(offset)
 	);
 
 	// ---- Main query ----
@@ -251,7 +251,8 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 
 	const { resultObjects } = await enrichObjectsWithEvents(rows, projectId);
 
-	return { items: resultObjects, totalCount, page, pageSize, hasMore: rows.length > pageSize };
+	const hasMore = (offset + pageSize) < totalCount;
+	return { items: resultObjects, totalCount, page, pageSize, hasMore };
 }
 
 // ---------------------------------------------------------------------------
