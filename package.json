@@ -32,6 +32,7 @@
 		"@jsquash/jpeg": "^1.6.0",
 		"@jsquash/png": "^3.1.1",
 		"@jsquash/resize": "^2.1.1",
+		"@tabler/icons-svelte": "^3.44.0",
 		"@thisux/sveltednd": "^0.2.3",
 		"bits-ui": "^2.16.3",
 		"bootstrap": "^5.3.8",
