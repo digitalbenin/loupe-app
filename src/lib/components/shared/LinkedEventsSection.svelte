@@ -235,9 +235,9 @@
 	}
 </script>
 
-<div class="card border-secondary-subtle">
+<div class="card border-0 bg-transparent mx-0 px-0">
 	<div
-		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
+		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center mx-0 px-0"
 	>
 		<h2 class="h4 mb-0">
 			<i class={`bi bi-${sourceLabels[entityType].icon} me-2`}></i>{sourceLabels[entityType].title}
@@ -260,7 +260,7 @@
 		</div>
 	</div>
 
-	<div class="card-body">
+	<div class="card-body px-0 mx-0">
 		{#if linkedDataError}
 			<div class="alert alert-danger">{linkedDataError}</div>
 		{:else if reorderError}

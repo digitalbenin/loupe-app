@@ -1,6 +1,5 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { updateEntity } from '$lib/api/entity-lifecycle.js';
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
@@ -8,7 +7,7 @@
 	import { jsonValueToEntries, urlListValueToEntries } from '$lib/utils/form-utils.js';
 	import { watch } from 'runed';
 
-	let { record, config, entity, selectOptions, projectId } = $props();
+	let { record, config, entity, selectOptions, projectId, showSaveButton = true } = $props();
 
 	function getInitialState() {
 		return Object.fromEntries(
@@ -76,7 +75,7 @@
 			const newState = getInitialState();
 			if (!compareState(originalState, newState)) {
 				originalState = newState;
-				formState = structuredClone(originalState);
+				formState = $state.snapshot(originalState);
 			}
 		}
 	);
@@ -88,44 +87,65 @@
 		submitError = '';
 		saving = true;
 
-		submitError = '';
-		saving = true;
-
 		normalizeSpecialFields();
 
 		if (config.projectScoped) {
 			formState.projectId = projectId;
 		}
 
-		const allFiles = Object.values(filesByField).flat();
-		const result = await updateEntity(entity, record.id, formState, allFiles);
+		const allFiles = $state.snapshot(Object.values(filesByField).flat());
+		const plainFormState = $state.snapshot(formState);
+		const result = await updateEntity(entity, record.id, plainFormState, allFiles);
 
 		if (result.error) {
 			submitError = result.error;
 		} else {
 			originalState = getInitialState();
-			formState = structuredClone(originalState);
+			formState = $state.snapshot(originalState);
 			filesByField = {};
 			await invalidateAll();
 		}
 		saving = false;
+		return { error: result.error || '' };
 	}
+
+	export async function submit() {
+		return saveEdits();
+	}
+
+	const sections = $derived.by(() => {
+		const map = new Map();
+		for (const field of config.fields) {
+			if (field.name === 'id' || field.name === 'projectId') continue;
+			const sectionKey = field.section || 'basic';
+			if (!map.has(sectionKey)) {
+				map.set(sectionKey, []);
+			}
+			map.get(sectionKey).push(field);
+		}
+		return Array.from(map.entries());
+	});
 </script>
 
-<div class="card border-secondary-subtle">
-	<div
-		class="card-header bg-transparent border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center"
-	>
-		<h2 class="h4 mb-0"><i class="bi bi-card-list me-2"></i>Details</h2>
-	</div>
-	<div class="card-body d-flex flex-column gap-3">
-		<form class="vstack gap-3" onsubmit={saveEdits}>
-			{#if submitError}
-				<div class="alert alert-danger py-2">{submitError}</div>
-			{/if}
+<form class="d-flex flex-column gap-3" onsubmit={saveEdits}>
+	{#if submitError}
+		<div class="alert alert-danger py-2">{submitError}</div>
+	{/if}
 
-			{#each config.fields as field (field.name)}
-				{#if field.name !== 'id' && field.name !== 'projectId'}
+	{#each sections as [sectionKey, sectionFields], sectionIndex (sectionKey)}
+		<div
+			class="d-flex flex-column gap-3 pb-5"
+			class:border-bottom={sectionIndex < sections.length - 1}
+			class:border-secondary-subtle={sectionIndex < sections.length - 1}
+		>
+			<p
+				class="mb-0 text-uppercase small fw-semibold"
+				style="letter-spacing: 0.24px; font-size: 12px;"
+			>
+				{config.sectionLabels?.[sectionKey] || sectionKey}
+			</p>
+			<div class="d-flex flex-column gap-3">
+				{#each sectionFields as field (field.name)}
 					<EntityFormField
 						{field}
 						bind:value={formState[field.name]}
@@ -138,17 +158,20 @@
 						onRemoveExisting={removeExistingFile}
 						onRemoveFile={removeQueuedFile}
 					/>
-				{/if}
-			{/each}
-			<div class="d-flex justify-content-end mt-2">
-				<BaseButton
-					class="btn btn-primary"
-					type="submit"
-					text="Save Changes"
-					loading={saving}
-					disabled={!isDirty || hasValidationErrors}
-				/>
+				{/each}
 			</div>
-		</form>
-	</div>
-</div>
+		</div>
+	{/each}
+
+	{#if showSaveButton}
+		<div class="d-flex justify-content-end mt-2">
+			<BaseButton
+				class="btn btn-primary"
+				type="submit"
+				text="Save Changes"
+				loading={saving}
+				disabled={!isDirty || hasValidationErrors}
+			/>
+		</div>
+	{/if}
+</form>

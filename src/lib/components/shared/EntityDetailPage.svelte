@@ -2,7 +2,7 @@
 	import EntityDetailHeader from '$lib/components/shared/EntityDetailHeader.svelte';
 	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
 
-	let { data, extraSections, headerActions } = $props();
+	let { data, extraSections, headerActions, rightMenu, content, stickyFooter } = $props();
 
 	const title = $derived(
 		data.entity === 'events'
@@ -15,27 +15,44 @@
 	<title>{data.config.singular}</title>
 </svelte:head>
 
-<EntityDetailHeader
-	entityKey={data.entity}
-	entityLabel={data.config.singular}
-	{title}
-	{headerActions}
-/>
+<div class="flex-grow-1">
+	<EntityDetailHeader
+		entityKey={data.entity}
+		entityLabel={data.config.singular}
+		{title}
+		{headerActions}
+	/>
 
-<section class="row g-3 mb-4">
-	<div class="col-12">
-		<EntityEditForm
-			record={data.record}
-			config={data.config}
-			entity={data.entity}
-			selectOptions={data.selectOptions}
-			projectId={data.projectId}
-		/>
-	</div>
-
-	{#if extraSections}
-		<div class="col-12">
-			{@render extraSections()}
+	<div class="row g-0">
+		<div class="col">
+			{#if content}
+				{@render content()}
+			{:else}
+				<section class="p-4">
+					<EntityEditForm
+						record={data.record}
+						config={data.config}
+						entity={data.entity}
+						selectOptions={data.selectOptions}
+						projectId={data.projectId}
+						showSaveButton={!stickyFooter}
+					/>
+					{#if extraSections}
+						<div class="mt-3">
+							{@render extraSections()}
+						</div>
+					{/if}
+				</section>
+			{/if}
 		</div>
-	{/if}
-</section>
+		{#if rightMenu}
+			<div class="col-auto">
+				{@render rightMenu()}
+			</div>
+		{/if}
+	</div>
+</div>
+
+{#if stickyFooter}
+	{@render stickyFooter()}
+{/if}

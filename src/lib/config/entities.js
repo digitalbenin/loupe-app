@@ -32,26 +32,33 @@ export const ENTITY_CONFIG = {
 		listColumnLabels: {
 			linkedEventsCount: 'Linked provenance events'
 		},
+		sectionLabels: {
+			basic: 'Basic info',
+			custom: 'Custom fields',
+			media: 'Media'
+		},
 		fields: [
-			{ name: 'title', label: 'Title', type: 'text', required: true },
-			{ name: 'inventoryNumber', label: 'Inventory Number', type: 'text' },
+			{ name: 'title', label: 'Title', type: 'text', required: true, section: 'basic' },
+			{ name: 'inventoryNumber', label: 'Inventory Number', type: 'text', section: 'basic' },
 			{
 				name: 'ownerId',
 				label: 'Owner',
 				type: 'entity-select',
 				entity: 'actors',
 				placeholder: 'Select owner...',
-				clearLabel: 'No owner'
+				clearLabel: 'No owner',
+				section: 'basic'
 			},
-			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url' },
+			{ name: 'link', label: 'Link', type: 'text', inputType: 'url', validation: 'url', section: 'basic' },
 			{
 				name: 'metadata',
 				label: 'Custom Data',
 				type: 'json',
 				keyLabel: 'Key',
-				valueLabel: 'Value'
+				valueLabel: 'Value',
+				section: 'custom'
 			},
-			{ name: 'media', label: 'Media', type: 'files' }
+			{ name: 'media', label: 'Media', type: 'files', section: 'media' }
 		],
 		detailFields: [
 			'title',

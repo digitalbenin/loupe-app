@@ -111,7 +111,7 @@
 			/>
 		</div>
 
-		<main class="project-shell__main col-12 col-xl-10 px-4 pt-4">
+		<main class="project-shell__main col-12 col-xl-10 px-4 pt-4 d-flex flex-column">
 			{@render children()}
 		</main>
 	</div>

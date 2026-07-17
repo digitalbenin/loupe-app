@@ -20,7 +20,7 @@
 </script>
 
 <section
-	class="bg-white border-bottom border-secondary-subtle d-flex align-items-start justify-content-between gap-3 px-4 py-3 mb-0 mx-n4 mt-n4"
+	class="bg-transparent border-bottom border-secondary-subtle d-flex align-items-start justify-content-between gap-3 px-4 py-3 mb-0 mx-n4 mt-n4"
 >
 	<div class="d-flex flex-column gap-2">
 		<div class="d-flex align-items-center gap-1">
