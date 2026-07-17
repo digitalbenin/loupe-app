@@ -6,9 +6,9 @@
 
 	const title = $derived(
 		data.record
-			? (data.entity === 'events'
+			? data.entity === 'events'
 				? String(data.record[data.config.titleField] ?? '').trim() || 'untitled'
-				: data.record[data.config.titleField] || data.record.id)
+				: data.record[data.config.titleField] || data.record.id
 			: data.config.createTitle
 	);
 </script>

@@ -7,7 +7,15 @@
 	import { jsonValueToEntries, urlListValueToEntries } from '$lib/utils/form-utils.js';
 	import { watch } from 'runed';
 
-	let { record = {}, config, entity, selectOptions, projectId, showSaveButton = true, mode = 'edit' } = $props();
+	let {
+		record = {},
+		config,
+		entity,
+		selectOptions,
+		projectId,
+		showSaveButton = true,
+		mode = 'edit'
+	} = $props();
 
 	function getInitialState() {
 		return Object.fromEntries(

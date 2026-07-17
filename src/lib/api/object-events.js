@@ -133,13 +133,7 @@ export async function updateObjectEventLink(id, values) {
 }
 
 export async function deleteObjectEventLink(id) {
-	const result = await deleteRecord('object-events', id);
-
-	if (result.error) {
-		throw new Error(result.error);
-	}
-
-	return result.data;
+	await deleteRecord('object-events', id);
 }
 
 export async function reorderObjectEventLinks(objectId, orderedLinkIds) {
