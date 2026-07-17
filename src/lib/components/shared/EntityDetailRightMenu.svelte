@@ -52,7 +52,7 @@
 		</nav>
 	</div>
 
-	{#if activity}
+	{#if activity?.createdAt || activity?.updatedAt}
 		<div class="d-flex flex-column gap-2">
 			<p
 				class="mb-0 text-uppercase small fw-semibold"

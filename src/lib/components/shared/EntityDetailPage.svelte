@@ -15,7 +15,7 @@
 	<title>{data.config.singular}</title>
 </svelte:head>
 
-<div class="flex-grow-1">
+<div class="flex-grow-1 d-flex flex-column">
 	<EntityDetailHeader
 		entityKey={data.entity}
 		entityLabel={data.config.singular}
@@ -23,7 +23,7 @@
 		{headerActions}
 	/>
 
-	<div class="row g-0">
+	<div class="row g-0 flex-grow-1">
 		<div class="col">
 			{#if content}
 				{@render content()}
@@ -46,7 +46,7 @@
 			{/if}
 		</div>
 		{#if rightMenu}
-			<div class="col-auto">
+			<div class="col-auto d-flex">
 				{@render rightMenu()}
 			</div>
 		{/if}

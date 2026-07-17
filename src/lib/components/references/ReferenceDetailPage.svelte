@@ -57,15 +57,19 @@
 <EntityDetailPage {data}>
 	{#snippet content()}
 		<div class="p-4">
-			<EntityEditForm
-				bind:this={editForm}
-				record={data.record}
-				config={data.config}
-				entity={data.entity}
-				selectOptions={data.selectOptions}
-				projectId={data.projectId}
-				showSaveButton={false}
-			/>
+			<div class="row">
+				<div class="col-12 col-lg-10">
+					<EntityEditForm
+						bind:this={editForm}
+						record={data.record}
+						config={data.config}
+						entity={data.entity}
+						selectOptions={data.selectOptions}
+						projectId={data.projectId}
+						showSaveButton={false}
+					/>
+				</div>
+			</div>
 		</div>
 	{/snippet}
 	{#snippet stickyFooter()}

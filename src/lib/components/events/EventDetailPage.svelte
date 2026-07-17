@@ -1,15 +1,18 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { IconBox, IconInfoCircle } from '@tabler/icons-svelte';
 	import { deleteEntity } from '$lib/api/entity-lifecycle.js';
 	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
 	import EntityDetailPage from '$lib/components/shared/EntityDetailPage.svelte';
+	import EntityDetailRightMenu from '$lib/components/shared/EntityDetailRightMenu.svelte';
 	import EntityDetailStickyFooter from '$lib/components/shared/EntityDetailStickyFooter.svelte';
 	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
 	import LinkedObjectsSection from '$lib/components/events/LinkedObjectsSection.svelte';
 
 	let { data } = $props();
 
+	let activeTab = $state('info');
 	let saveStatus = $state('idle');
 	let saveMessage = $state('');
 	let saving = $state(false);
@@ -17,6 +20,29 @@
 	let deleting = $state(false);
 	let deleteError = $state('');
 	let editForm;
+
+	const tabs = [
+		{ key: 'info', label: 'Event info', iconComponent: IconInfoCircle, entityLabel: 'event' },
+		{
+			key: 'objects',
+			label: 'Linked objects',
+			iconComponent: IconBox,
+			entityLabel: 'event'
+		}
+	];
+
+	const activity = $derived({
+		createdAt: data.record.createdAt
+			? new Date(data.record.createdAt).toLocaleDateString('en-CA')
+			: null,
+		updatedAt: data.record.updatedAt
+			? new Date(data.record.updatedAt).toLocaleDateString('en-CA')
+			: null
+	});
+
+	function handleTabChange(key) {
+		activeTab = key;
+	}
 
 	async function handleSave() {
 		saving = true;
@@ -58,20 +84,17 @@
 <EntityDetailPage {data}>
 	{#snippet content()}
 		<div class="p-4">
-			<EntityEditForm
-				bind:this={editForm}
-				record={data.record}
-				config={data.config}
-				entity={data.entity}
-				selectOptions={data.selectOptions}
-				projectId={data.projectId}
-				showSaveButton={false}
-			/>
-		</div>
-	{/snippet}
-	{#snippet extraSections()}
-		<div class="row g-3">
-			<div class="col-12">
+			{#if activeTab === 'info'}
+				<EntityEditForm
+					bind:this={editForm}
+					record={data.record}
+					config={data.config}
+					entity={data.entity}
+					selectOptions={data.selectOptions}
+					projectId={data.projectId}
+					showSaveButton={false}
+				/>
+			{:else if activeTab === 'objects'}
 				<LinkedObjectsSection
 					linkedObjects={data.linkedData?.linkedObjects ?? []}
 					linkedDataError={data.linkedDataError}
@@ -79,9 +102,14 @@
 					projectId={data.projectId}
 					selectOptions={data.selectOptions}
 				/>
-			</div>
+			{/if}
 		</div>
 	{/snippet}
+
+	{#snippet rightMenu()}
+		<EntityDetailRightMenu {tabs} {activeTab} onTabChange={handleTabChange} {activity} />
+	{/snippet}
+
 	{#snippet stickyFooter()}
 		<EntityDetailStickyFooter
 			deleteLabel="Delete event"
