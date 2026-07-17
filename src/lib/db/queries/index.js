@@ -32,5 +32,6 @@ export {
 	getEntityOptions,
 	getProjectContextOptions,
 	getRelatedRecords,
-	searchProjectAssets
+	searchProjectAssets,
+	listProjectsWithCounts
 } from './project-queries.js';

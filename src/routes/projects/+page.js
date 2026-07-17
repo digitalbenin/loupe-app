@@ -1,7 +1,7 @@
-import { listProjects } from '$lib/api/projects.js';
+import { listProjectsWithCounts } from '$lib/api/projects.js';
 
 export async function load() {
-	const projectsResult = await listProjects();
+	const projectsResult = await listProjectsWithCounts();
 
 	return {
 		projects: projectsResult.data ?? [],

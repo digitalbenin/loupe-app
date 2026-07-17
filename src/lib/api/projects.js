@@ -10,14 +10,18 @@ import {
 	queryProjectObjectsWithEventsPage as queryProjectObjectsWithEventsPageQuery,
 	queryProjectObjectFilterFacets as queryProjectObjectFilterFacetsQuery,
 	getProjectContextOptions as getProjectContextOptionsQuery,
-	listRecords,
-	updateRecord
+	listProjectsWithCounts as listProjectsWithCountsQuery,
+	listRecords
 } from '$lib/db/queries.js';
 
 import { wrapDbCall } from './result.js';
 
 export function listProjects() {
 	return wrapDbCall(async () => listRecords('projects'));
+}
+
+export function listProjectsWithCounts() {
+	return wrapDbCall(async () => listProjectsWithCountsQuery());
 }
 
 export function getProject(id) {

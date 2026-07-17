@@ -2,6 +2,7 @@
 	let {
 		text,
 		icon,
+		iconComponent,
 		iconPosition = 'left',
 		disabled = $bindable(),
 		loading = $bindable(),
@@ -26,11 +27,15 @@
 	{#if loading}
 		<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
 	{:else}
-		{#if icon && iconPosition === 'left'}
+		{#if iconComponent && iconPosition === 'left'}
+			<svelte:component this={iconComponent} size="16" />
+		{:else if icon && iconPosition === 'left'}
 			<i class={`bi bi-${icon}`}></i>
 		{/if}
 		{text}
-		{#if icon && iconPosition === 'right'}
+		{#if iconComponent && iconPosition === 'right'}
+			<svelte:component this={iconComponent} size="16" />
+		{:else if icon && iconPosition === 'right'}
 			<i class={`bi bi-${icon}`}></i>
 		{/if}
 	{/if}

@@ -764,3 +764,33 @@ export async function searchProjectAssets(projectId) {
 	]);
 	return [...objectAssetRows, ...referenceAssetRows];
 }
+
+export async function listProjectsWithCounts() {
+	const db = await getDb();
+	const allProjects = await db.select().from(projects).orderBy(asc(projects.title));
+	if (!allProjects.length) return [];
+
+	const projectIds = allProjects.map((p) => p.id);
+
+	const [objectCountRows, eventCountRows] = await Promise.all([
+		db
+			.select({ projectId: objects.projectId, count: sql`count(*)` })
+			.from(objects)
+			.where(inArray(objects.projectId, projectIds))
+			.groupBy(objects.projectId),
+		db
+			.select({ projectId: events.projectId, count: sql`count(*)` })
+			.from(events)
+			.where(inArray(events.projectId, projectIds))
+			.groupBy(events.projectId)
+	]);
+
+	const objectCounts = new Map(objectCountRows.map((r) => [r.projectId, Number(r.count)]));
+	const eventCounts = new Map(eventCountRows.map((r) => [r.projectId, Number(r.count)]));
+
+	return allProjects.map((p) => ({
+		...p,
+		objectsCount: objectCounts.get(p.id) ?? 0,
+		eventsCount: eventCounts.get(p.id) ?? 0
+	}));
+}
