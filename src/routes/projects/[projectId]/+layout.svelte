@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import BaseDropdownMenu from '$lib/components/base/BaseDropdownMenu.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import ProjectDeleteDialog from '$lib/components/shared/ProjectDeleteDialog.svelte';
 	import ProjectSideMenu from '$lib/components/shared/ProjectSideMenu.svelte';
@@ -19,44 +18,6 @@
 	let mobileMenuOpen = $state(false);
 	let exportingBackup = $state(false);
 	let backupError = $state('');
-
-	const menuItems = $derived([
-		{
-			label: 'Edit project',
-			icon: 'pencil-square',
-			onClick: () => goto(resolve(`/projects/${data.projectId}/edit`))
-		},
-		{
-			label: 'Export data',
-			icon: 'download',
-			onClick: () => goto(resolve(`/projects/${data.projectId}/actions/export`))
-		},
-		{
-			type: 'separator'
-		},
-		{
-			label: exportingBackup ? 'Preparing data backup...' : 'Download data backup',
-			icon: 'download',
-			disabled: exportingBackup,
-			onClick: handleDownloadBackup
-		},
-		{
-			type: 'separator'
-		},
-		{
-			label: 'Delete project',
-			icon: 'trash3',
-			onClick: openDeleteDialog
-		},
-		{
-			type: 'separator'
-		},
-		{
-			label: 'Back to projects list',
-			icon: 'arrow-left-circle',
-			onClick: () => goto(resolve('/projects'))
-		}
-	]);
 
 	async function handleDownloadBackup() {
 		if (exportingBackup) {
@@ -117,44 +78,40 @@
 </script>
 
 <div class="project-shell d-flex flex-column">
-	<header
-		class="project-shell__header bg-secondary px-3 border-bottom border-secondary-subtle mb-0"
-	>
-		<div
-			class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 py-2"
-		>
-			<div class="d-flex align-items-center justify-content-between gap-2 w-100">
-				<BaseDropdownMenu
-					items={menuItems}
-					triggerClass="btn btn-sm text-white dropdown-toggle d-flex align-items-center gap-2 border-0 bg-transparent"
-				>
-					{#snippet trigger()}
-						<i class="bi bi-folder2-open"></i> {data.project.title}
-					{/snippet}
-				</BaseDropdownMenu>
-
-				<BaseButton
-					class="btn btn-sm btn-outline-light d-md-none"
-					icon="list"
-					text="Menu"
-					onClick={() => {
-						mobileMenuOpen = true;
-					}}
-				/>
-			</div>
-		</div>
-	</header>
-
 	{#if backupError}
 		<div class="alert alert-danger mx-4 mt-3 mb-0">{backupError}</div>
 	{/if}
 
 	<div class="project-shell__body row g-0 align-items-stretch flex-grow-1">
 		<div class="project-shell__sidebar-column col-md-12 col-xl-2 mt-0 ms-0 d-none d-md-flex">
-			<ProjectSideMenu projectId={data.projectId} />
+			<ProjectSideMenu
+				projectId={data.projectId}
+				project={data.project}
+				{exportingBackup}
+				onEditProject={() => goto(resolve(`/projects/${data.projectId}/edit`))}
+				onExportData={() => goto(resolve(`/projects/${data.projectId}/actions/export`))}
+				onDownloadBackup={handleDownloadBackup}
+				onDeleteProject={openDeleteDialog}
+				onBackToProjects={() => goto(resolve('/projects'))}
+			/>
 		</div>
 
-		<main class="project-shell__main col-12 col-xl-9 px-4 pt-4">
+		<!-- Mobile header -->
+		<div
+			class="d-md-none bg-white border-bottom px-3 py-2 d-flex align-items-center justify-content-between"
+		>
+			<span class="fw-semibold small text-truncate">{data.project.title}</span>
+			<BaseButton
+				class="btn btn-sm btn-outline-secondary"
+				icon="list"
+				text="Menu"
+				onClick={() => {
+					mobileMenuOpen = true;
+				}}
+			/>
+		</div>
+
+		<main class="project-shell__main col-12 col-xl-10 px-4 pt-4">
 			{@render children()}
 		</main>
 	</div>
@@ -166,7 +123,18 @@
 	{/snippet}
 
 	{#snippet body()}
-		<ProjectSideMenu projectId={data.projectId} variant="modal" onNavigate={closeMobileMenu} />
+		<ProjectSideMenu
+			projectId={data.projectId}
+			project={data.project}
+			variant="modal"
+			onNavigate={closeMobileMenu}
+			{exportingBackup}
+			onEditProject={() => goto(resolve(`/projects/${data.projectId}/edit`))}
+			onExportData={() => goto(resolve(`/projects/${data.projectId}/actions/export`))}
+			onDownloadBackup={handleDownloadBackup}
+			onDeleteProject={openDeleteDialog}
+			onBackToProjects={() => goto(resolve('/projects'))}
+		/>
 	{/snippet}
 
 	{#snippet actions()}{/snippet}
@@ -185,10 +153,6 @@
 <style>
 	.project-shell {
 		min-height: 100vh;
-	}
-
-	.project-shell__header {
-		flex: 0 0 auto;
 	}
 
 	.project-shell__main {

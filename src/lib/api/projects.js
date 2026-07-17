@@ -11,7 +11,9 @@ import {
 	queryProjectObjectFilterFacets as queryProjectObjectFilterFacetsQuery,
 	getProjectContextOptions as getProjectContextOptionsQuery,
 	listProjectsWithCounts as listProjectsWithCountsQuery,
-	listRecords
+	listRecords,
+	addRelationCountsToRecords,
+	listRecentRecords
 } from '$lib/db/queries.js';
 
 import { wrapDbCall } from './result.js';
@@ -70,6 +72,25 @@ export function listEntityRecords(entity, projectId, options = {}) {
 
 export function countProjectObjects(projectId) {
 	return wrapDbCall(async () => countRecords('objects', projectId));
+}
+
+export function countProjectEvents(projectId) {
+	return wrapDbCall(async () => countRecords('events', projectId));
+}
+
+export function countProjectActors(projectId) {
+	return wrapDbCall(async () => countRecords('actors', projectId));
+}
+
+export function countProjectReferences(projectId) {
+	return wrapDbCall(async () => countRecords('references', projectId));
+}
+
+export function getProjectRecentObjects(projectId, limit = 5) {
+	return wrapDbCall(async () => {
+		const objects = await listRecentRecords('objects', projectId, limit);
+		return addRelationCountsToRecords('objects', projectId, objects);
+	});
 }
 
 export function getProjectContextOptions(projectId, options = {}) {
