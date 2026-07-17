@@ -9,32 +9,32 @@
 			label: 'Objects',
 			count: objectsCount,
 			iconComponent: IconBox,
-			bgClass: 'bg-info-subtle',
-			textClass: 'text-info'
+			bgClass: 'bg-purple-100',
+			textClass: 'text-purple-500'
 		},
 		{
 			key: 'events',
 			label: 'Provenance events',
 			count: eventsCount,
 			iconComponent: IconCalendarEvent,
-			bgClass: 'bg-danger-subtle',
-			textClass: 'text-danger'
+			bgClass: 'bg-pink-100',
+			textClass: 'text-pink-500'
 		},
 		{
 			key: 'actors',
 			label: 'Actors',
 			count: actorsCount,
 			iconComponent: IconUsersGroup,
-			bgClass: 'bg-primary-subtle',
-			textClass: 'text-primary'
+			bgClass: 'bg-blue-100',
+			textClass: 'text-blue-500'
 		},
 		{
 			key: 'references',
 			label: 'References',
 			count: referencesCount,
 			iconComponent: IconBooks,
-			bgClass: 'bg-warning-subtle',
-			textClass: 'text-warning'
+			bgClass: 'bg-orange-100',
+			textClass: 'text-orange-500'
 		}
 	]);
 </script>
