@@ -1,7 +1,7 @@
 <script>
-	import EntityCreatePage from '$lib/components/shared/EntityCreatePage.svelte';
+	import ReferenceCreatePage from '$lib/components/references/ReferenceCreatePage.svelte';
 
 	let { data } = $props();
 </script>
 
-<EntityCreatePage {data} />
+<ReferenceCreatePage {data} />

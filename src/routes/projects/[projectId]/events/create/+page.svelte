@@ -1,7 +1,7 @@
 <script>
-	import EntityCreatePage from '$lib/components/shared/EntityCreatePage.svelte';
+	import EventCreatePage from '$lib/components/events/EventCreatePage.svelte';
 
 	let { data } = $props();
 </script>
 
-<EntityCreatePage {data} />
+<EventCreatePage {data} />

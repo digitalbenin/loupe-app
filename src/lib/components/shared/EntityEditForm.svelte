@@ -1,27 +1,27 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
-	import { updateEntity } from '$lib/api/entity-lifecycle.js';
+	import { updateEntity, createEntity } from '$lib/api/entity-lifecycle.js';
 	import { isEntityFieldRequired, validateEntityForm } from '$lib/entities/validation.js';
 	import { normalizeEdtfValue } from '$lib/utils/edtf.js';
 	import EntityFormField from '$lib/components/shared/EntityFormField.svelte';
 	import { jsonValueToEntries, urlListValueToEntries } from '$lib/utils/form-utils.js';
 	import { watch } from 'runed';
 
-	let { record, config, entity, selectOptions, projectId, showSaveButton = true } = $props();
+	let { record = {}, config, entity, selectOptions, projectId, showSaveButton = true, mode = 'edit' } = $props();
 
 	function getInitialState() {
 		return Object.fromEntries(
 			config.fields.map((f) => {
 				if (f.type === 'files') {
-					return [f.name, (record[f.name] || []).slice()];
+					return [f.name, (record?.[f.name] || []).slice()];
 				}
 				return [
 					f.name,
 					f.type === 'json'
-						? jsonValueToEntries(record[f.name])
+						? jsonValueToEntries(record?.[f.name])
 						: f.type === 'url-list'
-							? urlListValueToEntries(record[f.name])
-							: (record[f.name] ?? '')
+							? urlListValueToEntries(record?.[f.name])
+							: (record?.[f.name] ?? '')
 				];
 			})
 		);
@@ -69,20 +69,23 @@
 		}
 	}
 
-	watch(
-		() => record,
-		() => {
-			const newState = getInitialState();
-			if (!compareState(originalState, newState)) {
-				originalState = newState;
-				formState = $state.snapshot(originalState);
+	if (mode === 'edit') {
+		watch(
+			() => record,
+			() => {
+				const newState = getInitialState();
+				if (!compareState(originalState, newState)) {
+					originalState = newState;
+					formState = $state.snapshot(originalState);
+				}
 			}
-		}
-	);
+		);
+	}
 
 	async function saveEdits(event) {
 		event?.preventDefault();
-		if (!isDirty || hasValidationErrors) return;
+		if (mode === 'edit' && (!isDirty || hasValidationErrors)) return;
+		if (mode === 'create' && hasValidationErrors) return;
 
 		submitError = '';
 		saving = true;
@@ -95,18 +98,22 @@
 
 		const allFiles = $state.snapshot(Object.values(filesByField).flat());
 		const plainFormState = $state.snapshot(formState);
-		const result = await updateEntity(entity, record.id, plainFormState, allFiles);
+		let result;
 
-		if (result.error) {
-			submitError = result.error;
+		if (mode === 'edit') {
+			result = await updateEntity(entity, record.id, plainFormState, allFiles);
+			if (!result.error) {
+				originalState = getInitialState();
+				formState = $state.snapshot(originalState);
+				filesByField = {};
+				await invalidateAll();
+			}
 		} else {
-			originalState = getInitialState();
-			formState = $state.snapshot(originalState);
-			filesByField = {};
-			await invalidateAll();
+			result = await createEntity(entity, plainFormState, allFiles);
 		}
+
 		saving = false;
-		return { error: result.error || '' };
+		return { error: result.error || '', data: result.data };
 	}
 
 	export async function submit() {

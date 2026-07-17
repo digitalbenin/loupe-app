@@ -5,14 +5,16 @@
 	let { data, extraSections, headerActions, rightMenu, content, stickyFooter } = $props();
 
 	const title = $derived(
-		data.entity === 'events'
-			? String(data.record[data.config.titleField] ?? '').trim() || 'untitled'
-			: data.record[data.config.titleField] || data.record.id
+		data.record
+			? (data.entity === 'events'
+				? String(data.record[data.config.titleField] ?? '').trim() || 'untitled'
+				: data.record[data.config.titleField] || data.record.id)
+			: data.config.createTitle
 	);
 </script>
 
 <svelte:head>
-	<title>{data.config.singular}</title>
+	<title>{data.record ? data.config.singular : data.config.createTitle}</title>
 </svelte:head>
 
 <div class="flex-grow-1 d-flex flex-column">

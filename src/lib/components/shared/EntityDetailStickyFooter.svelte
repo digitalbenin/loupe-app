@@ -9,8 +9,9 @@
 
 	let {
 		deleteLabel = 'Delete',
-		onDelete = () => {},
+		onDelete = null,
 		onSave = () => {},
+		saveLabel = 'Save changes',
 		saveStatus = 'idle',
 		saveMessage = '',
 		saving = false
@@ -24,14 +25,16 @@
 	class="bg-white border-top border-secondary-subtle d-flex align-items-center justify-content-between gap-3 px-4 py-3 sticky-bottom mx-n4"
 	style="z-index: 1030;"
 >
-	<BaseButton
-		class="btn btn-sm btn-outline-danger"
-		iconComponent={IconTrash}
-		text={deleteLabel}
-		onClick={onDelete}
-	/>
+	{#if onDelete}
+		<BaseButton
+			class="btn btn-sm btn-outline-danger"
+			iconComponent={IconTrash}
+			text={deleteLabel}
+			onClick={onDelete}
+		/>
+	{/if}
 
-	<div class="d-flex align-items-center gap-3">
+	<div class="d-flex align-items-center gap-3 ms-auto">
 		{#if showSuccess}
 			<div class="d-flex align-items-center gap-1">
 				<IconMoodCheck size={16} stroke={1.5} class="text-success" />
@@ -46,7 +49,7 @@
 		<BaseButton
 			class="btn btn-sm btn-primary"
 			iconComponent={IconDeviceFloppy}
-			text="Save changes"
+			text={saveLabel}
 			loading={saving}
 			onClick={onSave}
 		/>
