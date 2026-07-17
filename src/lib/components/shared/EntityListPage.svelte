@@ -11,6 +11,9 @@
 	import EntityListHeader from '$lib/components/shared/EntityListHeader.svelte';
 	import EntityListBulkActions from '$lib/components/shared/EntityListBulkActions.svelte';
 	import EntityListTable from '$lib/components/shared/EntityListTable.svelte';
+	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import EmptySet from '$lib/components/project-home/EmptySet.svelte';
+	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import { deleteEntity, deleteEntities } from '$lib/api/entity-lifecycle.js';
 	import { watch, Debounced } from 'runed';
 
@@ -227,29 +230,53 @@
 	<title>{data.config.label}</title>
 </svelte:head>
 
+<EntityPageHeader
+	title={data.config.label}
+	description={data.config.description}
+	icon={data.config.key}
+	headerBgClass={data.config.headerBgClass}
+	headerTextClass={data.config.headerTextClass}
+/>
+
 <EntityListHeader
 	title={data.config.label}
-	icon={data.config.icon}
 	singular={data.config.singular}
+	count={data.pagination.totalRecords}
 	searchValue={searchInput}
 	onSearchInput={handleSearchInput}
 	onClearSearch={clearSearch}
 	onCreate={() => goto(resolve(`/projects/${data.projectId}/${data.entity}/create`))}
+	importLabel="Import data"
+	onImport={() =>
+		goto(resolve(`/projects/${data.projectId}/actions/entities?entity=${data.entity}`))}
 />
 
 {#if data.listError}
-	<div class="alert alert-danger">{data.listError}</div>
+	<div class="alert alert-danger mx-4">{data.listError}</div>
 {:else if data.records.length === 0}
-	<div class="card border-secondary-subtle">
-		<div class="card-body">
-			{#if hasActiveSearch}
-				<h2 class="h4">No matching {data.config.label.toLowerCase()}.</h2>
-				<p class="mb-0 text-body-secondary">Try a different search term or clear the search.</p>
-			{:else}
-				<h2 class="h4">No {data.config.label.toLowerCase()} yet.</h2>
-				<p class="mb-0 text-body-secondary">Create the first record for this project.</p>
-			{/if}
-		</div>
+	<div class="mx-4">
+		{#if hasActiveSearch}
+			<EmptySet
+				message="No matching {data.config.label.toLowerCase()}. Try a different search term or clear the search."
+			/>
+		{:else if data.entity === 'objects'}
+			<EmptySet>
+				<div class="d-flex flex-column align-items-center gap-3">
+					<p class="text-body-secondary small mb-0 text-center">No objects yet</p>
+					<BaseButton
+						class="btn btn-outline-primary"
+						text="Import objects"
+						icon="upload"
+						onClick={() =>
+							goto(resolve(`/projects/${data.projectId}/actions/entities?entity=objects`))}
+					/>
+				</div>
+			</EmptySet>
+		{:else}
+			<EmptySet
+				message="No {data.config.label.toLowerCase()} yet. Create the first record for this project."
+			/>
+		{/if}
 	</div>
 {:else}
 	{#if selectedCount > 0}
@@ -267,7 +294,7 @@
 		records={data.records}
 		{labelFor}
 		{formatValue}
-		showMediaPreview={data.config.fields.some((field) => field.name === 'media')}
+		showMediaPreview={data.config.hasMedia}
 		selectedIds={visibleSelectedIds}
 		{allSelected}
 		{someSelected}
@@ -278,21 +305,21 @@
 	/>
 
 	{#if (data.pagination?.totalPages ?? 1) > 1}
-		<div class="d-flex justify-content-between align-items-center gap-3 flex-wrap mt-3">
-			<p class="mb-0 small text-body-secondary">
+		<div class="d-flex justify-content-between align-items-center gap-3 flex-wrap px-4 py-3">
+			<p class="mb-0">
 				Showing {(data.pagination.currentPage - 1) * data.pagination.pageSize + 1}
 				to {Math.min(
 					data.pagination.currentPage * data.pagination.pageSize,
 					data.pagination.totalRecords
 				)}
 				of {data.pagination.totalRecords}
+				{data.config.label.toLowerCase()}
 			</p>
 			<BasePagination
 				page={data.pagination.currentPage}
 				pageSize={data.pagination.pageSize}
 				count={data.pagination.totalRecords}
 				hrefBuilder={buildPageHref}
-				size="sm"
 			/>
 		</div>
 	{/if}

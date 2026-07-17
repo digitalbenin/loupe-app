@@ -20,62 +20,58 @@
 	} = $props();
 </script>
 
-<div class="card border-secondary-subtle">
-	<div class="card-body p-0">
-		{#if entity === 'objects'}
-			<ObjectEntityListTable
-				{records}
-				{labelFor}
-				{formatValue}
-				{showMediaPreview}
-				{selectedIds}
-				{allSelected}
-				{someSelected}
-				{onToggleRecord}
-				{onToggleAll}
-				{onOpen}
-				{onDelete}
-			/>
-		{:else if entity === 'actors'}
-			<ActorEntityListTable
-				{records}
-				{labelFor}
-				{formatValue}
-				{selectedIds}
-				{allSelected}
-				{someSelected}
-				{onToggleRecord}
-				{onToggleAll}
-				{onOpen}
-				{onDelete}
-			/>
-		{:else if entity === 'events'}
-			<EventEntityListTable
-				{records}
-				{labelFor}
-				{formatValue}
-				{selectedIds}
-				{allSelected}
-				{someSelected}
-				{onToggleRecord}
-				{onToggleAll}
-				{onOpen}
-				{onDelete}
-			/>
-		{:else if entity === 'references'}
-			<ReferenceEntityListTable
-				{records}
-				{labelFor}
-				{formatValue}
-				{showMediaPreview}
-				{selectedIds}
-				{allSelected}
-				{someSelected}
-				{onToggleRecord}
-				{onToggleAll}
-				{onOpen}
-				{onDelete}
-			/>
-		{/if}
-	</div>
-</div>
+{#if entity === 'objects'}
+	<ObjectEntityListTable
+		{records}
+		{labelFor}
+		{formatValue}
+		{showMediaPreview}
+		{selectedIds}
+		{allSelected}
+		{someSelected}
+		{onToggleRecord}
+		{onToggleAll}
+		{onOpen}
+		{onDelete}
+	/>
+{:else if entity === 'actors'}
+	<ActorEntityListTable
+		{records}
+		{labelFor}
+		{formatValue}
+		{selectedIds}
+		{allSelected}
+		{someSelected}
+		{onToggleRecord}
+		{onToggleAll}
+		{onOpen}
+		{onDelete}
+	/>
+{:else if entity === 'events'}
+	<EventEntityListTable
+		{records}
+		{labelFor}
+		{formatValue}
+		{selectedIds}
+		{allSelected}
+		{someSelected}
+		{onToggleRecord}
+		{onToggleAll}
+		{onOpen}
+		{onDelete}
+	/>
+{:else if entity === 'references'}
+	<ReferenceEntityListTable
+		{records}
+		{labelFor}
+		{formatValue}
+		{showMediaPreview}
+		{selectedIds}
+		{allSelected}
+		{someSelected}
+		{onToggleRecord}
+		{onToggleAll}
+		{onOpen}
+		{onDelete}
+	/>
+{/if}

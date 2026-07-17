@@ -1,51 +1,54 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
-	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
+	import BaseSearch from '$lib/components/base/BaseSearch.svelte';
+	import { IconCirclePlus, IconTableImport } from '@tabler/icons-svelte';
 
 	let {
 		title,
-		icon,
 		singular,
+		count = 0,
 		searchValue = '',
 		onSearchInput = () => {},
 		onClearSearch = () => {},
-		onCreate = () => {}
+		onCreate = () => {},
+		importLabel = '',
+		onImport = null
 	} = $props();
+
+	const countLabel = $derived(
+		`${count} ${count === 1 ? singular.toLowerCase() : title.toLowerCase()}`
+	);
 </script>
 
-<EntityPageHeader {title} {icon} />
-
-<section
-	class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2 mb-3"
->
-	<div class="w-100" style="max-width: 400px;">
-		<div class="input-group">
-			<span class="input-group-text">
-				<i class="bi bi-search"></i>
-			</span>
-			<input
-				id="entity-list-search"
-				type="search"
-				class="form-control"
-				placeholder={`Search ${title.toLowerCase()}...`}
-				aria-label={`Search ${title.toLowerCase()}`}
-				value={searchValue}
-				oninput={onSearchInput}
-			/>
-			{#if searchValue}
-				<button type="button" class="btn btn-outline-secondary" onclick={onClearSearch}>
-					Clear
-				</button>
+<div class="d-flex flex-column gap-3 px-4 py-3">
+	<div
+		class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2"
+	>
+		<BaseSearch
+			value={searchValue}
+			placeholder={`Search ${title.toLowerCase()}...`}
+			width="300px"
+			borderClass="border-white"
+			onInput={onSearchInput}
+		/>
+		<div class="d-flex gap-2 justify-content-md-end">
+			{#if onImport}
+				<BaseButton
+					class="btn btn-sm btn-primary"
+					text="Import data"
+					iconComponent={IconTableImport}
+					onClick={onImport}
+				/>
 			{/if}
+			<BaseButton
+				class="btn btn-sm btn-primary"
+				iconComponent={IconCirclePlus}
+				text={`Create ${singular}`}
+				onClick={onCreate}
+			/>
 		</div>
 	</div>
-
-	<div class="d-flex justify-content-md-end">
-		<BaseButton
-			class="btn btn-sm btn-primary"
-			icon="plus-circle"
-			text={`Create ${singular}`}
-			onClick={onCreate}
-		/>
+	<div class="d-flex align-items-center justify-content-between">
+		<p class="mb-0">{countLabel}</p>
 	</div>
-</section>
+</div>

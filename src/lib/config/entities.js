@@ -21,12 +21,16 @@ export const ENTITY_CONFIG = {
 		label: 'Objects',
 		singular: 'Object',
 		icon: 'box-seam',
+		description: 'The cultural items you are researching and documenting across institutions.',
+		headerBgClass: 'bg-purple-100',
+		headerTextClass: 'text-purple-500',
+		hasMedia: true,
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Object',
 		listColumns: ['title', 'linkedEventsCount', 'inventoryNumber', 'updatedAt'],
 		listColumnLabels: {
-			linkedEventsCount: 'Events'
+			linkedEventsCount: 'Linked provenance events'
 		},
 		fields: [
 			{ name: 'title', label: 'Title', type: 'text', required: true },
@@ -65,12 +69,16 @@ export const ENTITY_CONFIG = {
 		label: 'Actors',
 		singular: 'Actor',
 		icon: 'people',
+		description: 'People, institutions, and organizations involved in provenance events.',
+		headerBgClass: 'bg-blue-100',
+		headerTextClass: 'text-blue-500',
+		hasMedia: false,
 		projectScoped: true,
 		titleField: 'name',
 		createTitle: 'Create Actor',
 		listColumns: ['name', 'linkedEventsCount', 'viafId', 'wikidataId', 'updatedAt'],
 		listColumnLabels: {
-			linkedEventsCount: 'Events'
+			linkedEventsCount: 'Linked provenance events'
 		},
 		fields: [
 			{ name: 'name', label: 'Name', type: 'text', required: true },
@@ -91,6 +99,10 @@ export const ENTITY_CONFIG = {
 		label: 'Events',
 		singular: 'Event',
 		icon: 'calendar-event',
+		description: 'Provenance events tracking the movement and custody of cultural objects.',
+		headerBgClass: 'bg-pink-100',
+		headerTextClass: 'text-pink-500',
+		hasMedia: false,
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Event',
@@ -142,6 +154,10 @@ export const ENTITY_CONFIG = {
 		label: 'References',
 		singular: 'Reference',
 		icon: 'journal-richtext',
+		description: 'Sources and publications cited in your provenance research.',
+		headerBgClass: 'bg-orange-100',
+		headerTextClass: 'text-orange-500',
+		hasMedia: true,
 		projectScoped: true,
 		titleField: 'title',
 		createTitle: 'Create Reference',

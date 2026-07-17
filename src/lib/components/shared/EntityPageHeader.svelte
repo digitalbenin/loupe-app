@@ -1,31 +1,42 @@
 <script>
-	let { eyebrow, title, icon, actions, pretitle } = $props();
+	import { IconBox, IconCalendarEvent, IconUsersGroup, IconBooks } from '@tabler/icons-svelte';
+
+	let {
+		title,
+		description,
+		icon,
+		headerBgClass = 'bg-primary-subtle',
+		headerTextClass = 'text-primary'
+	} = $props();
+
+	const iconMap = {
+		objects: IconBox,
+		events: IconCalendarEvent,
+		actors: IconUsersGroup,
+		references: IconBooks
+	};
+
+	const IconComponent = $derived(iconMap[icon] ?? IconBox);
 </script>
 
 <section
-	class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-3"
+	class="bg-white border-bottom border-secondary-subtle d-flex flex-column gap-3 px-4 py-3 mb-0 mx-n4 mt-n4"
 >
-	<div class="d-flex flex-column gap-2 min-w-0">
-		{#if pretitle}
-			<div class="d-inline-flex flex-wrap align-items-center gap-2">
-				{@render pretitle()}
-			</div>
-		{:else if eyebrow}
-			<p class="mb-0 text-uppercase small fw-semibold text-body-secondary">{eyebrow}</p>
-		{/if}
-		<h1 class="mb-0 d-inline-flex align-items-center gap-2 fs-2 fw-bold min-w-0">
-			<span
-				class="rounded-circle bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center p-3 lh-1"
-			>
-				<i class={`bi bi-${icon}`}></i>
-			</span>
-			<span class="text-break">{title}</span>
+	<div class="d-flex align-items-center gap-2">
+		<div
+			class="d-inline-flex align-items-center justify-content-center p-2 {headerBgClass}"
+			style="width: 48px; height: 48px; border-radius: 1rem;"
+		>
+			<IconComponent size={32} stroke={1.5} class={headerTextClass}></IconComponent>
+		</div>
+		<h1
+			class="h1 mb-0"
+			style="font-family: 'Crimson Pro', serif; line-height: 1.2; letter-spacing: -0.02em;"
+		>
+			{title}
 		</h1>
 	</div>
-
-	{#if actions}
-		<div class="d-flex flex-wrap gap-2">
-			{@render actions()}
-		</div>
+	{#if description}
+		<p class="mb-0 small text-body-secondary">{description}</p>
 	{/if}
 </section>

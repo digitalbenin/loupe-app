@@ -1,4 +1,5 @@
 <script>
+	import { page } from '$app/state';
 	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import ImportStepsIndicator from '$lib/components/entity-import/ImportStepsIndicator.svelte';
 	import ImportEntitySelectStep from '$lib/components/entity-import/ImportEntitySelectStep.svelte';
@@ -12,10 +13,21 @@
 
 	let currentStep = $state(0);
 	let selectedEntity = $state('');
+	let autoSelected = $state(false);
 	let selectedFile = $state(null);
 	let parseResult = $state(null);
 	let parseError = $state('');
 	let parsing = $state(false);
+
+	$effect(() => {
+		if (autoSelected) return;
+		const entityFromUrl = page.url.searchParams.get('entity');
+		if (entityFromUrl && data.importEntities.includes(entityFromUrl)) {
+			selectedEntity = entityFromUrl;
+			currentStep = 1;
+		}
+		autoSelected = true;
+	});
 
 	const selectedImportDefinition = $derived(
 		selectedEntity ? data.importDefinitions[selectedEntity] : null
