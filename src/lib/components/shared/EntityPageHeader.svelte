@@ -1,5 +1,11 @@
 <script>
-	import { IconBox, IconCalendarEvent, IconUsersGroup, IconBooks } from '@tabler/icons-svelte';
+	import {
+		IconBox,
+		IconCalendarEvent,
+		IconUsersGroup,
+		IconBooks,
+		IconPhotoUp
+	} from '@tabler/icons-svelte';
 
 	let {
 		title,
@@ -13,7 +19,9 @@
 		objects: IconBox,
 		events: IconCalendarEvent,
 		actors: IconUsersGroup,
-		references: IconBooks
+		references: IconBooks,
+		images: IconPhotoUp,
+		'photo-up': IconPhotoUp
 	};
 
 	const IconComponent = $derived(iconMap[icon] ?? IconBox);

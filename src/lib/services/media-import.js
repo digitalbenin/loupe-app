@@ -84,34 +84,39 @@ export function isSupportedAssetFile(file) {
 	return SUPPORTED_EXTENSIONS.has(getFileExtension(file.name));
 }
 
-function matchesCandidate(fileName, candidate) {
-	const normalizedFileName = normalizeValue(fileName);
-	const normalizedCandidate = normalizeValue(candidate);
+function buildCandidateMatcher(candidateValue) {
+	const normalized = normalizeValue(candidateValue);
 
-	if (!normalizedCandidate) {
-		return false;
+	if (!normalized) {
+		return null;
 	}
 
-	if (normalizedFileName === normalizedCandidate) {
-		return true;
-	}
-
-	if (normalizedCandidate.includes('.')) {
-		return normalizedFileName.includes(normalizedCandidate);
+	if (normalized.includes('.')) {
+		return { type: 'substring', normalized };
 	}
 
 	const pattern = new RegExp(
-		`(^|[^\\p{L}\\p{N}])${escapeRegExp(normalizedCandidate)}([^\\p{L}\\p{N}]|$)`,
+		`(^|[^\\p{L}\\p{N}])${escapeRegExp(normalized)}([^\\p{L}\\p{N}]|$)`,
 		'u'
 	);
 
-	return pattern.test(normalizedFileName);
+	return { type: 'regex', pattern, normalized };
 }
 
-function fileMatchesCandidate(file, candidate) {
-	const matchableNames = [file?.name, file?.webkitRelativePath].filter(Boolean);
+function matchFileName(normalizedFileName, matcher) {
+	if (!matcher) return false;
+	if (normalizedFileName === matcher.normalized) return true;
+	if (!normalizedFileName.includes(matcher.normalized)) return false;
+	if (matcher.type === 'substring') {
+		return true;
+	}
+	return matcher.pattern.test(normalizedFileName);
+}
 
-	return matchableNames.some((fileName) => matchesCandidate(fileName, candidate));
+function buildFileMatchers(file) {
+	return [file?.name, file?.webkitRelativePath]
+		.filter(Boolean)
+		.map((name) => normalizeValue(name));
 }
 
 function buildImportMediaCandidates(record) {
@@ -156,10 +161,14 @@ function buildRecordCandidates(entity, record) {
 }
 
 function buildRecordIndex(entity, records) {
-	return records.map((record) => ({
-		record,
-		candidates: buildRecordCandidates(entity, record)
-	}));
+	return records.map((record) => {
+		const candidates = buildRecordCandidates(entity, record);
+		return {
+			record,
+			candidates,
+			matchers: candidates.map((c) => buildCandidateMatcher(c.value))
+		};
+	});
 }
 
 function getNoMatchReason(entityKeys) {
@@ -219,30 +228,28 @@ function analyzeFilesAgainstEntities(files, recordIndexByEntity, entityKeys) {
 			continue;
 		}
 
+		const fileNames = buildFileMatchers(file);
 		let matchedEntityCount = 0;
 
 		for (const entity of entityKeys) {
-			const matches = [];
+			const index = recordIndexByEntity[entity];
+			if (!index?.length) continue;
 
-			for (const entry of recordIndexByEntity[entity] ?? []) {
-				const matchedCandidates = entry.candidates.filter((candidate) =>
-					fileMatchesCandidate(file, candidate.value)
-				);
+			for (const entry of index) {
+				const matchedCandidates = [];
+				for (let i = 0; i < entry.candidates.length; i++) {
+					const matcher = entry.matchers[i];
+					if (fileNames.some((name) => matchFileName(name, matcher))) {
+						matchedCandidates.push(entry.candidates[i]);
+					}
+				}
 
 				if (matchedCandidates.length) {
-					matches.push({
-						record: entry.record,
-						matchedCandidates
-					});
+					matchedEntityCount += 1;
+					addReadyMatch(readyByEntity, entity, { record: entry.record, matchedCandidates }, file);
+					break;
 				}
 			}
-
-			if (!matches.length) {
-				continue;
-			}
-
-			matchedEntityCount += 1;
-			addReadyMatch(readyByEntity, entity, matches[0], file);
 		}
 
 		if (!matchedEntityCount) {

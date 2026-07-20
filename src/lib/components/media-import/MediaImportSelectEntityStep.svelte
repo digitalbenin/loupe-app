@@ -1,41 +1,54 @@
 <script>
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { IconBox, IconBooks } from '@tabler/icons-svelte';
 
-	let { entityStatuses = [], onSelect = () => {} } = $props();
+	let { entityStatuses = [], selectedEntity = '', onSelect = () => {} } = $props();
 
 	const loadErrors = $derived(entityStatuses.filter((entry) => entry.error));
 	const hasSelectableEntities = $derived(
 		entityStatuses.some((entry) => !entry.error && entry.count > 0)
 	);
+
+	function handleSelect(entity) {
+		const status = entityStatuses.find((entry) => entry.entity === entity);
+		if (!status || status.error || status.count === 0) return;
+		onSelect(entity);
+	}
+
+	function getEntityIcon(entity) {
+		return entity === 'objects' ? IconBox : IconBooks;
+	}
 </script>
 
-<div class="d-flex flex-column gap-3">
-	<div>
-		<h2 class="h4 mb-2">Choose what these assets belong to</h2>
+<div class="bg-white rounded-2 p-4 d-flex flex-column gap-4">
+	<div class="d-flex flex-column gap-1">
+		<h3 class="h3 mb-0">Choose what these assets belong to</h3>
 		<p class="mb-0 text-body-secondary">
 			Start by choosing whether this batch should be matched against objects or references.
 		</p>
 	</div>
 
-	<div class="d-flex flex-row justify-content-start flex-wrap gap-2">
+	<div class="d-flex gap-2 flex-wrap">
 		{#each entityStatuses as entry (entry.entity)}
-			<BaseButton
+			{@const IconComponent = getEntityIcon(entry.entity)}
+			{@const disabled = Boolean(entry.error) || entry.count === 0}
+			{@const isSelected = selectedEntity === entry.entity}
+			<button
 				type="button"
-				class="btn btn-outline-primary"
-				text={entry.label}
-				icon={entry.icon}
-				onclick={() => onSelect(entry.entity)}
-				disabled={Boolean(entry.error) || entry.count === 0}
-			/>
-		{/each}
-	</div>
-
-	<div class="d-flex flex-wrap gap-3 small text-body-secondary">
-		{#each entityStatuses as entry (entry.entity)}
-			<span>
-				<strong>{entry.label}:</strong>
-				{entry.error ? entry.error : `${entry.count} available`}
-			</span>
+				class="d-flex gap-2 align-items-center p-2 rounded-4 border"
+				class:bg-secondary={isSelected}
+				class:bg-white={!isSelected}
+				class:border-secondary-subtle={!isSelected}
+				class:border-secondary={isSelected}
+				class:text-white={isSelected}
+				class:text-body-secondary={!isSelected}
+				class:opacity-50={disabled}
+				style="cursor: {disabled ? 'not-allowed' : 'pointer'};"
+				onclick={() => handleSelect(entry.entity)}
+				{disabled}
+			>
+				<IconComponent size={32} stroke={1.5} />
+				<span class="fw-normal">{entry.label}</span>
+			</button>
 		{/each}
 	</div>
 

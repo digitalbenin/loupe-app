@@ -70,7 +70,7 @@
 				<img src={imageUrl} alt={object.title} class="w-100 h-100" style="object-fit: cover;" />
 			</div>
 		{:else}
-			<div class="w-100 h-100 d-flex align-items-center justify-content-center bg-secondary-subtle">
+			<div class="w-100 d-flex align-items-center justify-content-center bg-secondary-subtle" style="aspect-ratio: 4 / 3;">
 				<i class="bi bi-image text-body-secondary opacity-25 fs-1"></i>
 			</div>
 		{/if}

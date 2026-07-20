@@ -1,16 +1,14 @@
 <script>
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { IconPhoto, IconFolder } from '@tabler/icons-svelte';
 
 	let {
 		entityDefinition = null,
 		entityError = '',
 		entityRecordCount = 0,
 		analyzeError = '',
-		analyzing = false,
 		selectedFiles = [],
-		onFileChange = () => {},
-		onAnalyze = () => {},
-		onBack = () => {}
+		analyzing = false,
+		onFileChange = () => {}
 	} = $props();
 
 	const entityLabel = $derived(entityDefinition?.label?.toLowerCase() ?? 'records');
@@ -32,13 +30,15 @@
 	}
 </script>
 
-<div class="d-flex flex-column gap-3">
-	<div>
-		<h2 class="h4 mb-2">Select local assets for {entityLabel}</h2>
-		<p class="mb-2 text-body-secondary">
-			{getEntityMatchDescription(entityDefinition?.key)}
-		</p>
-		<p class="mb-0">Supported files: images, videos, audio, and PDFs.</p>
+<div class="bg-white rounded-2 p-4 d-flex flex-column gap-4">
+	<div class="d-flex flex-column gap-1">
+		<h3 class="h3 mb-0">
+			Select local assets for {entityLabel}
+		</h3>
+		<div class="text-body-secondary">
+			<p class="mb-1">{getEntityMatchDescription(entityDefinition?.key)}</p>
+			<p class="mb-0">Supported files: images, videos, audio, and PDFs.</p>
+		</div>
 	</div>
 
 	{#if entityError}
@@ -46,52 +46,65 @@
 	{:else if entityRecordCount === 0}
 		<div class="alert alert-warning mb-0">No {entityLabel} are available in this project.</div>
 	{:else}
-		<div class="row g-3 d-flex flex-row align-items-start">
-			<div class="flex-shrink-1" style="width: fit-content;">
-				<input
-					id="media-import-files"
-					class="d-none"
-					type="file"
-					accept="image/*,video/*,audio/*,application/pdf,.pdf"
-					multiple
-					onchange={onFileChange}
-				/>
-				<button
-					type="button"
-					class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2"
-					onclick={() => openPicker('media-import-files')}
-				>
-					<i class="bi bi-images"></i>
-					<span>Select files</span>
-				</button>
-			</div>
+		<div class="d-flex gap-2 flex-wrap">
+			<input
+				id="media-import-files"
+				class="d-none"
+				type="file"
+				accept="image/*,video/*,audio/*,application/pdf,.pdf"
+				multiple
+				onchange={onFileChange}
+			/>
+			<button
+				type="button"
+				class="d-flex gap-2 align-items-center rounded-4 border btn btn-secondary"
+				style="cursor: pointer;"
+				onclick={() => openPicker('media-import-files')}
+			>
+				<IconPhoto size={32} stroke={1.5} />
+				<span class="fw-normal">Select files</span>
+			</button>
 
-			<div class="flex-shrink-1" style="width: fit-content;">
-				<input
-					id="media-import-folder"
-					class="d-none"
-					type="file"
-					accept="image/*,video/*,audio/*,application/pdf,.pdf"
-					multiple
-					webkitdirectory
-					directory
-					onchange={onFileChange}
-				/>
-				<button
-					type="button"
-					class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2"
-					onclick={() => openPicker('media-import-folder')}
-				>
-					<i class="bi bi-folder2-open"></i>
-					<span>Select folder</span>
-				</button>
-			</div>
+			<input
+				id="media-import-folder"
+				class="d-none"
+				type="file"
+				accept="image/*,video/*,audio/*,application/pdf,.pdf"
+				multiple
+				webkitdirectory
+				directory
+				onchange={onFileChange}
+			/>
+			<button
+				type="button"
+				class="d-flex gap-2 align-items-center rounded-4 btn btn-secondary"
+				style="cursor: pointer;"
+				onclick={() => openPicker('media-import-folder')}
+			>
+				<IconFolder size={32} stroke={1.5} />
+				<span class="fw-normal">Select folder</span>
+			</button>
 		</div>
 
 		{#if selectedFiles.length}
-			<div class="border rounded border-secondary-subtle p-3 bg-body-tertiary">
-				<p class="mb-1 fw-semibold">Current selection</p>
-				<p class="mb-0 text-body-secondary">{selectedFiles.length} files selected.</p>
+			<div
+				class="border rounded border-secondary-subtle p-3 bg-body-tertiary d-flex flex-column gap-2"
+			>
+				<div class="d-flex align-items-center gap-2">
+					{#if analyzing}
+						<span
+							class="spinner-border spinner-border-sm text-secondary"
+							role="status"
+							aria-hidden="true"
+						></span>
+						<p class="mb-0 fw-semibold">Matching files...</p>
+					{:else}
+						<p class="mb-1 fw-semibold">Current selection</p>
+					{/if}
+				</div>
+				{#if !analyzing}
+					<p class="mb-0 text-body-secondary">{selectedFiles.length} files selected.</p>
+				{/if}
 			</div>
 		{/if}
 	{/if}
@@ -99,21 +112,4 @@
 	{#if analyzeError}
 		<div class="alert alert-danger mb-0">{analyzeError}</div>
 	{/if}
-
-	<div class="d-flex justify-content-between gap-2 flex-wrap">
-		<BaseButton
-			class="btn btn-sm btn-outline-secondary"
-			icon="arrow-left"
-			text="Change entity"
-			onClick={onBack}
-		/>
-		<BaseButton
-			class="btn btn-sm btn-primary"
-			icon="images"
-			text={analyzing ? 'Analyzing assets...' : `Preview ${entityLabel}`}
-			onClick={onAnalyze}
-			disabled={analyzing || !!entityError || !entityRecordCount || selectedFiles.length === 0}
-			loading={analyzing}
-		/>
-	</div>
 </div>

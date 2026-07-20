@@ -174,6 +174,17 @@ async function decodeImage(file) {
 		return response.default(buffer);
 	}
 
+	if (file.type === 'image/webp') {
+		const blob = new Blob([buffer], { type: 'image/webp' });
+		const bitmap = await createImageBitmap(blob);
+		const { width, height } = bitmap;
+		const canvas = new OffscreenCanvas(width, height);
+		const ctx = canvas.getContext('2d');
+		ctx.drawImage(bitmap, 0, 0);
+		bitmap.close();
+		return ctx.getImageData(0, 0, width, height);
+	}
+
 	throw new Error(`Unsupported image type: ${file.type}`);
 }
 
@@ -303,6 +314,7 @@ export async function processAndStoreImages(
 				assetIndex,
 				kind
 			});
+			await new Promise((r) => requestAnimationFrame(r));
 		} else {
 			const imageData = await decodeImage(file);
 			const longestSide = Math.max(imageData.width, imageData.height);
@@ -312,7 +324,7 @@ export async function processAndStoreImages(
 			const resized = await resize(imageData, { width: nextWidth, height: nextHeight });
 			const avifBuffer = await encodeAvif(resized, {
 				quality: 60,
-				effort: 4
+				effort: 1
 			});
 			const thumbnailSource = createThumbnailSource(imageData);
 			const thumbnailData = await resize(thumbnailSource, {
@@ -321,7 +333,7 @@ export async function processAndStoreImages(
 			});
 			const thumbnailBuffer = await encodeAvif(thumbnailData, {
 				quality: 55,
-				effort: 3
+				effort: 1
 			});
 			const assetPath = buildAssetPath({
 				projectId,
@@ -347,6 +359,7 @@ export async function processAndStoreImages(
 				assetIndex,
 				kind: 'image'
 			});
+			await new Promise((r) => requestAnimationFrame(r));
 		}
 	}
 
