@@ -13,7 +13,7 @@
 	import AudioPreview from './AudioPreview.svelte';
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
 
-	let { url, file = null } = $props();
+	let { url, file = null, size = 100 } = $props();
 
 	let objectUrl = $state(null);
 	let previewObjectUrl = $state(null);
@@ -114,16 +114,17 @@
 			url={objectUrl}
 			previewUrl={previewObjectUrl || objectUrl}
 			titleSuffix={displayName}
+			{size}
 		/>
 	{:else if assetType === 'video'}
-		<VideoPreview url={objectUrl} titleSuffix={displayName} />
+		<VideoPreview url={objectUrl} titleSuffix={displayName} {size} />
 	{:else if assetType === 'audio'}
-		<AudioPreview url={objectUrl} titleSuffix={displayName} />
+		<AudioPreview url={objectUrl} titleSuffix={displayName} {size} />
 	{:else if assetType === 'pdf'}
 		<button
 			type="button"
 			class="btn btn-light p-0 border overflow-hidden rounded d-flex flex-column align-items-center justify-content-center gap-1"
-			style="width: 100px; height: 100px;"
+			style="width: {size}px; height: {size}px;"
 			onclick={() => {
 				isPdfModalOpen = true;
 			}}
@@ -144,7 +145,7 @@
 	{:else}
 		<div
 			class="d-flex flex-column align-items-center justify-content-center bg-body-tertiary text-body-tertiary-emphasis rounded border overflow-hidden"
-			style="width: 100px; height: 100px;"
+			style="width: {size}px; height: {size}px;"
 		>
 			<i class="bi bi-file-earmark"></i>
 		</div>
@@ -152,14 +153,14 @@
 {:else if loadFailed}
 	<div
 		class="d-flex align-items-center justify-content-center bg-body-tertiary text-body-tertiary-emphasis rounded border overflow-hidden"
-		style="width: 100px; height: 100px;"
+		style="width: {size}px; height: {size}px;"
 	>
 		<i class="bi bi-image"></i>
 	</div>
 {:else}
 	<div
 		class="d-flex align-items-center justify-content-center bg-secondary bg-opacity-25 rounded border overflow-hidden"
-		style="width: 100px; height: 100px;"
+		style="width: {size}px; height: {size}px;"
 	>
 		<div class="spinner-border spinner-border-sm text-secondary" role="status">
 			<span class="visually-hidden">Loading...</span>

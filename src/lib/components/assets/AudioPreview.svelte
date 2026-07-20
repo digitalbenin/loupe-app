@@ -1,14 +1,14 @@
 <script>
 	import BaseModal from '$lib/components/base/BaseModal.svelte';
-	let { url, alt = '', titleSuffix = '' } = $props();
+	let { url, alt = '', titleSuffix = '', size = 100 } = $props();
 	let isModalOpen = $state(false);
 </script>
 
 <button
 	type="button"
-    title="listen"
+	title="listen"
 	class="btn btn-light p-0 border overflow-hidden rounded d-block position-relative group-btn"
-	style="width: 100px; height: 100px; cursor: pointer;"
+	style="width: {size}px; height: {size}px; cursor: pointer;"
 	onclick={(e) => {
 		e.preventDefault();
 		isModalOpen = true;
