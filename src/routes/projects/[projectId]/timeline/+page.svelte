@@ -19,6 +19,7 @@
 			eventDateTo: ssp.string(''),
 			actorId: ssp.array([]),
 			actorRole: ssp.array([]),
+			actorAndMode: ssp.boolean(false),
 			searchField: ssp.array([]),
 			searchTerm: ssp.array([])
 		},
@@ -59,6 +60,7 @@
 		params.eventDateTo = filters.eventDateTo ?? params.eventDateTo;
 		params.actorId = filters.actorIds ?? params.actorId;
 		params.actorRole = filters.actorRoles ?? params.actorRole;
+		params.actorAndMode = filters.actorAndMode ?? params.actorAndMode;
 		params.searchField = filters.searchFields ?? params.searchField;
 		params.searchTerm = filters.searchTerms ?? params.searchTerm;
 	}
@@ -72,6 +74,7 @@
 			eventDateTo: params.eventDateTo ?? '',
 			actorIds: params.actorId ?? [],
 			actorRoles: params.actorRole ?? [],
+			actorAndMode: params.actorAndMode ?? false,
 			searchFields: params.searchField ?? [],
 			searchTerms: params.searchTerm ?? []
 		};
@@ -236,6 +239,7 @@
 			selectedEventDateTo={params.eventDateTo ?? ''}
 			selectedActorIds={params.actorId ?? []}
 			selectedActorRoleFilters={params.actorRole ?? []}
+			selectedActorAndMode={params.actorAndMode ?? false}
 			selectedSearchFields={params.searchField ?? []}
 			selectedSearchTerms={params.searchTerm ?? []}
 			onFiltersChange={handleFiltersChange}

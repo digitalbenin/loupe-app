@@ -12,12 +12,13 @@ export async function load({ params, url }) {
 	const eventDateTo = String(url.searchParams.get('eventDateTo') ?? '').trim();
 	const actorIds = readSspArrayParam(url.searchParams, 'actorId');
 	const actorRoles = normalizeObjectEventActorRoleFilters(readSspArrayParam(url.searchParams, 'actorRole'));
+	const actorAndMode = String(url.searchParams.get('actorAndMode') ?? '').trim() === 'true';
 	const searchFields = readSspArrayParam(url.searchParams, 'searchField');
 	const searchTerms = readSspArrayParam(url.searchParams, 'searchTerm');
 
 	const filterOptions = {
 		objectIds, ownerIds, eventTypes, eventDateFrom, eventDateTo,
-		actorIds, actorRoles, searchFields, searchTerms,
+		actorIds, actorRoles, actorAndMode, searchFields, searchTerms,
 		page: 1, pageSize: PROJECT_HOME_PAGE_SIZE
 	};
 
@@ -29,7 +30,8 @@ export async function load({ params, url }) {
 			objectFilters: {
 				objectIdFilters: objectIds, ownerIdFilters: ownerIds,
 				eventTypeFilters: eventTypes, eventDateFrom, eventDateTo,
-				actorIdFilters: actorIds, actorRoleFilters: actorRoles
+				actorIdFilters: actorIds, actorRoleFilters: actorRoles,
+				actorAndMode
 			}
 		}),
 		countProjectObjects(params.projectId)

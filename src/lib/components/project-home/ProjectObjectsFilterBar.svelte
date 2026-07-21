@@ -1,6 +1,7 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { watch } from 'runed';
+	import { IconCirclesRelation } from '@tabler/icons-svelte';
 	import { EVENT_TYPE_SELECT_ITEMS } from '$lib/config/event-types.js';
 	import {
 		normalizeObjectEventActorRoleFilters,
@@ -27,6 +28,7 @@
 		selectedEventDateTo = '',
 		selectedActorIds = [],
 		selectedActorRoleFilters = [],
+		selectedActorAndMode = false,
 		selectedSearchFields = [],
 		selectedSearchTerms = [],
 		onFiltersChange = () => {}
@@ -251,7 +253,11 @@
 	}
 
 	function clearActorFilter() {
-		updateFilters({ actorIds: [], actorRoles: [] });
+		updateFilters({ actorIds: [], actorRoles: [], actorAndMode: false });
+	}
+
+	function handleToggleActorAndMode() {
+		updateFilters({ actorAndMode: !Boolean(selectedActorAndMode) });
 	}
 
 	function clearDateFilter() {
@@ -330,6 +336,17 @@
 
 				<div class="col-12 col-md-6 col-xl">
 					<ProjectFilterField label="Event actors" onOpen={() => (isActorModalOpen = true)}>
+						{#snippet extra()}
+							<button
+								type="button"
+								class="btn btn-sm py-0 px-1 border-0"
+								class:text-primary={selectedActorAndMode}
+								class:text-secondary={!selectedActorAndMode}
+								onclick={(e) => { e.stopPropagation(); handleToggleActorAndMode(); }}
+							>
+								<IconCirclesRelation size={14} />
+							</button>
+						{/snippet}
 						{#if selectedActorFilterRows.length === 0}
 							<span class="small fw-semibold text-primary">+ add filter</span>
 						{:else}
