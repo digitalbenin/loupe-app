@@ -107,7 +107,7 @@
 					About exporting data
 				</h3>
 				<p class="text-secondary mb-0">
-					Export your project data as a file you can use outside Okpan — for analysis, sharing, or
+					Export your project data as a file you can use outside Loupe — for analysis, sharing, or
 					archiving. You can choose the format and filter exactly which objects to include before
 					exporting.
 				</p>
