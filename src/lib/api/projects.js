@@ -16,6 +16,8 @@ import {
 	listRecentRecords
 } from '$lib/db/queries.js';
 
+import { getProjectMediaSize as getProjectMediaSizeService } from '$lib/services/assets.js';
+
 import { wrapDbCall } from './result.js';
 
 export function listProjects() {
@@ -84,6 +86,10 @@ export function countProjectActors(projectId) {
 
 export function countProjectReferences(projectId) {
 	return wrapDbCall(async () => countRecords('references', projectId));
+}
+
+export function getProjectMediaSize(projectId) {
+	return wrapDbCall(() => getProjectMediaSizeService(projectId));
 }
 
 export function getProjectRecentObjects(projectId, limit = 5) {

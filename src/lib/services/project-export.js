@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 
 import { getProject, queryProjectObjectsWithEvents, listEntityRecords } from '$lib/api/projects.js';
 import { listAllObjectEventRecords } from '$lib/api/object-events.js';
+import { readAsset, normalizeMediaEntries } from '$lib/services/assets.js';
 
 const MULTI_VALUE_SEPARATOR = '|';
 const MEDIA_RELATED_FIELDS = new Set(['media', 'importMedia']);
@@ -561,7 +562,7 @@ async function downloadFlatCsvExport(exportRows) {
 	};
 }
 
-async function downloadZipCsvExport(exportRows) {
+async function downloadZipCsvExport(exportRows, { projectId, includeMedia } = {}) {
 	const zip = new JSZip();
 	const zipTableRows = buildZipTableRows(exportRows);
 
@@ -569,6 +570,10 @@ async function downloadZipCsvExport(exportRows) {
 		const key = entity === 'object-events' ? 'objectEvents' : entity;
 		const rows = zipTableRows[key] ?? [];
 		zip.file(ZIP_FILE_NAMES[entity], buildCsv(rows));
+	}
+
+	if (includeMedia && projectId) {
+		await addProjectMediaToZip(zip, projectId);
 	}
 
 	const fileName = `${buildExportBaseName(exportRows.project.title)}-csv-export.zip`;
@@ -580,6 +585,39 @@ async function downloadZipCsvExport(exportRows) {
 		fileName,
 		message: 'ZIP export complete.'
 	};
+}
+
+async function addProjectMediaToZip(zip, projectId) {
+	const [objectsResult, referencesResult] = await Promise.all([
+		listEntityRecords('objects', projectId),
+		listEntityRecords('references', projectId)
+	]);
+
+	const objects = objectsResult.data ?? [];
+	const references = referencesResult.data ?? [];
+
+	const mediaEntries = [
+		...objects.flatMap((obj) => normalizeMediaEntries(obj.media)),
+		...references.flatMap((ref) => normalizeMediaEntries(ref.media))
+	].filter((entry) => !entry.remote);
+
+	const processed = new Set();
+
+	for (const entry of mediaEntries) {
+		// Skip duplicates and non-AVIF local media
+		if (!entry.url.endsWith('.avif') || processed.has(entry.url)) {
+			continue;
+		}
+		processed.add(entry.url);
+
+		try {
+			const buffer = await readAsset(entry.url);
+			const zipPath = `assets${entry.url.replace(`/projects/${projectId}`, '')}`;
+			zip.file(zipPath, buffer);
+		} catch {
+			// Silently skip files that can't be read
+		}
+	}
 }
 
 async function downloadObjectsJsonExport(exportRows) {
@@ -596,7 +634,7 @@ async function downloadObjectsJsonExport(exportRows) {
 	};
 }
 
-export async function downloadProjectExport(projectId, formatKey, filters = {}) {
+export async function downloadProjectExport(projectId, formatKey, filters = {}, includeMedia = false) {
 	const exportRows = await loadProjectExportRows(projectId, filters);
 
 	if (formatKey === 'flat-csv') {
@@ -604,7 +642,7 @@ export async function downloadProjectExport(projectId, formatKey, filters = {}) 
 	}
 
 	if (formatKey === 'zip-csv') {
-		return downloadZipCsvExport(exportRows);
+		return downloadZipCsvExport(exportRows, { projectId, includeMedia });
 	}
 
 	if (formatKey === 'objects-json') {

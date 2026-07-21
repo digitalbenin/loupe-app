@@ -227,74 +227,99 @@
 	</div>
 </div>
 
-<footer class="bg-white border-top border-secondary-subtle px-4 py-3 d-flex justify-content-between sticky-bottom mx-n4" style="z-index: 1030;">
-		{#if currentStep > 0}
-			<button
-				type="button"
-				class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2"
-				disabled={importing}
-				onclick={() => {
-					if (currentStep === 1) {
-						goToEntityStep();
-					} else if (currentStep === 2) {
-						goToSelectionStep();
-					}
-				}}
-			>
-				<i class="bi bi-arrow-left"></i>
-				<span>Back</span>
-			</button>
-		{:else}
-			<div></div>
-		{/if}
-		{#if currentStep === 0}
-			<button
-				type="button"
-				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
-				disabled={!selectedEntity}
-				onclick={goToNextStep}
-			>
-				<span>Next</span>
+<footer
+	class="bg-white border-top border-secondary-subtle px-4 py-3 d-flex justify-content-between sticky-bottom mx-n4"
+	style="z-index: 1030;"
+>
+	{#if currentStep > 0}
+		<button
+			type="button"
+			class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2"
+			disabled={importing}
+			onclick={() => {
+				if (currentStep === 1) {
+					goToEntityStep();
+				} else if (currentStep === 2) {
+					goToSelectionStep();
+				}
+			}}
+		>
+			<i class="bi bi-arrow-left"></i>
+			<span>Back</span>
+		</button>
+	{:else}
+		<div></div>
+	{/if}
+	{#if currentStep === 0}
+		<button
+			type="button"
+			class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+			disabled={!selectedEntity}
+			onclick={goToNextStep}
+		>
+			<span>Next</span>
+			<i class="bi bi-arrow-right"></i>
+		</button>
+	{:else if currentStep === 1}
+		<button
+			type="button"
+			class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+			disabled={!selectedFiles.length || analyzing}
+			onclick={goToNextStep}
+		>
+			<span>{analyzing ? 'Analyzing...' : 'Next'}</span>
+			{#if !analyzing}
 				<i class="bi bi-arrow-right"></i>
-			</button>
-		{:else if currentStep === 1}
+			{/if}
+		</button>
+	{:else if currentStep === 2 && !importSuccess}
+		<div class="d-flex align-items-center gap-3 flex-grow-1 justify-content-end">
+			{#if importing}
+				<div class="d-flex flex-column gap-1" style="width: 280px;">
+					<div class="d-flex justify-content-between small text-body-secondary">
+						<span>{importProgress.completedFiles} / {importProgress.totalFiles} files</span>
+						<span
+							>{importProgress.totalFiles
+								? Math.min(
+										100,
+										Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)
+									)
+								: 0}%</span
+						>
+					</div>
+					<div
+						class="progress"
+						style="height: 6px;"
+						role="progressbar"
+						aria-valuenow={importProgress.totalFiles
+							? Math.min(
+									100,
+									Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)
+								)
+							: 0}
+						aria-valuemin="0"
+						aria-valuemax="100"
+					>
+						<div
+							class="progress-bar progress-bar-striped progress-bar-animated"
+							style={`width: ${importProgress.totalFiles ? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)) : 0}%`}
+						></div>
+					</div>
+				</div>
+			{/if}
 			<button
 				type="button"
-				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
-				disabled={!selectedFiles.length || analyzing}
-				onclick={goToNextStep}
+				class="btn btn-primary btn-sm d-flex align-items-center gap-2 flex-shrink-0"
+				disabled={importing || !analysis?.readyFileCount}
+				onclick={handleImport}
 			>
-				<span>{analyzing ? 'Analyzing...' : 'Next'}</span>
-				{#if !analyzing}
-					<i class="bi bi-arrow-right"></i>
-				{/if}
-			</button>
-		{:else if currentStep === 2 && !importSuccess}
-			<div class="d-flex align-items-center gap-3 flex-grow-1 justify-content-end">
 				{#if importing}
-					<div class="d-flex flex-column gap-1" style="width: 280px;">
-						<div class="d-flex justify-content-between small text-body-secondary">
-							<span>{importProgress.completedFiles} / {importProgress.totalFiles} files</span>
-							<span>{importProgress.totalFiles ? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)) : 0}%</span>
-						</div>
-						<div class="progress" style="height: 6px;" role="progressbar" aria-valuenow={importProgress.totalFiles ? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)) : 0} aria-valuemin="0" aria-valuemax="100">
-							<div class="progress-bar progress-bar-striped progress-bar-animated" style={`width: ${importProgress.totalFiles ? Math.min(100, Math.round((importProgress.completedFiles / importProgress.totalFiles) * 100)) : 0}%`}></div>
-						</div>
-					</div>
+					<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
 				{/if}
-				<button
-					type="button"
-					class="btn btn-primary btn-sm d-flex align-items-center gap-2 flex-shrink-0"
-					disabled={importing || !analysis?.readyFileCount}
-					onclick={handleImport}
-				>
-					{#if importing}
-						<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-					{/if}
-					<span>{importing ? 'Uploading media' : 'Import'}</span>
-				</button>
-			</div>
-		{:else}
-			<div></div>
-		{/if}
-	</footer>
+				<span>{importing ? 'Uploading media' : 'Import'}</span>
+			</button>
+		</div>
+	{:else}
+		<div></div>
+	{/if}
+</footer>

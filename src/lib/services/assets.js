@@ -399,6 +399,18 @@ export async function ensureProjectAssetsRoot(projectId) {
 	await fs.mkdir(`/projects/${projectId}`, { recursive: true });
 }
 
+export async function getProjectMediaSize(projectId) {
+	const fs = await getFileSystem();
+	const entries = await fs.index();
+	let totalSize = 0;
+	for (const [path, stat] of entries) {
+		if (path.startsWith(`/projects/${projectId}/`) && stat.isFile) {
+			totalSize += stat.size;
+		}
+	}
+	return totalSize;
+}
+
 export async function removeAllAssets() {
 	const fs = await getFileSystem();
 	const projectsPath = '/projects';
