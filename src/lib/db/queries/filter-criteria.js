@@ -95,7 +95,7 @@ export function buildTextSearchColumnConditions(searchRows, projectId) {
 	return { objectConds, eventConds, allScopeConds };
 }
 
-export function buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters) {
+export function buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode = false) {
 	const conditions = [];
 
 	if (Array.isArray(eventTypeFilters) && eventTypeFilters.length > 0) {
@@ -107,29 +107,38 @@ export function buildEventFilterConditions(eventTypeFilters, eventDateFrom, even
 	if (eventDateTo) {
 		conditions.push(sql`${events.dateFilterStart} <= ${eventDateTo}`);
 	}
-	if (Array.isArray(actorIdFilters) && actorIdFilters.length > 0) {
-		const perActorConditions = [];
-		for (const actorId of actorIdFilters) {
-			perActorConditions.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
-			perActorConditions.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
-			perActorConditions.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
-		}
-		conditions.push(sql`(${sql.join(perActorConditions, sql` OR `)})`);
+
+	// Group actor conditions by actor ID so we can apply per-actor OR logic
+	// and inter-actor OR/AND logic based on actorAndMode.
+	const perActorSql = new Map();
+	for (const actorId of actorIdFilters ?? []) {
+		if (!perActorSql.has(actorId)) perActorSql.set(actorId, []);
+		const conds = perActorSql.get(actorId);
+		conds.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
+		conds.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
+		conds.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
 	}
-	if (Array.isArray(actorRoleFilters) && actorRoleFilters.length > 0) {
-		const roleConditions = [];
-		for (const filterValue of actorRoleFilters) {
-			const parsed = parseObjectEventActorRoleFilter(filterValue);
-			if (!parsed) continue;
-			const column = parsed.roleKey === 'source'
-				? objectEvents.sourceActorIds
-				: parsed.roleKey === 'target'
-					? objectEvents.targetActorIds
-					: objectEvents.intermediateActorIds;
-			roleConditions.push(sql`${column} ? ${parsed.actorId}`);
+	for (const filterValue of actorRoleFilters ?? []) {
+		const parsed = parseObjectEventActorRoleFilter(filterValue);
+		if (!parsed) continue;
+		if (!perActorSql.has(parsed.actorId)) perActorSql.set(parsed.actorId, []);
+		const conds = perActorSql.get(parsed.actorId);
+		const column = parsed.roleKey === 'source'
+			? objectEvents.sourceActorIds
+			: parsed.roleKey === 'target'
+				? objectEvents.targetActorIds
+				: objectEvents.intermediateActorIds;
+		conds.push(sql`${column} ? ${parsed.actorId}`);
+	}
+	if (perActorSql.size > 0) {
+		const orGroups = [];
+		for (const [, conds] of perActorSql) {
+			orGroups.push(sql`(${sql.join(conds, sql` OR `)})`);
 		}
-		if (roleConditions.length > 0) {
-			conditions.push(sql`(${sql.join(roleConditions, sql` OR `)})`);
+		if (actorAndMode) {
+			conditions.push(sql`(${sql.join(orGroups, sql` AND `)})`);
+		} else {
+			conditions.push(sql`(${sql.join(orGroups, sql` OR `)})`);
 		}
 	}
 

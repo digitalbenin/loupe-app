@@ -1,5 +1,5 @@
 <script>
-	let { label = '', onOpen = () => {}, children } = $props();
+	let { label = '', onOpen = () => {}, children, extra } = $props();
 
 	function handleKeydown(event) {
 		if (event.key === 'Enter' || event.key === ' ') {
@@ -10,7 +10,10 @@
 </script>
 
 <div class="d-flex flex-column gap-1">
-	<span class="small fw-semibold">{label}</span>
+	<div class="d-flex justify-content-between align-items-center">
+		<span class="small fw-semibold">{label}</span>
+		{@render extra?.()}
+	</div>
 	<div
 		role="button"
 		tabindex="0"

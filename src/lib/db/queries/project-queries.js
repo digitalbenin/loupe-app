@@ -183,6 +183,7 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles);
 	const eventDateFrom = toFilterDate(options.eventDateFrom);
 	const eventDateTo = toFilterDate(options.eventDateTo);
+	const actorAndMode = Boolean(options.actorAndMode);
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 
 	const pagination = normalizePaginationOptions(options);
@@ -202,7 +203,7 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 	if (textConds.allScopeConds.length > 0) objConds.push(sql`(${sql.join(textConds.allScopeConds, sql` OR `)})`);
 
 	// ---- Event-level filter conditions (structured + event-scoped text) ----
-	const structuredEventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters);
+	const structuredEventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode);
 	const hasStructuredOrEventFilters = structuredEventConds.length > 0 || textConds.eventConds.length > 0;
 	const allEventConds = [...structuredEventConds];
 	if (textConds.eventConds.length > 0) allEventConds.push(sql`(${sql.join(textConds.eventConds, sql` OR `)})`);
@@ -267,6 +268,7 @@ export async function queryProjectObjectsWithEvents(projectId, options = {}) {
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles);
 	const eventDateFrom = toFilterDate(options.eventDateFrom);
 	const eventDateTo = toFilterDate(options.eventDateTo);
+	const actorAndMode = Boolean(options.actorAndMode);
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 
 	const db = await getDb();
@@ -279,7 +281,7 @@ export async function queryProjectObjectsWithEvents(projectId, options = {}) {
 	if (textConds.objectConds.length > 0) objConds.push(sql`(${sql.join(textConds.objectConds, sql` OR `)})`);
 	if (textConds.allScopeConds.length > 0) objConds.push(sql`(${sql.join(textConds.allScopeConds, sql` OR `)})`);
 
-	const structuredEventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters);
+	const structuredEventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode);
 	const hasStructuredOrEventFilters = structuredEventConds.length > 0 || textConds.eventConds.length > 0;
 	const allEventConds = [...structuredEventConds];
 	if (textConds.eventConds.length > 0) allEventConds.push(sql`(${sql.join(textConds.eventConds, sql` OR `)})`);
@@ -427,6 +429,7 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 	const actorRoleFilters = normalizeObjectEventActorRoleFilters(options.actorRoles);
 	const eventDateFrom = toFilterDate(options.eventDateFrom);
 	const eventDateTo = toFilterDate(options.eventDateTo);
+	const actorAndMode = Boolean(options.actorAndMode);
 	const searchRows = normalizeSearchRows(options.searchFields ?? options.searchField, options.searchTerms ?? options.searchTerm);
 
 	const db = await getDb();
@@ -441,24 +444,34 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 		if (eventDateFrom) conditions.push(sql`${events.dateFilterEnd} >= ${eventDateFrom}`);
 		if (eventDateTo) conditions.push(sql`${events.dateFilterStart} <= ${eventDateTo}`);
 
-		if (actorIdFilters.length > 0 && !exclude.actor) {
-			const perActorConditions = [];
+		if (!exclude.actor) {
+			const perActorSql = new Map();
 			for (const actorId of actorIdFilters) {
-				perActorConditions.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
-				perActorConditions.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
-				perActorConditions.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
+				if (!perActorSql.has(actorId)) perActorSql.set(actorId, []);
+				const conds = perActorSql.get(actorId);
+				conds.push(sql`${objectEvents.sourceActorIds} ? ${actorId}`);
+				conds.push(sql`${objectEvents.targetActorIds} ? ${actorId}`);
+				conds.push(sql`${objectEvents.intermediateActorIds} ? ${actorId}`);
 			}
-			conditions.push(sql`(${sql.join(perActorConditions, sql` OR `)})`);
-		}
-		if (actorRoleFilters.length > 0 && !exclude.actor) {
-			const roleConds = [];
 			for (const fv of actorRoleFilters) {
 				const parsed = parseObjectEventActorRoleFilter(fv);
 				if (!parsed) continue;
+				if (!perActorSql.has(parsed.actorId)) perActorSql.set(parsed.actorId, []);
+				const conds = perActorSql.get(parsed.actorId);
 				const col = parsed.roleKey === 'source' ? objectEvents.sourceActorIds : parsed.roleKey === 'target' ? objectEvents.targetActorIds : objectEvents.intermediateActorIds;
-				roleConds.push(sql`${col} ? ${parsed.actorId}`);
+				conds.push(sql`${col} ? ${parsed.actorId}`);
 			}
-			if (roleConds.length > 0) conditions.push(sql`(${sql.join(roleConds, sql` OR `)})`);
+			if (perActorSql.size > 0) {
+				const orGroups = [];
+				for (const [, conds] of perActorSql) {
+					orGroups.push(sql`(${sql.join(conds, sql` OR `)})`);
+				}
+				if (actorAndMode) {
+					conditions.push(sql`(${sql.join(orGroups, sql` AND `)})`);
+				} else {
+					conditions.push(sql`(${sql.join(orGroups, sql` OR `)})`);
+				}
+			}
 		}
 
 		if (textSearchConds.objectConds.length > 0) conditions.push(sql`(${sql.join(textSearchConds.objectConds, sql` OR `)})`);
@@ -576,11 +589,11 @@ export async function getEntityOptions(entity, projectId, options = {}) {
 	}
 
 	if (entity === 'objects' && options.objectFilters) {
-		const { objectIdFilters, ownerIdFilters, eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters } = options.objectFilters;
+		const { objectIdFilters, ownerIdFilters, eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode } = options.objectFilters;
 		if (objectIdFilters.length > 0) conditions.push(inArray(objects.id, objectIdFilters));
 		if (ownerIdFilters.length > 0) conditions.push(inArray(objects.ownerId, ownerIdFilters));
 
-		const eventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters);
+		const eventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode);
 		if (eventConds.length > 0) {
 			conditions.push(sql`EXISTS (
 				SELECT 1 FROM ${objectEvents}
