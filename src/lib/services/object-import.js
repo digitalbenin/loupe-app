@@ -293,6 +293,27 @@ export function getEntityImportDefinitions() {
 	);
 }
 
+const SAMPLE_VALUES = {
+	objects: { title: 'Mona Lisa', inventoryNumber: 'INV-779', link: 'https://example.org/mona-lisa', media: 'photo.jpg' },
+	actors: { name: 'Leonardo da Vinci', description: 'Italian Renaissance painter', viafId: 'https://viaf.org/viaf/24698787', wikidataId: 'Q762', links: 'https://en.wikipedia.org/wiki/Leonardo_da_Vinci' },
+	events: { title: 'Acquisition by the Louvre', type: 'acquisition', dateEdtf: '1797', locationStart: 'Paris', locationEnd: 'Paris', description: 'Acquired during the Napoleonic campaigns', notes: 'Purchased from the heirs', price: '1500', currency: 'FRF' },
+	references: { title: 'Smith 2020', link: 'https://example.org/smith2020', description: 'A comprehensive study on Renaissance painting provenance', media: 'smith2020.pdf' }
+};
+
+export function generateSampleCsv(entity) {
+	const definition = getEntityImportDefinition(entity);
+	const headers = definition.allowedHeaders;
+	const sample = SAMPLE_VALUES[entity] ?? {};
+
+	const headerRow = headers.join(',');
+	const sampleRow = headers.map((h) => {
+		const val = sample[h];
+		return val != null && val.includes(',') ? `"${val}"` : (val ?? '');
+	}).join(',');
+
+	return `${headerRow}\n${sampleRow}\n`;
+}
+
 function stripBom(value) {
 	return value.replace(/^\uFEFF/, '');
 }

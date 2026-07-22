@@ -1,22 +1,17 @@
 <script>
-	import { goto, invalidateAll } from '$app/navigation';
-	import { resolve } from '$app/paths';
-
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { importEntityRecords } from '$lib/services/object-import.js';
 
 	let {
 		projectId,
 		definition = null,
 		parseResult = null,
-		goToUploadStep = () => {},
-		goToEntityStep = () => {},
-		resetImportFlow = () => {}
+		onImportSuccess = () => {},
+		onImportError = () => {},
+		importTrigger = $bindable(null),
+		importing = $bindable(false),
+		importSuccess = $bindable(null),
+		importError = $bindable('')
 	} = $props();
-
-	let importing = $state(false);
-	let importError = $state('');
-	let importSuccess = $state(null);
 
 	const entityLabel = $derived(definition?.label?.toLowerCase() ?? '');
 	const canImport = $derived(Boolean(parseResult?.records?.length));
@@ -50,6 +45,7 @@
 	async function handleImport() {
 		if (!canImport) {
 			importError = 'No parsed entities are available to import.';
+			onImportError(importError);
 			return;
 		}
 
@@ -64,31 +60,35 @@
 				records
 			);
 			importSuccess = { count: importedRecords.length };
-			await invalidateAll();
+			onImportSuccess(importedRecords);
 		} catch (error) {
 			importError = error instanceof Error ? error.message : String(error);
+			onImportError(importError);
 		} finally {
 			importing = false;
 		}
 	}
 
-	function handleOpenList() {
-		goto(resolve(`/projects/${projectId}/${parseResult.entity}`));
-	}
+	importTrigger = handleImport;
 </script>
 
 <div class="d-flex flex-column gap-3">
-	<div>
-		<h2 class="h4 mb-2">Review the parsed {entityLabel}</h2>
-		<p class="mb-0 text-body-secondary">
+	<div class="d-flex flex-column gap-2">
+		<h3
+			class="h3 mb-0"
+			style="font-family: 'Crimson Pro', serif; line-height: 1.2; letter-spacing: -0.02em;"
+		>
+			Review the parsed {entityLabel}
+		</h3>
+		<p class="text-secondary mb-0">
 			Check the mapped fields, then import the {entityLabel} directly from this step.
 		</p>
 	</div>
 
 	<div class="d-flex flex-wrap gap-3 small text-body-secondary">
-		<span><strong>{records.length}</strong> {entityLabel} ready</span>
+		<span>{records.length} {entityLabel} ready</span>
 		{#if customFields.length}
-			<span><strong>{customFields.length}</strong> custom fields</span>
+			<span>({customFields.length} custom {customFields.length === 1 ? 'field' : 'fields'})</span>
 		{/if}
 	</div>
 
@@ -103,7 +103,7 @@
 		</div>
 	{/if}
 
-	<div class="table-responsive border border-secondary-subtle rounded">
+	<div class="table-responsive border rounded">
 		<table class="table align-middle mb-0">
 			<thead>
 				<tr>
@@ -142,50 +142,7 @@
 
 	{#if importSuccess}
 		<div class="alert alert-success mb-0">
-			Imported {importSuccess.count}
-			{entityLabel} successfully.
+			Imported {importSuccess.count} {entityLabel} successfully.
 		</div>
 	{/if}
-
-	<div class="d-flex justify-content-between gap-2 flex-wrap">
-		<div class="d-flex gap-2 flex-wrap">
-			<BaseButton
-				class="btn btn-sm btn-outline-secondary"
-				icon="arrow-left"
-				text="Back"
-				onClick={goToUploadStep}
-			/>
-			<BaseButton
-				class="btn btn-sm btn-outline-secondary"
-				icon="boxes"
-				text="Change entity"
-				onClick={goToEntityStep}
-			/>
-		</div>
-		<div class="d-flex gap-2 flex-wrap justify-content-end">
-			{#if importSuccess}
-				<BaseButton
-					class="btn btn-sm btn-outline-secondary"
-					icon="arrow-counterclockwise"
-					text="Process another file"
-					onClick={resetImportFlow}
-				/>
-				<BaseButton
-					class="btn btn-sm btn-primary"
-					icon="list-ul"
-					text={`Open ${entityLabel}`}
-					onClick={handleOpenList}
-				/>
-			{:else}
-				<BaseButton
-					class="btn btn-sm btn-primary"
-					icon="database-add"
-					text={importing ? 'Importing...' : `Import ${entityLabel}`}
-					onClick={handleImport}
-					disabled={!canImport || importing}
-					loading={importing}
-				/>
-			{/if}
-		</div>
-	</div>
 </div>

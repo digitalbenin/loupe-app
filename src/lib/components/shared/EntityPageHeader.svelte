@@ -5,7 +5,8 @@
 		IconUsersGroup,
 		IconBooks,
 		IconPhotoUp,
-		IconTableExport
+		IconTableExport,
+		IconTableImport
 	} from '@tabler/icons-svelte';
 
 	let {
@@ -23,7 +24,9 @@
 		references: IconBooks,
 		images: IconPhotoUp,
 		'photo-up': IconPhotoUp,
-		download: IconTableExport
+		'photo-export': IconPhotoUp,
+		download: IconTableExport,
+		boxes: IconTableImport
 	};
 
 	const IconComponent = $derived(iconMap[icon] ?? IconBox);

@@ -4,9 +4,9 @@
 	const labels = $derived(stepLabels);
 </script>
 
-<div class="d-flex flex-wrap gap-5">
+<div class="d-flex gap-4">
 	{#each labels as label, index (label)}
-		<div class="d-flex gap-2 align-items-center me-5">
+		<div class="d-flex gap-2 align-items-center">
 			<div
 				class="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0 small fw-semibold"
 				style="width: 32px; height: 32px;"

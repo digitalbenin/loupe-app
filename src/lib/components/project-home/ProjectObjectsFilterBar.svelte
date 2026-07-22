@@ -342,7 +342,10 @@
 								class="btn btn-sm py-0 px-1 border-0"
 								class:text-primary={selectedActorAndMode}
 								class:text-secondary={!selectedActorAndMode}
-								onclick={(e) => { e.stopPropagation(); handleToggleActorAndMode(); }}
+								onclick={(e) => {
+									e.stopPropagation();
+									handleToggleActorAndMode();
+								}}
 							>
 								<IconCirclesRelation size={14} />
 							</button>

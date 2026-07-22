@@ -1,27 +1,52 @@
 <script>
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { IconBox, IconUsersGroup, IconCalendarEvent, IconBooks } from '@tabler/icons-svelte';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
 
 	let { entities = [], definitions = {}, onSelect = () => {} } = $props();
+
+	const entityIcons = {
+		objects: IconBox,
+		actors: IconUsersGroup,
+		events: IconCalendarEvent,
+		references: IconBooks
+	};
+
+	let selectedEntity = $state('');
+
+	function handleSelect(entity) {
+		selectedEntity = entity;
+		onSelect(entity);
+	}
 </script>
 
-<div class="d-flex flex-column gap-3">
+<div class="d-flex flex-column gap-4">
 	<div>
-		<h2 class="h4 mb-2">Choose what this CSV contains</h2>
-		<p class="mb-0 text-body-secondary">
+		<h3
+			class="h3 mb-2"
+			style="font-family: 'Crimson Pro', serif; line-height: 1.2; letter-spacing: -0.02em;"
+		>
+			Choose what to import
+		</h3>
+		<p class="text-secondary mb-0">
 			Start by choosing whether this batch imports objects, actors, events, or references.
 		</p>
 	</div>
 
-	<div class="d-flex flex-row justify-content-start flex-wrap gap-2">
+	<div class="d-flex gap-2">
 		{#each entities as entity (entity)}
-			<BaseButton
+			{@const IconComponent = entityIcons[entity] ?? IconBox}
+			<button
 				type="button"
-				class="btn btn-outline-primary"
-				text={definitions[entity].label}
-				icon={ENTITY_CONFIG[entity].icon}
-				onclick={() => onSelect(entity)}
-			/>
+				class="d-inline-flex align-items-center gap-2 p-2 border rounded-4 btn btn-transparent"
+				class:btn-secondary={selectedEntity === entity}
+				onclick={() => handleSelect(entity)}
+			>
+				<IconComponent
+					size={32}
+					class={selectedEntity === entity ? 'text-white' : 'text-secondary'}
+				/>
+				<span>{definitions[entity]?.label ?? ENTITY_CONFIG[entity]?.label ?? entity}</span>
+			</button>
 		{/each}
 	</div>
 </div>

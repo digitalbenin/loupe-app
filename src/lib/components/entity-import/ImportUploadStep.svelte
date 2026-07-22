@@ -1,5 +1,6 @@
 <script>
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { generateSampleCsv } from '$lib/services/object-import.js';
+	import MediaUploadSection from '$lib/components/shared/MediaUploadSection.svelte';
 
 	let {
 		definition = null,
@@ -12,65 +13,81 @@
 	} = $props();
 
 	const entityLabel = $derived(definition?.label?.toLowerCase() ?? '');
+	const entity = $derived(definition?.entity ?? '');
+
+	function handleDownloadSample(e) {
+		e.preventDefault();
+		const csv = generateSampleCsv(entity);
+		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `${entityLabel}-sample.csv`;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
+
+	function handleFilesDrop(files) {
+		if (files?.length) {
+			onFileChange({ currentTarget: { files: [files[0]] } });
+		}
+	}
 </script>
 
 <div class="d-flex flex-column gap-3">
-	<div>
-		<h2 class="h4 mb-2">Prepare the CSV for {entityLabel}</h2>
-		<ul class="mb-0 text-body-secondary ps-3">
-			{#each definition?.notes ?? [] as note (note)}
+	<div class="d-flex flex-column gap-2">
+		<h3
+			class="h3 mb-0"
+			style="font-family: 'Crimson Pro', serif; line-height: 1.2; letter-spacing: -0.02em;"
+		>
+			Prepare the CSV for {entityLabel}
+		</h3>
+
+		<ul class="mb-0 ps-3">
+			<li>
+				<button
+					type="button"
+					onclick={handleDownloadSample}
+					class="btn btn-link p-0 border-0 align-baseline text-body text-decoration-underline"
+					>Download</button
+				>
+				the template in tabular format
+			</li>
+			{#each (definition?.notes ?? []).filter((n) => entity === 'objects' || !n.includes('semicolons')) as note (note)}
 				<li>{note}</li>
 			{/each}
 		</ul>
 	</div>
 
-	<div class="bg-body-tertiary rounded p-3 border border-secondary-subtle d-flex flex-column gap-2">
+	{#if definition?.allowedValues?.length}
 		<div>
-			<p class="mb-2 fw-semibold">Sample header</p>
-			<code>{definition?.sampleHeader}</code>
+			<p class="mb-1 fw-semibold small">Allowed values</p>
+			<div class="small text-secondary">
+				{definition.allowedValues.join(', ')}
+			</div>
 		</div>
-		{#if definition?.allowedValues?.length}
-			<div>
-				<p class="mb-2 fw-semibold">Allowed values</p>
-				<div class="small text-body-secondary">
-					{definition.allowedValues.join(', ')}
-				</div>
+	{/if}
+
+	<MediaUploadSection
+		id="entities-import-csv"
+		sectionLabel=""
+		title=""
+		supportedFormats={['CSV']}
+		files={selectedFile ? [{ name: selectedFile.name }] : []}
+		fullWidth={true}
+		showLinkMedia={false}
+		onFilesDrop={handleFilesDrop}
+		onLinkMedia={() => {}}
+		infoTooltip=""
+	>
+		{#if selectedFile}
+			<div class="d-flex align-items-center gap-2 p-2 border rounded">
+				<span class="small">{selectedFile.name}</span>
 			</div>
 		{/if}
-	</div>
-
-	<div class="d-flex flex-column gap-2">
-		<label class="form-label fw-semibold mb-0" for="entities-import-file">CSV file</label>
-		<input
-			id="entities-import-file"
-			class="form-control"
-			type="file"
-			accept=".csv,text/csv"
-			onchange={onFileChange}
-		/>
-		{#if selectedFile}
-			<p class="mb-0 small text-body-secondary">Selected file: {selectedFile.name}</p>
-		{/if}
-	</div>
+	</MediaUploadSection>
 
 	{#if parseError}
 		<div class="alert alert-danger mb-0">{parseError}</div>
 	{/if}
-
-	<div class="d-flex justify-content-between gap-2 flex-wrap">
-		<BaseButton
-			class="btn btn-sm btn-outline-secondary"
-			icon="arrow-left"
-			text="Change entity"
-			onClick={onBack}
-		/>
-		<BaseButton
-			class="btn btn-sm btn-primary"
-			icon="file-earmark-arrow-up"
-			text={parsing ? 'Reading CSV...' : `Preview ${entityLabel}`}
-			onClick={onPreview}
-			disabled={parsing}
-			loading={parsing}
-		/>
-	</div>
 </div>

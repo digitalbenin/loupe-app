@@ -7,6 +7,8 @@
 		title = '',
 		supportedFormats = [],
 		files = [],
+		fullWidth = false,
+		showLinkMedia = true,
 		onFilesDrop = () => {},
 		onLinkMedia = () => {},
 		infoTooltip = '',
@@ -79,14 +81,16 @@
 				</span>
 			{/if}
 		</div>
-		<button
-			type="button"
-			class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2"
-			onclick={onLinkMedia}
-		>
-			<IconPlus size={14} />
-			<span>Link media</span>
-		</button>
+		{#if showLinkMedia}
+			<button
+				type="button"
+				class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2"
+				onclick={onLinkMedia}
+			>
+				<IconPlus size={14} />
+				<span>Link media</span>
+			</button>
+		{/if}
 	</div>
 
 	<input id={inputId} class="d-none" type="file" multiple onchange={handleFileInputChange} />
@@ -98,7 +102,9 @@
 			class="d-flex flex-column gap-3 align-items-center justify-content-center px-2 py-4 border border-dashed rounded-4 bg-transparent {isDragging
 				? 'border-primary'
 				: 'border-secondary-subtle'}"
-			style="width: 200px; aspect-ratio: 1 / 1; cursor: pointer;"
+			style={fullWidth
+				? 'width: 100%; height: 200px; cursor: pointer;'
+				: 'width: 200px; aspect-ratio: 1 / 1; cursor: pointer;'}
 			onclick={openFilePicker}
 			onkeydown={(e) => {
 				if (e.key === 'Enter' || e.key === ' ') {
