@@ -14,10 +14,7 @@
 	style="min-width: 260px;"
 >
 	<div class="d-flex flex-column gap-2">
-		<p
-			class="mb-0 text-uppercase small fw-semibold"
-			style="letter-spacing: 0.24px; font-size: 12px;"
-		>
+		<p class="mb-0 text-uppercase fs-8 fw-semibold" style="letter-spacing: 0.24px;">
 			About this {tabs[0]?.entityLabel || 'item'}
 		</p>
 		<nav class="d-flex flex-column gap-1">
@@ -54,10 +51,7 @@
 
 	{#if activity?.createdAt || activity?.updatedAt}
 		<div class="d-flex flex-column gap-2">
-			<p
-				class="mb-0 text-uppercase small fw-semibold"
-				style="letter-spacing: 0.24px; font-size: 12px;"
-			>
+			<p class="mb-0 text-uppercase fs-8 fw-semibold" style="letter-spacing: 0.24px;">
 				Activity
 			</p>
 			<div class="d-flex flex-column gap-1">

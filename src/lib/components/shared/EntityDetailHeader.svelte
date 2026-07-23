@@ -28,12 +28,7 @@
 			<span class="small text-body-secondary">{entityLabel}</span>
 		</div>
 		<div class="d-flex align-items-center gap-2 flex-wrap">
-			<h2
-				class="h2 mb-0"
-				style="font-family: 'Crimson Pro', serif; line-height: 1.2; letter-spacing: -0.02em;"
-			>
-				{title}
-			</h2>
+			<h2 class="h2 mb-0">{title}</h2>
 			{#if status}
 				<span
 					class="badge rounded-pill fw-normal"

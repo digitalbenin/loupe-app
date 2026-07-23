@@ -153,10 +153,7 @@
 			class:border-bottom={sectionIndex < sections.length - 1}
 			class:border-secondary-subtle={sectionIndex < sections.length - 1}
 		>
-			<p
-				class="mb-0 text-uppercase small fw-semibold"
-				style="letter-spacing: 0.24px; font-size: 12px;"
-			>
+			<p class="mb-0 text-uppercase fs-8 fw-semibold" style="letter-spacing: 0.24px;">
 				{config.sectionLabels?.[sectionKey] || sectionKey}
 			</p>
 			<div class="d-flex flex-column gap-3">

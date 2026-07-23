@@ -221,14 +221,14 @@
 				>
 					<button
 						type="button"
-						class={`btn ${valueKind === 'single' ? 'btn-primary' : 'btn-outline-secondary'}`}
+						class={`btn ${valueKind === 'single' ? 'btn-secondary' : 'btn-outline-secondary'}`}
 						onclick={() => switchValueKind('single')}
 					>
-						Single Date
+						Single date
 					</button>
 					<button
 						type="button"
-						class={`btn ${valueKind === 'period' ? 'btn-primary' : 'btn-outline-secondary'}`}
+						class={`btn ${valueKind === 'period' ? 'btn-secondary' : 'btn-outline-secondary'}`}
 						onclick={() => switchValueKind('period')}
 					>
 						Period
@@ -248,7 +248,7 @@
 	{#if editorMode === 'guided'}
 		<div class={valueKind === 'single' ? 'row g-0' : ''}>
 			<div class={valueKind === 'single' ? 'col-12 col-md-6' : ''}>
-				<div class="border rounded-3 p-3 bg-body-tertiary">
+				<div class="border rounded p-4 bg-gray-300">
 					{#if valueKind === 'single'}
 						{@const bound = singleModel.date}
 						<div class="row g-3">
@@ -401,7 +401,7 @@
 							{#each ['start', 'end'] as position (position)}
 								{@const bound = periodModel[position]}
 								<fieldset class="col-12 col-lg-6">
-									<legend class="h6 mb-3 text-capitalize">{position} bound</legend>
+									<p class="fw-semibold mb-3 text-capitalize">{position} bound</p>
 									<div class="vstack gap-2">
 										<div>
 											<label

@@ -17,11 +17,11 @@
 	const SELECT_COLUMN_WIDTH = '2.5rem';
 	const TITLE_COLUMN_MIN_WIDTH = '9rem';
 	const COUNT_COLUMN_WIDTH = '4rem';
-	const TYPE_COLUMN_WIDTH = '9rem';
-	const DATE_COLUMN_WIDTH = '9rem';
-	const LOCATION_COLUMN_WIDTH = '12rem';
-	const TITLE_COLUMN_WIDTH = `max(${TITLE_COLUMN_MIN_WIDTH}, calc(100% - ${SELECT_COLUMN_WIDTH} - ${COUNT_COLUMN_WIDTH} - ${TYPE_COLUMN_WIDTH} - ${DATE_COLUMN_WIDTH} - ${LOCATION_COLUMN_WIDTH} - ${LOCATION_COLUMN_WIDTH}))`;
-	const TABLE_MIN_WIDTH = `calc(${SELECT_COLUMN_WIDTH} + ${TITLE_COLUMN_MIN_WIDTH} + ${COUNT_COLUMN_WIDTH} + ${TYPE_COLUMN_WIDTH} + ${DATE_COLUMN_WIDTH} + ${LOCATION_COLUMN_WIDTH} + ${LOCATION_COLUMN_WIDTH})`;
+	const TYPE_COLUMN_WIDTH = '10rem';
+	const DATE_COLUMN_WIDTH = '10rem';
+	const LOCATION_COLUMN_WIDTH = '10rem';
+	const TITLE_COLUMN_WIDTH = `max(${TITLE_COLUMN_MIN_WIDTH}, calc(100% - ${SELECT_COLUMN_WIDTH} - ${COUNT_COLUMN_WIDTH} - ${TYPE_COLUMN_WIDTH} - ${DATE_COLUMN_WIDTH} - ${LOCATION_COLUMN_WIDTH}))`;
+	const TABLE_MIN_WIDTH = `calc(${SELECT_COLUMN_WIDTH} + ${TITLE_COLUMN_MIN_WIDTH} + ${COUNT_COLUMN_WIDTH} + ${TYPE_COLUMN_WIDTH} + ${DATE_COLUMN_WIDTH} + ${LOCATION_COLUMN_WIDTH})`;
 
 	function isSelected(recordId) {
 		return selectedIds.includes(recordId);
@@ -36,11 +36,10 @@
 		<colgroup>
 			<col style={`width: ${SELECT_COLUMN_WIDTH};`} />
 			<col style={`width: min(${TITLE_COLUMN_WIDTH}, 480px);`} />
-			<col style={`width: ${COUNT_COLUMN_WIDTH};`} />
 			<col style={`width: ${TYPE_COLUMN_WIDTH};`} />
 			<col style={`width: ${DATE_COLUMN_WIDTH};`} />
 			<col style={`width: ${LOCATION_COLUMN_WIDTH};`} />
-			<col style={`width: ${LOCATION_COLUMN_WIDTH};`} />
+			<col style={`width: ${COUNT_COLUMN_WIDTH};`} />
 		</colgroup>
 
 		<thead>
@@ -57,17 +56,12 @@
 				<th class="py-2 fw-semibold small text-body-secondary text-start text-wrap lh-sm"
 					>{labelFor('title')}</th
 				>
-				<th class="py-2 fw-semibold small text-body-secondary text-start"
-					>{labelFor('linkedObjectsCount')}</th
-				>
 				<th class="py-2 fw-semibold small text-body-secondary text-start">{labelFor('type')}</th>
 				<th class="py-2 fw-semibold small text-body-secondary text-start">{labelFor('dateEdtf')}</th
 				>
-				<th class="py-2 fw-semibold small text-body-secondary text-start"
-					>{labelFor('locationStart')}</th
-				>
-				<th class="py-2 fw-semibold small text-body-secondary text-start"
-					>{labelFor('locationEnd')}</th
+				<th class="py-2 fw-semibold small text-body-secondary text-start">Locations</th>
+				<th class="py-2 fw-semibold small text-body-secondary text-end"
+					>{labelFor('linkedObjectsCount')}</th
 				>
 			</tr>
 		</thead>
@@ -93,20 +87,22 @@
 							{formatValue(String(record.title ?? '').trim() || 'untitled', 'title')}
 						</button>
 					</td>
-					<td class="py-2 align-middle small text-body-secondary"
-						>{formatValue(record.linkedObjectsCount, 'linkedObjectsCount')}</td
-					>
 					<td class="py-2 align-middle text-break small text-body-secondary"
 						>{formatValue(record.type, 'type')}</td
 					>
 					<td class="py-2 align-middle text-break small text-body-secondary"
 						>{formatValue(record.dateEdtf, 'dateEdtf')}</td
 					>
-					<td class="py-2 align-middle text-break small text-body-secondary"
-						>{formatValue(record.locationStart, 'locationStart')}</td
-					>
-					<td class="py-2 align-middle text-break small text-body-secondary"
-						>{formatValue(record.locationEnd, 'locationEnd')}</td
+					<td class="py-2 align-middle text-break small text-body-secondary">
+						{#if record.locationStart}
+							<div>{formatValue(record.locationStart, 'locationStart')}</div>
+						{/if}
+						{#if record.locationEnd}
+							<div>{formatValue(record.locationEnd, 'locationEnd')}</div>
+						{/if}
+					</td>
+					<td class="py-2 align-middle small text-body-secondary text-end"
+						>{formatValue(record.linkedObjectsCount, 'linkedObjectsCount')}</td
 					>
 				</tr>
 			{/each}
