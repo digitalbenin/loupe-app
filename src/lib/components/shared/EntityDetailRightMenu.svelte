@@ -51,9 +51,7 @@
 
 	{#if activity?.createdAt || activity?.updatedAt}
 		<div class="d-flex flex-column gap-2">
-			<p class="mb-0 text-uppercase fs-8 fw-semibold" style="letter-spacing: 0.24px;">
-				Activity
-			</p>
+			<p class="mb-0 text-uppercase fs-8 fw-semibold" style="letter-spacing: 0.24px;">Activity</p>
 			<div class="d-flex flex-column gap-1">
 				{#if activity.createdAt}
 					<p class="mb-0 small text-body-secondary">

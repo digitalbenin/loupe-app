@@ -1,12 +1,29 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
 	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
-	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import { createActor } from '$lib/api/actors.js';
+	import { createReference } from '$lib/api/references.js';
+	import DialogCarousel from '$lib/components/shared/DialogCarousel.svelte';
+	import ObjectEventLinkDialogFooter from '$lib/components/shared/ObjectEventLinkDialogFooter.svelte';
 	import { createEntity } from '$lib/api/entity-lifecycle.js';
 	import { createObjectEventLink, updateObjectEventLink } from '$lib/api/object-events.js';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
+	import {
+		cloneSelectOptions,
+		createInitialActorStateFrom,
+		createInitialEventState,
+		createInitialEventStateFrom,
+		createInitialLinkState,
+		getActorOptionLabel,
+		getEventOptionLabel,
+		getReferenceOptionLabel,
+		getInitialActorIds,
+		mergeFixedValue
+	} from '$lib/utils/object-event-link.js';
+	import { formatEdtfIntervalForDisplay } from '$lib/utils/edtf.js';
+	import ObjectEventInlineEntityForm from '$lib/components/shared/ObjectEventInlineEntityForm.svelte';
 	import ObjectEventInlineEventForm from '$lib/components/shared/ObjectEventInlineEventForm.svelte';
 	import ObjectEventLinkFormPanel from '$lib/components/shared/ObjectEventLinkFormPanel.svelte';
 
@@ -20,12 +37,21 @@
 		fixedActorRole = 'intermediate',
 		fixedReferenceId = null,
 		link = null,
+		linkedObjectsCount = 0,
 		onSaved = () => {},
 		allowInlineEventCreate = false
 	} = $props();
 
 	const EVENT_CONFIG = ENTITY_CONFIG.events;
 	const EVENT_FIELDS = EVENT_CONFIG.fields.filter(
+		(field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'files'
+	);
+	const ACTOR_CONFIG = ENTITY_CONFIG.actors;
+	const ACTOR_FIELDS = ACTOR_CONFIG.fields.filter(
+		(field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'files'
+	);
+	const REFERENCE_CONFIG = ENTITY_CONFIG.references;
+	const REFERENCE_FIELDS = REFERENCE_CONFIG.fields.filter(
 		(field) => field.name !== 'id' && field.name !== 'projectId' && field.type !== 'files'
 	);
 
@@ -35,6 +61,11 @@
 	let dialogView = $state('link');
 	let eventSaving = $state(false);
 	let eventSubmitError = $state('');
+	let actorSaving = $state(false);
+	let actorSubmitError = $state('');
+	let actorCreateRole = $state(null);
+	let referenceSaving = $state(false);
+	let referenceSubmitError = $state('');
 	let formState = $state({
 		objectId: '',
 		eventId: '',
@@ -45,93 +76,90 @@
 		notes: '',
 		projectId: ''
 	});
-	let eventFormState = $state(createInitialEventState());
+	let eventFormState = $state(createInitialEventState(EVENT_FIELDS, ''));
+	let actorFormState = $state(createInitialActorStateFrom(ACTOR_FIELDS, () => projectId));
+	let referenceFormState = $state(createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId));
 
 	const eventValidationState = $derived.by(() =>
 		validateEntityForm('events', eventFormState, EVENT_CONFIG)
 	);
 	const eventHasValidationErrors = $derived(eventValidationState.hasErrors);
 
-	function cloneSelectOptions(options = {}) {
-		return {
-			objects: [...(options.objects ?? [])],
-			events: [...(options.events ?? [])],
-			actors: [...(options.actors ?? [])],
-			references: [...(options.references ?? [])]
-		};
-	}
+	const actorValidationState = $derived.by(() =>
+		validateEntityForm('actors', actorFormState, ACTOR_CONFIG)
+	);
+	const actorHasValidationErrors = $derived(actorValidationState.hasErrors);
 
-	function createInitialEventState(currentProjectId = '') {
-		return Object.fromEntries([
-			['projectId', currentProjectId ?? ''],
-			...EVENT_FIELDS.map((field) => [field.name, ''])
-		]);
-	}
+	const referenceValidationState = $derived.by(() =>
+		validateEntityForm('references', referenceFormState, REFERENCE_CONFIG)
+	);
+	const referenceHasValidationErrors = $derived(referenceValidationState.hasErrors);
 
-	function createInitialEventStateFrom(getProjectId) {
-		return createInitialEventState(getProjectId());
-	}
+	function upsertOption(entityKey, option) {
+		const next = [...(localSelectOptions[entityKey] ?? [])];
+		const existingIndex = next.findIndex((item) => item.value === option.value);
 
-	function createInitialLinkState() {
-		return {
-			objectId: fixedObjectId ?? link?.objectId ?? '',
-			eventId: fixedEventId ?? link?.eventId ?? '',
-			...Object.fromEntries(
-				OBJECT_EVENT_ACTOR_ROLES.map((role) => [role.idsField, getInitialActorIds(role)])
-			),
-			referenceIds: mergeFixedValue(link?.referenceIds ?? [], fixedReferenceId) ?? [],
-			notes: link?.notes ?? '',
-			projectId
+		if (existingIndex === -1) {
+			next.push(option);
+		} else {
+			next[existingIndex] = option;
+		}
+
+		localSelectOptions = {
+			...localSelectOptions,
+			[entityKey]: next
 		};
 	}
 
 	function resetInlineEventState() {
 		eventSaving = false;
 		eventSubmitError = '';
-		eventFormState = createInitialEventState(projectId);
+		eventFormState = createInitialEventStateFrom(EVENT_FIELDS, () => projectId);
 	}
 
-	function getEventOptionLabel(record) {
-		return String(record?.title ?? '').trim() || 'untitled';
+	function resetInlineActorState() {
+		actorSaving = false;
+		actorSubmitError = '';
+		actorFormState = createInitialActorStateFrom(ACTOR_FIELDS, () => projectId);
+		actorCreateRole = null;
 	}
 
-	function upsertEventOption(option) {
-		const nextEvents = [...(localSelectOptions.events ?? [])];
-		const existingIndex = nextEvents.findIndex((item) => item.value === option.value);
-
-		if (existingIndex === -1) {
-			nextEvents.push(option);
-		} else {
-			nextEvents[existingIndex] = option;
-		}
-
-		localSelectOptions = {
-			...localSelectOptions,
-			events: nextEvents
-		};
+	function resetInlineReferenceState() {
+		referenceSaving = false;
+		referenceSubmitError = '';
+		referenceFormState = createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId);
 	}
 
-	function mergeFixedValue(list, fixedValue) {
-		return fixedValue
-			? Array.from(new Set([fixedValue, ...(Array.isArray(list) ? list : [])]))
-			: list;
-	}
-
-	function getInitialActorIds(role) {
-		const fallbackActorIds = role.key === 'intermediate' ? (link?.actorIds ?? []) : [];
-		const initialValues = link?.[role.idsField] ?? fallbackActorIds;
-		const fixedValue = fixedActorRole === role.key ? fixedActorId : null;
-
-		return mergeFixedValue(initialValues, fixedValue) ?? [];
-	}
-
-	formState = createInitialLinkState();
+	formState = (() =>
+		createInitialLinkState(
+			fixedObjectId,
+			fixedEventId,
+			fixedActorId,
+			fixedActorRole,
+			fixedReferenceId,
+			link,
+			projectId,
+			OBJECT_EVENT_ACTOR_ROLES
+		))();
 	localSelectOptions = cloneSelectOptions((() => selectOptions)());
-	eventFormState = createInitialEventStateFrom(() => projectId);
+	eventFormState = createInitialEventStateFrom(EVENT_FIELDS, () => projectId);
+	actorFormState = createInitialActorStateFrom(ACTOR_FIELDS, () => projectId);
+	referenceFormState = createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId);
 
 	function openEventCreateView() {
 		dialogView = 'event-create';
 		eventSubmitError = '';
+	}
+
+	function openActorCreateView(role) {
+		actorCreateRole = OBJECT_EVENT_ACTOR_ROLES.find((r) => r.key === role) ?? null;
+		dialogView = 'actor-create';
+		actorSubmitError = '';
+	}
+
+	function openReferenceCreateView() {
+		dialogView = 'reference-create';
+		referenceSubmitError = '';
 	}
 
 	function returnToLinkView() {
@@ -140,6 +168,16 @@
 
 	function cancelInlineEventCreate() {
 		resetInlineEventState();
+		returnToLinkView();
+	}
+
+	function cancelInlineActorCreate() {
+		resetInlineActorState();
+		returnToLinkView();
+	}
+
+	function cancelInlineReferenceCreate() {
+		resetInlineReferenceState();
 		returnToLinkView();
 	}
 
@@ -168,12 +206,22 @@
 		}
 	}
 
+	async function afterInlineCreate(record, entityKey, labelFn, updateFormFn, resetFn) {
+		const nextOption = { value: record.id, label: labelFn(record) };
+		upsertOption(entityKey, nextOption);
+		updateFormFn(record);
+		resetFn();
+		returnToLinkView();
+		try {
+			await invalidateAll();
+		} catch {
+			// Keep the local option list even if the page context refresh fails.
+		}
+	}
+
 	async function handleCreateEvent(event) {
 		event?.preventDefault();
-
-		if (eventSaving || eventHasValidationErrors) {
-			return;
-		}
+		if (eventSaving || eventHasValidationErrors) return;
 
 		eventSubmitError = '';
 		eventSaving = true;
@@ -182,81 +230,143 @@
 		if (eventResult.error) {
 			eventSubmitError = eventResult.error;
 		} else {
-			const record = eventResult.data;
-			const nextOption = {
-				value: record.id,
-				label: getEventOptionLabel(record)
-			};
-
-			upsertEventOption(nextOption);
-			formState = {
-				...formState,
-				eventId: record.id
-			};
-			resetInlineEventState();
-			returnToLinkView();
-
-			try {
-				await invalidateAll();
-			} catch {
-				// Keep the local option list even if the page context refresh fails.
-			}
+			await afterInlineCreate(
+				eventResult.data,
+				'events',
+				getEventOptionLabel,
+				(r) => {
+					formState = { ...formState, eventId: r.id };
+				},
+				resetInlineEventState
+			);
 		}
 		eventSaving = false;
 	}
+
+	async function handleCreateActor(event) {
+		event?.preventDefault();
+		if (actorSaving || actorHasValidationErrors || !actorCreateRole) return;
+
+		actorSubmitError = '';
+		actorSaving = true;
+
+		const actorPayload = {
+			...actorFormState,
+			id: crypto.randomUUID(),
+			createdAt: new Date().toISOString(),
+			updatedAt: new Date().toISOString()
+		};
+		const actorResult = await createActor(actorPayload);
+		if (actorResult.error) {
+			actorSubmitError = actorResult.error;
+		} else {
+			const idsField = actorCreateRole.idsField;
+			await afterInlineCreate(
+				actorResult.data,
+				'actors',
+				getActorOptionLabel,
+				(r) => {
+					formState = { ...formState, [idsField]: [...(formState[idsField] ?? []), r.id] };
+				},
+				resetInlineActorState
+			);
+		}
+		actorSaving = false;
+	}
+
+	async function handleCreateReference(event) {
+		event?.preventDefault();
+		if (referenceSaving || referenceHasValidationErrors) return;
+
+		referenceSubmitError = '';
+		referenceSaving = true;
+
+		const referencePayload = {
+			...referenceFormState,
+			id: crypto.randomUUID(),
+			createdAt: new Date().toISOString(),
+			updatedAt: new Date().toISOString()
+		};
+		const referenceResult = await createReference(referencePayload);
+		if (referenceResult.error) {
+			referenceSubmitError = referenceResult.error;
+		} else {
+			await afterInlineCreate(
+				referenceResult.data,
+				'references',
+				getReferenceOptionLabel,
+				(r) => {
+					formState = {
+						...formState,
+						referenceIds: [...(formState.referenceIds ?? []), r.id]
+					};
+				},
+				resetInlineReferenceState
+			);
+		}
+		referenceSaving = false;
+	}
+
+	const dialogTitle = $derived.by(() => {
+		if (dialogView === 'event-create') return 'Create Event';
+		if (dialogView === 'actor-create') return 'Create Actor';
+		if (dialogView === 'reference-create') return 'Create Reference';
+		return 'Define the connection';
+	});
+
+	const dialogDescription = $derived.by(() => {
+		if (dialogView === 'event-create') {
+			return 'Create the event here, then use Save and set to return to the link with the new event already selected.';
+		}
+		if (dialogView === 'actor-create') {
+			return `Create the actor here, then use Create and select to return to the link with the new actor already added as ${actorCreateRole?.label ?? ''}.`;
+		}
+		if (dialogView === 'reference-create') {
+			return 'Create the reference here, then use Create and select to return to the link with the new reference already added.';
+		}
+		if (link?.id) {
+			return '';
+		}
+		return 'Create a link between an object and an event, with optional source, target, and intermediate actors, references, and notes.';
+	});
 </script>
 
 <BaseAlertDialog bind:open size="xl">
-	{#snippet title()}
-		{#if dialogView === 'event-create'}
-			Create Event
-		{:else}
-			{link?.id ? 'Edit Link' : 'Add Link'}
-		{/if}
-	{/snippet}
+	{#snippet title()}{dialogTitle}{/snippet}
+	{#snippet description()}{dialogDescription}{/snippet}
 
-	{#snippet description()}
-		{#if dialogView === 'event-create'}
-			Create the event here, then use Save and set to return to the link with the new event already
-			selected.
-		{:else}
-			{link?.id
-				? 'Update the link between this object and event, including source, target, and intermediate actors, references, and notes.'
-				: 'Create a link between an object and an event, with optional source, target, and intermediate actors, references, and notes.'}
-		{/if}
-	{/snippet}
-
-	<div class="mt-3 overflow-hidden position-relative">
-		<div
-			class="d-flex"
-			style={`width: 200%; transform: translateX(${dialogView === 'event-create' ? '-50%' : '0%'}); transition: transform 220ms ease; will-change: transform;`}
-		>
-			<div
-				class="w-50 flex-shrink-0 pe-md-2"
-				style="min-width: 0;"
-				inert={dialogView !== 'link'}
-				aria-hidden={dialogView !== 'link'}
-			>
-				<ObjectEventLinkFormPanel
-					bind:formState
-					selectOptions={localSelectOptions}
-					{fixedObjectId}
-					{fixedEventId}
-					{fixedActorId}
-					{fixedActorRole}
-					{fixedReferenceId}
-					{submitError}
-					{allowInlineEventCreate}
-					onAddEvent={openEventCreateView}
-				/>
-			</div>
-
-			<div
-				class="w-50 flex-shrink-0 ps-md-2"
-				style="min-width: 0;"
-				inert={dialogView !== 'event-create'}
-				aria-hidden={dialogView !== 'event-create'}
-			>
+	<DialogCarousel active={dialogView === 'link' ? 'left' : 'right'}>
+		{#snippet left()}
+			{#if link?.id}
+				{@const date = link.eventDateEdtf ? formatEdtfIntervalForDisplay(link.eventDateEdtf) : ''}
+				<div class="mb-3 vstack gap-1">
+					<div class="fw-semibold">
+						{link.eventTitle || 'untitled'}
+						{#if date && date !== '—'}
+							<span class="fw-normal text-body-secondary">({date})</span>
+						{/if}
+					</div>
+					<div class="small text-body-secondary">Linked objects: {linkedObjectsCount}</div>
+				</div>
+			{/if}
+			<ObjectEventLinkFormPanel
+				bind:formState
+				selectOptions={localSelectOptions}
+				{fixedObjectId}
+				{fixedEventId}
+				{fixedActorId}
+				{fixedActorRole}
+				{fixedReferenceId}
+				{submitError}
+				{allowInlineEventCreate}
+				{link}
+				onAddEvent={openEventCreateView}
+				onAddActor={openActorCreateView}
+				onAddReference={openReferenceCreateView}
+			/>
+		{/snippet}
+		{#snippet right()}
+			{#if dialogView === 'event-create'}
 				<ObjectEventInlineEventForm
 					formId="inline-event-create-form"
 					bind:formState={eventFormState}
@@ -266,33 +376,53 @@
 					selectOptions={localSelectOptions}
 					onSubmit={handleCreateEvent}
 				/>
-			</div>
-		</div>
-	</div>
+			{:else if dialogView === 'actor-create'}
+				<ObjectEventInlineEntityForm
+					formId="inline-actor-create-form"
+					entity="actors"
+					bind:formState={actorFormState}
+					fields={ACTOR_FIELDS}
+					validationState={actorValidationState}
+					submitError={actorSubmitError}
+					onSubmit={handleCreateActor}
+				/>
+			{:else if dialogView === 'reference-create'}
+				<ObjectEventInlineEntityForm
+					formId="inline-reference-create-form"
+					entity="references"
+					bind:formState={referenceFormState}
+					fields={REFERENCE_FIELDS}
+					validationState={referenceValidationState}
+					submitError={referenceSubmitError}
+					onSubmit={handleCreateReference}
+				/>
+			{/if}
+		{/snippet}
+	</DialogCarousel>
 
 	{#snippet footer()}
-		{#if dialogView === 'event-create'}
-			<BaseButton
-				class="btn btn-outline-secondary"
-				text="Cancel"
-				onClick={cancelInlineEventCreate}
-			/>
-			<BaseButton
-				class="btn btn-primary"
-				text="Save and set"
-				loading={eventSaving}
-				disabled={eventSaving || eventHasValidationErrors}
-				type="submit"
-				form="inline-event-create-form"
-			/>
-		{:else}
-			<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={() => (open = false)} />
-			<BaseButton
-				class="btn btn-primary"
-				text={link?.id ? 'Save Link' : 'Create Link'}
-				loading={saving}
-				onClick={handleSubmit}
-			/>
-		{/if}
+		<ObjectEventLinkDialogFooter
+			view={dialogView}
+			{saving}
+			{eventSaving}
+			{actorSaving}
+			{referenceSaving}
+			{eventHasValidationErrors}
+			{actorHasValidationErrors}
+			{referenceHasValidationErrors}
+			{link}
+			onCancel={() => {
+				if (dialogView === 'link') {
+					open = false;
+				} else if (dialogView === 'event-create') {
+					cancelInlineEventCreate();
+				} else if (dialogView === 'actor-create') {
+					cancelInlineActorCreate();
+				} else {
+					cancelInlineReferenceCreate();
+				}
+			}}
+			onSaveLink={handleSubmit}
+		/>
 	{/snippet}
 </BaseAlertDialog>

@@ -74,7 +74,10 @@
 
 <div>
 	{#if field.type !== 'files'}
-		<label class="form-label fw-semibold pb-2 d-flex align-items-center gap-1 mb-0" for={field.name}>
+		<label
+			class="form-label fw-semibold pb-2 d-flex align-items-center gap-1 mb-0"
+			for={field.name}
+		>
 			<span>{field.label}</span>
 			{#if required}
 				<span class="text-danger">*</span>

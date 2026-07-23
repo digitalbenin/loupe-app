@@ -43,8 +43,8 @@
 						<div class={`modal-dialog modal-dialog-scrollable ${size ? ` modal-${size}` : ''}`}>
 							<div class="modal-content">
 								<AlertDialog.Title class="modal-header">
-									<h1 class="modal-title fs-5">{@render title()}</h1>
-									<AlertDialog.Cancel class="btn-close"></AlertDialog.Cancel>
+									<h1 class="modal-title fs-5 text-truncate flex-grow-1 me-2">{@render title()}</h1>
+									<AlertDialog.Cancel class="btn-close flex-shrink-0"></AlertDialog.Cancel>
 								</AlertDialog.Title>
 								<div class="modal-body">
 									<AlertDialog.Description>

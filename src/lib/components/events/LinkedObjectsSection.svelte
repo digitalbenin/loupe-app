@@ -255,15 +255,19 @@
 					<!-- References -->
 					<div style="flex: 1 1 0; min-width: 0;">
 						{#if link.references?.length}
-							<div class="d-flex align-items-center gap-1">
-								{#if link.references[0].media?.length}
-									<EntityListMediaPreview media={link.references[0].media} size={27} />
-								{/if}
-								<a
-									href={`/projects/${projectId}/references/${link.references[0].id}`}
-									class="text-decoration-underline text-black small text-truncate"
-									>{link.references[0].title}</a
-								>
+							<div class="vstack gap-1">
+								{#each link.references as ref (ref.id)}
+									<div class="d-flex align-items-center gap-1">
+										{#if ref.media?.length}
+											<EntityListMediaPreview media={ref.media} size={27} />
+										{/if}
+										<a
+											href={`/projects/${projectId}/references/${ref.id}`}
+											class="text-decoration-underline text-black small text-truncate"
+											>{ref.title}</a
+										>
+									</div>
+								{/each}
 							</div>
 						{:else}
 							<span class="text-body-secondary small">—</span>
@@ -312,6 +316,7 @@
 		{selectOptions}
 		fixedEventId={eventId}
 		link={selectedLink}
+		linkedObjectsCount={linkedObjects.length}
 		onSaved={() => {
 			selectedLink = null;
 			invalidateAll();
