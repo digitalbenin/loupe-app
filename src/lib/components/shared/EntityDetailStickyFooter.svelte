@@ -6,6 +6,7 @@
 		IconAlertCircle
 	} from '@tabler/icons-svelte';
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import ActionFooter from './ActionFooter.svelte';
 
 	let {
 		deleteLabel = 'Delete',
@@ -21,20 +22,18 @@
 	const showError = $derived(saveStatus === 'error');
 </script>
 
-<footer
-	class="bg-white border-top border-secondary-subtle d-flex align-items-center justify-content-between gap-3 px-4 py-3 sticky-bottom mx-n4"
-	style="z-index: 1030;"
->
-	{#if onDelete}
-		<BaseButton
-			class="btn btn-sm btn-outline-danger"
-			iconComponent={IconTrash}
-			text={deleteLabel}
-			onClick={onDelete}
-		/>
-	{/if}
-
-	<div class="d-flex align-items-center gap-3 ms-auto">
+<ActionFooter rightClass="gap-3">
+	{#snippet left()}
+		{#if onDelete}
+			<BaseButton
+				class="btn btn-sm btn-outline-danger"
+				iconComponent={IconTrash}
+				text={deleteLabel}
+				onClick={onDelete}
+			/>
+		{/if}
+	{/snippet}
+	{#snippet right()}
 		{#if showSuccess}
 			<div class="d-flex align-items-center gap-1">
 				<IconMoodCheck size={16} stroke={1.5} class="text-success" />
@@ -53,5 +52,5 @@
 			loading={saving}
 			onClick={onSave}
 		/>
-	</div>
-</footer>
+	{/snippet}
+</ActionFooter>

@@ -1,6 +1,7 @@
 <script>
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import ActionFooter from '$lib/components/shared/ActionFooter.svelte';
 	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import ImportStepsIndicator from '$lib/components/entity-import/ImportStepsIndicator.svelte';
 	import MediaImportSelectEntityStep from '$lib/components/media-import/MediaImportSelectEntityStep.svelte';
@@ -227,53 +228,50 @@
 	</div>
 </div>
 
-<footer
-	class="bg-white border-top border-secondary-subtle px-4 py-3 d-flex justify-content-between sticky-bottom mx-n4"
-	style="z-index: 1030;"
->
-	{#if currentStep > 0}
-		<button
-			type="button"
-			class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2"
-			disabled={importing}
-			onclick={() => {
-				if (currentStep === 1) {
-					goToEntityStep();
-				} else if (currentStep === 2) {
-					goToSelectionStep();
-				}
-			}}
-		>
-			<i class="bi bi-arrow-left"></i>
-			<span>Back</span>
-		</button>
-	{:else}
-		<div></div>
-	{/if}
-	{#if currentStep === 0}
-		<button
-			type="button"
-			class="btn btn-primary btn-sm d-flex align-items-center gap-2"
-			disabled={!selectedEntity}
-			onclick={goToNextStep}
-		>
-			<span>Next</span>
-			<i class="bi bi-arrow-right"></i>
-		</button>
-	{:else if currentStep === 1}
-		<button
-			type="button"
-			class="btn btn-primary btn-sm d-flex align-items-center gap-2"
-			disabled={!selectedFiles.length || analyzing}
-			onclick={goToNextStep}
-		>
-			<span>{analyzing ? 'Analyzing...' : 'Next'}</span>
-			{#if !analyzing}
+<ActionFooter rightClass="flex-grow-1 justify-content-end gap-3">
+	{#snippet left()}
+		{#if currentStep > 0}
+			<button
+				type="button"
+				class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2"
+				disabled={importing}
+				onclick={() => {
+					if (currentStep === 1) {
+						goToEntityStep();
+					} else if (currentStep === 2) {
+						goToSelectionStep();
+					}
+				}}
+			>
+				<i class="bi bi-arrow-left"></i>
+				<span>Back</span>
+			</button>
+		{/if}
+	{/snippet}
+	{#snippet right()}
+		{#if currentStep === 0}
+			<button
+				type="button"
+				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+				disabled={!selectedEntity}
+				onclick={goToNextStep}
+			>
+				<span>Next</span>
 				<i class="bi bi-arrow-right"></i>
-			{/if}
-		</button>
-	{:else if currentStep === 2 && !importSuccess}
-		<div class="d-flex align-items-center gap-3 flex-grow-1 justify-content-end">
+			</button>
+		{:else if currentStep === 1}
+			<button
+				type="button"
+				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+				disabled={!selectedFiles.length || analyzing}
+				onclick={goToNextStep}
+			>
+				<span>{analyzing ? 'Analyzing...' : 'Next'}</span>
+				{#if !analyzing}
+					<i class="bi bi-arrow-right"></i>
+				{/if}
+			</button>
+		{:else if currentStep === 2 && !importSuccess}
 			{#if importing}
 				<div class="d-flex flex-column gap-1" style="width: 280px;">
 					<div class="d-flex justify-content-between small text-body-secondary">
@@ -318,8 +316,6 @@
 				{/if}
 				<span>{importing ? 'Uploading media' : 'Import'}</span>
 			</button>
-		</div>
-	{:else}
-		<div></div>
-	{/if}
-</footer>
+		{/if}
+	{/snippet}
+</ActionFooter>

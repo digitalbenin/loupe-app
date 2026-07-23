@@ -2,7 +2,13 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { IconArrowRight, IconArrowLeft, IconDatabase, IconFileImport } from '@tabler/icons-svelte';
+	import {
+		IconArrowRight,
+		IconArrowLeft,
+		IconDatabase,
+		IconFileImport
+	} from '@tabler/icons-svelte';
+	import ActionFooter from '$lib/components/shared/ActionFooter.svelte';
 	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
 	import ImportStepsIndicator from '$lib/components/entity-import/ImportStepsIndicator.svelte';
 	import ImportEntitySelectStep from '$lib/components/entity-import/ImportEntitySelectStep.svelte';
@@ -41,9 +47,7 @@
 		selectedEntity ? data.importDefinitions[selectedEntity] : null
 	);
 
-	const selectedImportEntityLabel = $derived(
-		selectedImportDefinition?.label?.toLowerCase() ?? ''
-	);
+	const selectedImportEntityLabel = $derived(selectedImportDefinition?.label?.toLowerCase() ?? '');
 
 	function resetImportResults() {
 		parseResult = null;
@@ -180,11 +184,8 @@
 	</div>
 </div>
 
-<footer
-	class="bg-white border-top border-secondary-subtle px-4 py-3 d-flex justify-content-between sticky-bottom mx-n4"
-	style="z-index: 1030;"
->
-	<div class="d-flex align-items-center gap-2">
+<ActionFooter>
+	{#snippet left()}
 		{#if currentStep > 0}
 			<button
 				type="button"
@@ -206,8 +207,8 @@
 				<span>{importSuccess ? 'Process another file' : 'Back'}</span>
 			</button>
 		{/if}
-	</div>
-	<div class="d-flex align-items-center gap-2">
+	{/snippet}
+	{#snippet right()}
 		{#if currentStep === 0}
 			<button
 				type="button"
@@ -258,5 +259,5 @@
 				{/if}
 			</button>
 		{/if}
-	</div>
-</footer>
+	{/snippet}
+</ActionFooter>
