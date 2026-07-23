@@ -17,12 +17,35 @@
 		submitError = '',
 		allowInlineEventCreate = false,
 		link = null,
+		linkedObjectsCount = 0,
 		onAddEvent = () => {},
 		onAddActor = () => {},
 		onAddReference = () => {}
 	} = $props();
 
-	const isEditing = $derived(Boolean(link?.id));
+	const isReadOnly = $derived(
+		Boolean(link?.id) ||
+			(Boolean(fixedObjectId || formState.objectId) && Boolean(fixedEventId || formState.eventId))
+	);
+
+	const readOnlyEvent = $derived.by(() => {
+		if (link?.eventTitle) return { title: link.eventTitle, dateEdtf: link.eventDateEdtf };
+		const event = (selectOptions.events ?? []).find((e) => e.value === formState.eventId);
+		return event ? { title: event.label, dateEdtf: event.dateEdtf } : null;
+	});
+
+	const readOnlyObject = $derived.by(() => {
+		if (link?.object) return link.object;
+		const obj = (selectOptions.objects ?? []).find((o) => o.value === formState.objectId);
+		return obj ? { title: obj.label, inventoryNumber: obj.inventoryNumber } : null;
+	});
+
+	const eventItems = $derived.by(() => {
+		return (selectOptions.events ?? []).map((event) => ({
+			id: event.value,
+			label: event.label
+		}));
+	});
 
 	const actorItems = $derived.by(() => {
 		return (selectOptions.actors ?? []).map((actor) => ({
@@ -44,7 +67,7 @@
 		<div class="alert alert-danger py-2 mb-0">{submitError}</div>
 	{/if}
 
-	{#if !isEditing}
+	{#if !isReadOnly && !fixedObjectId}
 		<div>
 			<label class="form-label fw-semibold mb-1" for="link-object">Object</label>
 			<BaseSelect
@@ -80,6 +103,30 @@
 					/>
 				{/if}
 			</div>
+		</div>
+	{/if}
+
+	{#if fixedObjectId && !link?.id}
+		<div>
+			<FilterSearchDropdown
+				items={eventItems}
+				single={true}
+				bind:singleValue={formState.eventId}
+				label="Event"
+				placeholder="Search events..."
+				id="link-event"
+			>
+				{#snippet labelAction()}
+					<button
+						type="button"
+						class="btn btn-link btn-sm p-0 d-inline-flex align-items-center gap-1"
+						onclick={() => onAddEvent()}
+					>
+						<IconPlus size={14} stroke={1.5} />
+						<span>add new</span>
+					</button>
+				{/snippet}
+			</FilterSearchDropdown>
 		</div>
 	{/if}
 

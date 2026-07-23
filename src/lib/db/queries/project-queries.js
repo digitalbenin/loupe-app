@@ -610,10 +610,26 @@ export async function getEntityOptions(entity, projectId, options = {}) {
 	if (labelField && labelField !== 'id') {
 		selectColumns[labelField] = table[labelField];
 	}
+	if (entity === 'objects') {
+		selectColumns.inventoryNumber = table.inventoryNumber;
+		selectColumns.media = table.media;
+	}
+	if (entity === 'events') {
+		selectColumns.type = table.type;
+		selectColumns.dateEdtf = table.dateEdtf;
+	}
 	const rows = await db.select(selectColumns).from(table).where(and(...conditions));
 	return rows.map((row) => ({
 		value: row.id,
-		label: entity === 'events' ? String(row[labelField] ?? '').trim() || 'untitled' : row[labelField] || row.id
+		label: entity === 'events' ? String(row[labelField] ?? '').trim() || 'untitled' : row[labelField] || row.id,
+		...(entity === 'objects' && {
+			inventoryNumber: row.inventoryNumber,
+			media: row.media
+		}),
+		...(entity === 'events' && {
+			type: row.type,
+			dateEdtf: row.dateEdtf
+		})
 	}));
 }
 

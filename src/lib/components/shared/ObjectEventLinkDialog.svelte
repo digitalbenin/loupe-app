@@ -1,10 +1,12 @@
 <script>
 	import { invalidateAll } from '$app/navigation';
 	import BaseAlertDialog from '$lib/components/base/BaseAlertDialog.svelte';
+	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { createActor } from '$lib/api/actors.js';
 	import { createReference } from '$lib/api/references.js';
 	import DialogCarousel from '$lib/components/shared/DialogCarousel.svelte';
 	import ObjectEventLinkDialogFooter from '$lib/components/shared/ObjectEventLinkDialogFooter.svelte';
+	import ObjectEventLinkDialogSelectStep from '$lib/components/shared/ObjectEventLinkDialogSelectStep.svelte';
 	import { createEntity } from '$lib/api/entity-lifecycle.js';
 	import { createObjectEventLink, updateObjectEventLink } from '$lib/api/object-events.js';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
@@ -58,7 +60,13 @@
 	let saving = $state(false);
 	let submitError = $state('');
 	let localSelectOptions = $state(cloneSelectOptions());
-	let dialogView = $state('link');
+	let dialogView = $state(
+		(() => {
+			const isCreate = !link?.id;
+			const hasFixedEvent = fixedEventId;
+			return isCreate && hasFixedEvent ? 'select' : 'link';
+		})()
+	);
 	let eventSaving = $state(false);
 	let eventSubmitError = $state('');
 	let actorSaving = $state(false);
@@ -79,6 +87,32 @@
 	let eventFormState = $state(createInitialEventState(EVENT_FIELDS, ''));
 	let actorFormState = $state(createInitialActorStateFrom(ACTOR_FIELDS, () => projectId));
 	let referenceFormState = $state(createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId));
+
+	let selectSearch = $state('');
+	let selectedIds = $state([]);
+
+	const showSelectionStep = $derived.by(() => {
+		return !link?.id && fixedEventId;
+	});
+
+	const selectionEntity = $derived.by(() => {
+		return fixedEventId ? 'objects' : 'events';
+	});
+
+	const selectionMode = $derived.by(() => {
+		return fixedEventId ? 'multi' : 'single';
+	});
+
+	const selectionItems = $derived.by(() => {
+		const items = localSelectOptions[selectionEntity] ?? [];
+		if (!selectSearch.trim()) return [];
+		const term = selectSearch.toLowerCase();
+		return items.filter((item) => (item.label || '').toLowerCase().includes(term)).slice(0, 10);
+	});
+
+	const selectionTotalCount = $derived((localSelectOptions[selectionEntity] ?? []).length);
+
+	const selectionCount = $derived(selectedIds.length);
 
 	const eventValidationState = $derived.by(() =>
 		validateEntityForm('events', eventFormState, EVENT_CONFIG)
@@ -128,6 +162,22 @@
 		referenceSaving = false;
 		referenceSubmitError = '';
 		referenceFormState = createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId);
+	}
+
+	function goToLinkView() {
+		if (selectionEntity === 'objects') {
+			formState = { ...formState, objectId: selectedIds[0] ?? '' };
+		} else {
+			formState = { ...formState, eventId: selectedIds[0] ?? '' };
+		}
+		selectSearch = '';
+		dialogView = 'link';
+	}
+
+	function cancelSelection() {
+		selectedIds = [];
+		selectSearch = '';
+		open = false;
 	}
 
 	formState = (() =>
@@ -194,6 +244,10 @@
 		try {
 			if (link?.id) {
 				await updateObjectEventLink(link.id, formState);
+			} else if (selectedIds.length > 1 && selectionEntity === 'objects') {
+				for (const objectId of selectedIds) {
+					await createObjectEventLink({ ...formState, objectId });
+				}
 			} else {
 				await createObjectEventLink(formState);
 			}
@@ -308,6 +362,11 @@
 	}
 
 	const dialogTitle = $derived.by(() => {
+		if (dialogView === 'select') {
+			return fixedEventId
+				? 'Select the objects you want to link to this event'
+				: 'Select the event you want to link to this object';
+		}
 		if (dialogView === 'event-create') return 'Create Event';
 		if (dialogView === 'actor-create') return 'Create Actor';
 		if (dialogView === 'reference-create') return 'Create Reference';
@@ -315,6 +374,7 @@
 	});
 
 	const dialogDescription = $derived.by(() => {
+		if (dialogView === 'select') return '';
 		if (dialogView === 'event-create') {
 			return 'Create the event here, then use Save and set to return to the link with the new event already selected.';
 		}
@@ -331,98 +391,125 @@
 	});
 </script>
 
-<BaseAlertDialog bind:open size="xl">
+<BaseAlertDialog bind:open size="lg">
 	{#snippet title()}{dialogTitle}{/snippet}
 	{#snippet description()}{dialogDescription}{/snippet}
 
-	<DialogCarousel active={dialogView === 'link' ? 'left' : 'right'}>
-		{#snippet left()}
-			{#if link?.id}
-				{@const date = link.eventDateEdtf ? formatEdtfIntervalForDisplay(link.eventDateEdtf) : ''}
-				<div class="mb-3 vstack gap-1">
-					<div class="fw-semibold">
-						{link.eventTitle || 'untitled'}
-						{#if date && date !== '—'}
-							<span class="fw-normal text-body-secondary">({date})</span>
-						{/if}
+	{#if dialogView === 'select'}
+		<ObjectEventLinkDialogSelectStep
+			bind:search={selectSearch}
+			bind:selectedIds
+			items={selectionItems}
+			entity={selectionEntity}
+			mode={selectionMode}
+			totalCount={selectionTotalCount}
+		/>
+	{:else}
+		<DialogCarousel active={dialogView === 'link' ? 'left' : 'right'}>
+			{#snippet left()}
+				{#if link?.id}
+					{@const date = link.eventDateEdtf ? formatEdtfIntervalForDisplay(link.eventDateEdtf) : ''}
+					<div class="mb-3 vstack gap-1">
+						<div class="fw-semibold">
+							{link.eventTitle || 'untitled'}
+							{#if date && date !== '—'}
+								<span class="fw-normal text-body-secondary">({date})</span>
+							{/if}
+						</div>
+						<div class="small text-body-secondary">Linked objects: {linkedObjectsCount}</div>
 					</div>
-					<div class="small text-body-secondary">Linked objects: {linkedObjectsCount}</div>
-				</div>
-			{/if}
-			<ObjectEventLinkFormPanel
-				bind:formState
-				selectOptions={localSelectOptions}
-				{fixedObjectId}
-				{fixedEventId}
-				{fixedActorId}
-				{fixedActorRole}
-				{fixedReferenceId}
-				{submitError}
-				{allowInlineEventCreate}
-				{link}
-				onAddEvent={openEventCreateView}
-				onAddActor={openActorCreateView}
-				onAddReference={openReferenceCreateView}
-			/>
-		{/snippet}
-		{#snippet right()}
-			{#if dialogView === 'event-create'}
-				<ObjectEventInlineEventForm
-					formId="inline-event-create-form"
-					bind:formState={eventFormState}
-					fields={EVENT_FIELDS}
-					validationState={eventValidationState}
-					submitError={eventSubmitError}
+				{/if}
+				<ObjectEventLinkFormPanel
+					bind:formState
 					selectOptions={localSelectOptions}
-					onSubmit={handleCreateEvent}
+					{fixedObjectId}
+					{fixedEventId}
+					{fixedActorId}
+					{fixedActorRole}
+					{fixedReferenceId}
+					{submitError}
+					{allowInlineEventCreate}
+					{link}
+					{linkedObjectsCount}
+					onAddEvent={openEventCreateView}
+					onAddActor={openActorCreateView}
+					onAddReference={openReferenceCreateView}
 				/>
-			{:else if dialogView === 'actor-create'}
-				<ObjectEventInlineEntityForm
-					formId="inline-actor-create-form"
-					entity="actors"
-					bind:formState={actorFormState}
-					fields={ACTOR_FIELDS}
-					validationState={actorValidationState}
-					submitError={actorSubmitError}
-					onSubmit={handleCreateActor}
-				/>
-			{:else if dialogView === 'reference-create'}
-				<ObjectEventInlineEntityForm
-					formId="inline-reference-create-form"
-					entity="references"
-					bind:formState={referenceFormState}
-					fields={REFERENCE_FIELDS}
-					validationState={referenceValidationState}
-					submitError={referenceSubmitError}
-					onSubmit={handleCreateReference}
-				/>
-			{/if}
-		{/snippet}
-	</DialogCarousel>
+			{/snippet}
+			{#snippet right()}
+				{#if dialogView === 'event-create'}
+					<ObjectEventInlineEventForm
+						formId="inline-event-create-form"
+						bind:formState={eventFormState}
+						fields={EVENT_FIELDS}
+						validationState={eventValidationState}
+						submitError={eventSubmitError}
+						selectOptions={localSelectOptions}
+						onSubmit={handleCreateEvent}
+					/>
+				{:else if dialogView === 'actor-create'}
+					<ObjectEventInlineEntityForm
+						formId="inline-actor-create-form"
+						entity="actors"
+						bind:formState={actorFormState}
+						fields={ACTOR_FIELDS}
+						validationState={actorValidationState}
+						submitError={actorSubmitError}
+						onSubmit={handleCreateActor}
+					/>
+				{:else if dialogView === 'reference-create'}
+					<ObjectEventInlineEntityForm
+						formId="inline-reference-create-form"
+						entity="references"
+						bind:formState={referenceFormState}
+						fields={REFERENCE_FIELDS}
+						validationState={referenceValidationState}
+						submitError={referenceSubmitError}
+						onSubmit={handleCreateReference}
+					/>
+				{/if}
+			{/snippet}
+		</DialogCarousel>
+	{/if}
 
 	{#snippet footer()}
-		<ObjectEventLinkDialogFooter
-			view={dialogView}
-			{saving}
-			{eventSaving}
-			{actorSaving}
-			{referenceSaving}
-			{eventHasValidationErrors}
-			{actorHasValidationErrors}
-			{referenceHasValidationErrors}
-			{link}
-			onCancel={() => {
-				if (dialogView === 'link') {
-					open = false;
-				} else if (dialogView === 'event-create') {
-					cancelInlineEventCreate();
-				} else if (dialogView === 'actor-create') {
-					cancelInlineActorCreate();
-				} else {
-					cancelInlineReferenceCreate();
-				}
-			}}
-			onSaveLink={handleSubmit}
-		/>
+		{#if dialogView === 'select'}
+			<div class="d-flex align-items-center gap-3 w-100">
+				<span class="text-body-secondary small">{selectionCount} selected</span>
+				<div class="ms-auto d-flex gap-2">
+					<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={cancelSelection} />
+					<BaseButton
+						class="btn btn-primary"
+						text="Next: Define connection →"
+						disabled={selectionCount === 0}
+						onClick={goToLinkView}
+					/>
+				</div>
+			</div>
+		{:else}
+			<ObjectEventLinkDialogFooter
+				view={dialogView}
+				{saving}
+				{eventSaving}
+				{actorSaving}
+				{referenceSaving}
+				{eventHasValidationErrors}
+				{actorHasValidationErrors}
+				{referenceHasValidationErrors}
+				{link}
+				onCancel={() => {
+					if (dialogView === 'link') {
+						open = false;
+					} else if (dialogView === 'event-create') {
+						cancelInlineEventCreate();
+					} else if (dialogView === 'actor-create') {
+						cancelInlineActorCreate();
+					} else {
+						cancelInlineReferenceCreate();
+					}
+				}}
+				onSaveLink={handleSubmit}
+			/>
+		{/if}
 	{/snippet}
 </BaseAlertDialog>

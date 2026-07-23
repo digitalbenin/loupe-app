@@ -6,6 +6,8 @@
 	let {
 		items = [],
 		selectedIds = $bindable([]),
+		single = false,
+		singleValue = $bindable(''),
 		placeholder = 'Search...',
 		label = '',
 		maxResults = 10,
@@ -56,14 +58,22 @@
 	});
 
 	const selectedItems = $derived.by(() => {
+		if (single) {
+			return items.filter((item) => item.id === singleValue);
+		}
 		return items.filter((item) => selectedIds.includes(item.id));
 	});
 
 	function isSelected(itemId) {
+		if (single) return singleValue === itemId;
 		return selectedIds.includes(itemId);
 	}
 
 	function toggleItem(itemId) {
+		if (single) {
+			singleValue = singleValue === itemId ? '' : itemId;
+			return;
+		}
 		if (selectedIds.includes(itemId)) {
 			selectedIds = selectedIds.filter((id) => id !== itemId);
 		} else {
@@ -72,6 +82,10 @@
 	}
 
 	function removeItem(itemId) {
+		if (single && singleValue === itemId) {
+			singleValue = '';
+			return;
+		}
 		selectedIds = selectedIds.filter((id) => id !== itemId);
 	}
 

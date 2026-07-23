@@ -305,6 +305,7 @@
 		{projectId}
 		{selectOptions}
 		fixedEventId={eventId}
+		linkedObjectsCount={linkedObjects.length}
 		onSaved={() => invalidateAll()}
 	/>
 {/key}
