@@ -64,7 +64,7 @@
 				}
 			});
 			await invalidateAll();
-			await goto(resolve(`/projects/${importedProject.id}`));
+			await goto(resolve(`/projects/${importedProject.data.id}`));
 		} catch (error) {
 			importError = error instanceof Error ? error.message : String(error);
 		} finally {
