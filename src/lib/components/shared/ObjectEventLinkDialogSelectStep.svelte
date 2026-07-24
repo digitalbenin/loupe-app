@@ -31,7 +31,7 @@
 	<div class="vstack gap-2" style="max-height: 400px; overflow-y: auto;">
 		{#each items as item (item.value)}
 			<label
-				class="d-flex align-items-center gap-3 p-2 border rounded cursor-pointer"
+				class="d-flex align-items-center gap-3 p-2 border-bottom rounded cursor-pointer"
 				class:bg-light={selectedIds.includes(item.value)}
 			>
 				<input
