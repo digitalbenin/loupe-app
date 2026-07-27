@@ -15,7 +15,8 @@
 		loading = false,
 		id = crypto.randomUUID(),
 		width = 'trigger',
-		labelAction = null
+		labelAction = null,
+		align = 'start'
 	} = $props();
 
 	const dropdownWidthStyle = $derived.by(() => {
@@ -23,6 +24,14 @@
 			return 'width: var(--bits-floating-anchor-width);';
 		}
 		return `width: ${typeof width === 'number' ? width + 'px' : width};`;
+	});
+
+	const contentStyle = $derived.by(() => {
+		let base = 'z-index: 9999; position: fixed;';
+		if (align === 'end') {
+			base += ' right: 0; left: auto;';
+		}
+		return base;
 	});
 
 	let open = $state(false);
@@ -134,10 +143,10 @@
 		<DropdownMenu.Portal>
 			<DropdownMenu.Content
 				side="bottom"
-				align="start"
+				{align}
 				sideOffset={4}
 				onOpenAutoFocus={(e) => e.preventDefault()}
-				style="z-index: 9999; position: fixed;"
+				style={contentStyle}
 			>
 				{#snippet child({ wrapperProps, props, open: isOpen })}
 					{#if isOpen}
