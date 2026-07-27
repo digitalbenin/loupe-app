@@ -2,6 +2,9 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { onDestroy } from 'svelte';
 	import { watch } from 'runed';
+	import { IconChevronDown } from '@tabler/icons-svelte';
+	import FilterSearchDropdownItem from './FilterSearchDropdownItem.svelte';
+	import FilterSearchDropdownBadge from './FilterSearchDropdownBadge.svelte';
 
 	let {
 		items = [],
@@ -10,29 +13,31 @@
 		singleValue = $bindable(''),
 		placeholder = 'Search...',
 		label = '',
-		maxResults = 10,
+		maxResults = 20,
 		emptyMessage = 'No results found',
 		loading = false,
 		id = crypto.randomUUID(),
 		width = 'trigger',
 		labelAction = null,
-		align = 'start'
+		align = 'start',
+		onChange = null,
+		selectedLabels = {},
+		item = null,
+		selectedItem = null,
+		body = null,
+		onOpen = null,
+		size = ''
 	} = $props();
 
+	const isSm = $derived(size === 'sm');
+	const closeOnSelect = $derived(single);
+
 	const dropdownWidthStyle = $derived.by(() => {
-		if (width === 'trigger') {
-			return 'width: var(--bits-floating-anchor-width);';
-		}
+		if (width === 'trigger') return 'width: var(--bits-floating-anchor-width);';
 		return `width: ${typeof width === 'number' ? width + 'px' : width};`;
 	});
 
-	const contentStyle = $derived.by(() => {
-		let base = 'z-index: 9999; position: fixed;';
-		if (align === 'end') {
-			base += ' right: 0; left: auto;';
-		}
-		return base;
-	});
+	const alignEndStyle = $derived(align === 'end' ? 'right: 0; left: auto;' : '');
 
 	let open = $state(false);
 	let searchTerm = $state('');
@@ -43,34 +48,41 @@
 		(isOpen, wasOpen) => {
 			if (!isOpen && wasOpen) {
 				searchTerm = '';
-				setTimeout(() => {
-					document.body.style.pointerEvents = '';
-				}, 100);
+				setTimeout(() => (document.body.style.pointerEvents = ''), 100);
 			}
+			if (isOpen && !wasOpen) onOpen?.();
 		}
 	);
 
-	onDestroy(() => {
-		setTimeout(() => {
-			document.body.style.pointerEvents = '';
-		}, 100);
-	});
+	onDestroy(() => setTimeout(() => (document.body.style.pointerEvents = ''), 100));
 
 	const filteredItems = $derived.by(() => {
-		if (!searchTerm.trim()) {
-			return items.slice(0, maxResults);
-		}
+		const visible = items.filter((row) => {
+			const count = Number(row.count);
+			return !Number.isFinite(count) || count !== 0 || isSelected(row.id);
+		});
+		if (!searchTerm.trim()) return visible.slice(0, maxResults);
 		const term = searchTerm.toLowerCase();
-		return items
-			.filter((item) => (item.label || '').toLowerCase().includes(term))
+		return visible
+			.filter((row) => (row.label || '').toLowerCase().includes(term))
 			.slice(0, maxResults);
 	});
 
 	const selectedItems = $derived.by(() => {
 		if (single) {
-			return items.filter((item) => item.id === singleValue);
+			const found = items.find((item) => item.id === singleValue);
+			if (found) return [found];
+			if (singleValue && selectedLabels[singleValue]) {
+				return [{ id: singleValue, label: selectedLabels[singleValue] }];
+			}
+			return [];
 		}
-		return items.filter((item) => selectedIds.includes(item.id));
+		const foundItems = items.filter((item) => selectedIds.includes(item.id));
+		const foundIds = new Set(foundItems.map((item) => item.id));
+		const fallbackItems = selectedIds
+			.filter((id) => !foundIds.has(id))
+			.map((id) => ({ id, label: selectedLabels[id] || id }));
+		return [...foundItems, ...fallbackItems];
 	});
 
 	function isSelected(itemId) {
@@ -81,37 +93,34 @@
 	function toggleItem(itemId) {
 		if (single) {
 			singleValue = singleValue === itemId ? '' : itemId;
+			onChange?.(singleValue);
 			return;
 		}
-		if (selectedIds.includes(itemId)) {
-			selectedIds = selectedIds.filter((id) => id !== itemId);
-		} else {
-			selectedIds = [...selectedIds, itemId];
-		}
+		selectedIds = selectedIds.includes(itemId)
+			? selectedIds.filter((id) => id !== itemId)
+			: [...selectedIds, itemId];
+		onChange?.(selectedIds);
 	}
 
 	function removeItem(itemId) {
 		if (single && singleValue === itemId) {
 			singleValue = '';
+			onChange?.(singleValue);
 			return;
 		}
 		selectedIds = selectedIds.filter((id) => id !== itemId);
+		onChange?.(selectedIds);
 	}
 
 	function handleSearchInput(event) {
 		searchTerm = event.currentTarget.value;
 		open = true;
 	}
-
-	function handleDropdownButtonClick() {
-		searchTerm = '';
-		open = true;
-	}
 </script>
 
-<div class="d-flex flex-column gap-2">
+<div class="w-100">
 	{#if label}
-		<div class="d-flex align-items-center justify-content-between">
+		<div class="d-flex align-items-center justify-content-between mb-1">
 			<label class="form-label fw-semibold mb-0" for="{id}-search">{label}</label>
 			{#if labelAction}
 				{@render labelAction()}
@@ -126,15 +135,19 @@
 					<input
 						id="{id}-search"
 						type="text"
-						class="form-control"
+						class="form-control {isSm ? 'form-control-sm' : ''}"
 						{placeholder}
 						value={searchTerm}
 						oninput={handleSearchInput}
 						autocomplete="off"
 						onclick={(e) => e.stopPropagation()}
 					/>
-					<button type="button" class="btn btn-secondary" aria-label="Open dropdown">
-						<i class="bi bi-chevron-down"></i>
+					<button
+						type="button"
+						class="btn btn-secondary d-inline-flex align-items-center {isSm ? 'btn-sm' : ''}"
+						aria-label="Open dropdown"
+					>
+						<IconChevronDown size={14} stroke={1.5} />
 					</button>
 				</div>
 			{/snippet}
@@ -146,17 +159,21 @@
 				{align}
 				sideOffset={4}
 				onOpenAutoFocus={(e) => e.preventDefault()}
-				style={contentStyle}
+				style="z-index: 9999; position: fixed;"
 			>
 				{#snippet child({ wrapperProps, props, open: isOpen })}
 					{#if isOpen}
 						<div {...wrapperProps} style="{wrapperProps.style}; z-index: 100000;">
 							<div
 								{...props}
-								class="dropdown-menu show shadow-sm border-0 rounded-2 px-1 py-2"
-								style="{dropdownWidthStyle} max-height: 320px; overflow-y: auto;"
+								class="dropdown-menu show shadow-sm border-0 rounded-2 {isSm
+									? 'px-1 py-1'
+									: 'px-1 py-2'}"
+								style="{dropdownWidthStyle} {alignEndStyle} max-height: 320px; overflow-y: auto;"
 							>
-								{#if loading}
+								{#if body}
+									{@render body({ close: () => (open = false) })}
+								{:else if loading}
 									<div class="px-3 py-2 text-body-secondary small">
 										<span
 											class="spinner-border spinner-border-sm me-2"
@@ -168,20 +185,21 @@
 								{:else if filteredItems.length === 0}
 									<div class="px-3 py-2 text-body-secondary small">{emptyMessage}</div>
 								{:else}
-									{#each filteredItems as item (item.id)}
-										<DropdownMenu.Item
-											class="dropdown-item rounded px-2 py-1 cursor-pointer d-flex align-items-center gap-2"
-											onclick={() => toggleItem(item.id)}
-										>
-											<input
-												type="checkbox"
-												class="form-check-input m-0 flex-shrink-0"
-												checked={isSelected(item.id)}
-												onchange={() => toggleItem(item.id)}
-												onclick={(e) => e.stopPropagation()}
+									{#each filteredItems as row (row.id)}
+										{#if item}
+											{@render item({
+												item: row,
+												selected: isSelected(row.id),
+												toggle: () => toggleItem(row.id)
+											})}
+										{:else}
+											<FilterSearchDropdownItem
+												item={row}
+												selected={isSelected(row.id)}
+												{closeOnSelect}
+												onToggle={() => toggleItem(row.id)}
 											/>
-											<span class="text-truncate">{item.label}</span>
-										</DropdownMenu.Item>
+										{/if}
 									{/each}
 								{/if}
 							</div>
@@ -193,17 +211,17 @@
 	</DropdownMenu.Root>
 
 	{#if selectedItems.length > 0}
-		<div class="d-flex flex-wrap gap-1">
-			{#each selectedItems as item (item.id)}
-				<button
-					type="button"
-					class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 rounded-pill"
-					onclick={() => removeItem(item.id)}
-					aria-label="Remove {item.label}"
-				>
-					<span class="text-truncate">{item.label}</span>
-					<i class="bi bi-x"></i>
-				</button>
+		<div class="d-flex flex-column gap-1 mt-1">
+			{#each selectedItems as entry (entry.id)}
+				{#if selectedItem}
+					{@render selectedItem({ item: entry, remove: () => removeItem(entry.id) })}
+				{:else}
+					<FilterSearchDropdownBadge
+						item={entry}
+						small={isSm}
+						onRemove={() => removeItem(entry.id)}
+					/>
+				{/if}
 			{/each}
 		</div>
 	{/if}

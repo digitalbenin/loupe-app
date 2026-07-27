@@ -511,12 +511,26 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 	} else {
 		const ownerObjConds = [eq(objects.projectId, projectId)];
 		if (objectIdFilters.length > 0) ownerObjConds.push(inArray(objects.id, objectIdFilters));
-		if (ownerIdFilters.length > 0) ownerObjConds.push(inArray(objects.ownerId, ownerIdFilters));
 		if (textSearchConds.objectConds.length > 0) ownerObjConds.push(sql`(${sql.join(textSearchConds.objectConds, sql` OR `)})`);
 		ownerQuery = ownerQuery.where(and(...ownerObjConds));
 	}
 
 	const ownerRows = await ownerQuery.groupBy(objects.ownerId, actors.name);
+
+	// Ensure selected owners with 0 count are included in facet results
+	const selectedOwnerIds = normalizeStringArray(options.ownerIds);
+	const existingOwnerIds = new Set(ownerRows.map(r => r.ownerId).filter(Boolean));
+	const missingOwnerIds = selectedOwnerIds.filter(id => !existingOwnerIds.has(id));
+	if (missingOwnerIds.length > 0) {
+		const missingOwnerNameRows = await db.select({ id: actors.id, name: actors.name })
+			.from(actors)
+			.where(and(eq(actors.projectId, projectId), inArray(actors.id, missingOwnerIds)));
+		const missingOwnerNameMap = new Map(missingOwnerNameRows.map(r => [r.id, r.name]));
+		for (const id of missingOwnerIds) {
+			ownerRows.push({ ownerId: id, ownerName: missingOwnerNameMap.get(id) ?? id, count: 0 });
+		}
+	}
+
 	const ownerFacetItems = ownerRows
 		.filter(row => row.ownerId)
 		.map(row => ({ id: row.ownerId, name: row.ownerName ?? row.ownerId, totalCount: Number(row.count) }))
@@ -528,7 +542,7 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 		.from(objectEvents)
 		.innerJoin(objects, eq(objects.id, objectEvents.objectId))
 		.innerJoin(events, eq(events.id, objectEvents.eventId))
-		.where(and(...buildBaseConditions({ actor: true })));
+		.where(and(...buildBaseConditions(actorAndMode ? {} : { actor: true })));
 
 	const actorNameRows = await db.select({ id: actors.id, name: actors.name }).from(actors).where(eq(actors.projectId, projectId));
 	const actorNameMap = new Map(actorNameRows.map(a => [a.id, a.name]));
@@ -559,8 +573,40 @@ export async function queryProjectObjectFilterFacets(projectId, options = {}) {
 		delete entry._objectRoles;
 	}
 
+	// Ensure selected actors with 0 count are included in facet results
+	for (const actorId of actorIdFilters) {
+		if (!actorFacetMap.has(actorId)) {
+			actorFacetMap.set(actorId, {
+				id: actorId,
+				name: actorNameMap.get(actorId) ?? actorId,
+				totalCount: 0,
+				roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map(r => [r.key, 0]))
+			});
+		}
+	}
+	for (const fv of actorRoleFilters) {
+		const parsed = parseObjectEventActorRoleFilter(fv);
+		if (!parsed) continue;
+		if (!actorFacetMap.has(parsed.actorId)) {
+			actorFacetMap.set(parsed.actorId, {
+				id: parsed.actorId,
+				name: actorNameMap.get(parsed.actorId) ?? parsed.actorId,
+				totalCount: 0,
+				roleCounts: Object.fromEntries(OBJECT_EVENT_ACTOR_ROLES.map(r => [r.key, 0]))
+			});
+		}
+	}
+
+	const selectedActorIds = new Set([
+		...actorIdFilters,
+		...actorRoleFilters.map(fv => {
+			const parsed = parseObjectEventActorRoleFilter(fv);
+			return parsed?.actorId;
+		}).filter(Boolean)
+	]);
+
 	const actorFacetItems = Array.from(actorFacetMap.values())
-		.filter(e => e.totalCount > 0)
+		.filter(e => e.totalCount > 0 || selectedActorIds.has(e.id))
 		.sort((a, b) => b.totalCount !== a.totalCount ? b.totalCount - a.totalCount : String(a.name).localeCompare(String(b.name)));
 
 	return { ownerFacetItems, eventTypeFacetCounts, actorFacetItems };
@@ -590,7 +636,6 @@ export async function getEntityOptions(entity, projectId, options = {}) {
 
 	if (entity === 'objects' && options.objectFilters) {
 		const { objectIdFilters, ownerIdFilters, eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode } = options.objectFilters;
-		if (objectIdFilters.length > 0) conditions.push(inArray(objects.id, objectIdFilters));
 		if (ownerIdFilters.length > 0) conditions.push(inArray(objects.ownerId, ownerIdFilters));
 
 		const eventConds = buildEventFilterConditions(eventTypeFilters, eventDateFrom, eventDateTo, actorIdFilters, actorRoleFilters, actorAndMode);
