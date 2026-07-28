@@ -153,7 +153,7 @@
 			{#if actorOptions.length === 0}
 				<div class="small text-body-secondary">No event actors match this search.</div>
 			{:else}
-				<div class="d-flex flex-column gap-2" style="max-height: 50vh; overflow: auto;">
+				<div class="d-flex flex-column gap-2 mb-2" style="max-height: 50vh; overflow: auto;">
 					{#each actorOptions as actorFacet (actorFacet.id)}
 						<div
 							role="button"

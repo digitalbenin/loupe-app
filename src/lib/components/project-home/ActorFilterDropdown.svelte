@@ -128,7 +128,7 @@
 	{/snippet}
 
 	{#snippet item({ item: actorFacet, selected, toggle })}
-		<div class="d-flex flex-column gap-1 w-100">
+		<div class="d-flex flex-column gap-1 w-100 mt-3 px-2">
 			<div class="d-flex align-items-center gap-2">
 				<input
 					type="checkbox"
