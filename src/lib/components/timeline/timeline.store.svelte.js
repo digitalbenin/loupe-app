@@ -96,6 +96,7 @@ export function createTimelineStoreContext(params) {
 	watch(
 		() => zoom,
 		async (curr, prev) => {
+			if (prev == null || !root) return;
 			const centerContentX = rootScrollLeft + vizViewportWidth / 2;
 			const newScrollLeft = centerContentX * (curr / prev) - vizViewportWidth / 2;
 			scroll.scrollTo(newScrollLeft, 0);

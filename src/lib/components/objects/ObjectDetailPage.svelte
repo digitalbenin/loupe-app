@@ -1,13 +1,7 @@
 <script>
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import {
-		IconChevronDown,
-		IconDownload,
-		IconInfoCircle,
-		IconTimelineEvent
-	} from '@tabler/icons-svelte';
-	import BaseDropdownMenu from '$lib/components/base/BaseDropdownMenu.svelte';
+	import { IconInfoCircle, IconTimelineEvent } from '@tabler/icons-svelte';
 	import { deleteEntity } from '$lib/api/entity-lifecycle.js';
 	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
 	import EntityDetailPage from '$lib/components/shared/EntityDetailPage.svelte';
@@ -15,6 +9,7 @@
 	import EntityDetailStickyFooter from '$lib/components/shared/EntityDetailStickyFooter.svelte';
 	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
 	import LinkedEventsSection from '$lib/components/shared/LinkedEventsSection.svelte';
+	import ObjectExportMenu from '$lib/components/objects/ObjectExportMenu.svelte';
 
 	let { data } = $props();
 
@@ -89,30 +84,11 @@
 
 <EntityDetailPage {data}>
 	{#snippet headerActions()}
-		<BaseDropdownMenu
-			triggerClass="btn btn-sm btn-secondary d-flex align-items-center gap-2"
-			contentProps={{ style: 'min-width: 160px;' }}
-			side="bottom"
-			align="end"
-		>
-			{#snippet trigger()}
-				<IconDownload size={14} stroke={1.5} />
-				<span>Export object</span>
-				<IconChevronDown size={14} stroke={1.5} />
-			{/snippet}
-			{#snippet children({ close })}
-				<button
-					class="dropdown-item rounded px-2 py-1 cursor-pointer d-flex align-items-center gap-2"
-					onclick={() => {
-						close();
-						// TODO: implement export functionality
-					}}
-				>
-					<IconDownload size={14} stroke={1.5} />
-					Export object
-				</button>
-			{/snippet}
-		</BaseDropdownMenu>
+		<ObjectExportMenu
+			record={data.record}
+			linkedEvents={data.linkedData?.linkedEvents ?? []}
+			selectOptions={data.selectOptions ?? {}}
+		/>
 	{/snippet}
 
 	{#snippet content()}

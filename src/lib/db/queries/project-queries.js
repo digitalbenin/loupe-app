@@ -112,7 +112,13 @@ function enrichRelationRow(row, maps) {
 		referenceIds,
 		references: referenceIds.map((entryId) => {
 			const referenceRow = maps.referenceRows.get(entryId);
-			return { id: entryId, title: maps.references.get(entryId) ?? entryId, media: referenceRow?.media ?? [] };
+			return {
+				id: entryId,
+				title: maps.references.get(entryId) ?? entryId,
+				link: referenceRow?.link ?? '',
+				description: referenceRow?.description ?? '',
+				media: referenceRow?.media ?? []
+			};
 		}),
 		notes: row.notes,
 		createdAt: row.createdAt,
@@ -808,7 +814,7 @@ export async function getRelatedRecords(entity, id, projectId) {
 				.from(actors).where(and(eq(actors.projectId, projectId), inArray(actors.id, [...actorIds])))
 			: Promise.resolve([]),
 		referenceIds.size > 0
-			? db.select({ id: references.id, title: references.title, media: references.media })
+			? db.select({ id: references.id, title: references.title, link: references.link, description: references.description, media: references.media })
 				.from(references).where(and(eq(references.projectId, projectId), inArray(references.id, [...referenceIds])))
 			: Promise.resolve([])
 	]);
