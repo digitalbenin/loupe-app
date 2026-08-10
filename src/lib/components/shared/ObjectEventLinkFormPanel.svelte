@@ -37,12 +37,6 @@
 		return event ? { title: event.label, dateEdtf: event.dateEdtf, type: event.type } : null;
 	});
 
-	const readOnlyObject = $derived.by(() => {
-		if (link?.object) return link.object;
-		const obj = (selectOptions.objects ?? []).find((o) => o.value === formState.objectId);
-		return obj ? { title: obj.label, inventoryNumber: obj.inventoryNumber } : null;
-	});
-
 	const eventItems = $derived.by(() => {
 		return (selectOptions.events ?? []).map((event) => ({
 			id: event.value,
@@ -88,7 +82,7 @@
 		</div>
 	{/if}
 
-	{#if !isReadOnly && !fixedObjectId}
+	{#if !isReadOnly && !fixedObjectId && !fixedEventId}
 		<div>
 			<label class="form-label mb-2" for="link-object">Object</label>
 			<BaseSelect

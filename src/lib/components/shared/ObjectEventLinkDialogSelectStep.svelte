@@ -109,7 +109,9 @@
 						</div>
 					{:else}
 						<div class="d-flex align-items-center gap-2 mb-1">
-							<span class="badge" style={getEventTypeBadgeStyle(item.type)}>{EVENT_TYPE_LABELS[item.type] ?? item.type}</span>
+							<span class="badge" style={getEventTypeBadgeStyle(item.type)}
+								>{EVENT_TYPE_LABELS[item.type] ?? item.type}</span
+							>
 						</div>
 						<div class="text-truncate" style="font-size: 14px;">{item.label}</div>
 						<div class="small text-body-secondary text-truncate">
