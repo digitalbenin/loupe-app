@@ -1,4 +1,4 @@
-import { countProjectObjects, getProjectContextOptions, queryProjectFilterFacets, queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
+import { countProjectObjects, countProjectEvents, getProjectContextOptions, queryProjectFilterFacets, queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 import { readSspArrayParam } from '$lib/utils/url-params.js';
 import { normalizeObjectEventActorRoleFilters } from '$lib/utils/object-event-actor-filters.js';
 
@@ -22,7 +22,7 @@ export async function load({ params, url }) {
 		page: 1, pageSize: PROJECT_HOME_PAGE_SIZE
 	};
 
-	const [objectsWithEventsResult, facetsResult, contextOptionsResult, totalObjectCountResult] = await Promise.all([
+	const [objectsWithEventsResult, facetsResult, contextOptionsResult, totalObjectCountResult, totalEventCountResult] = await Promise.all([
 		queryProjectObjectsWithEventsPage(params.projectId, filterOptions),
 		queryProjectFilterFacets(params.projectId, filterOptions),
 		getProjectContextOptions(params.projectId, {
@@ -34,7 +34,8 @@ export async function load({ params, url }) {
 				actorAndMode
 			}
 		}),
-		countProjectObjects(params.projectId)
+		countProjectObjects(params.projectId),
+		countProjectEvents(params.projectId)
 	]);
 
 	return {
@@ -47,6 +48,7 @@ export async function load({ params, url }) {
 		objectOptions: contextOptionsResult.data?.objects ?? [],
 		objectOptionsError: contextOptionsResult.error,
 		totalObjectCountInProject: totalObjectCountResult.data ?? 0,
+		totalEventCountInProject: totalEventCountResult.data ?? 0,
 		ownerFacetItems: facetsResult.data?.ownerFacetItems ?? [],
 		eventTypeFacetCounts: facetsResult.data?.eventTypeFacetCounts ?? {},
 		actorFacetItems: facetsResult.data?.actorFacetItems ?? [],

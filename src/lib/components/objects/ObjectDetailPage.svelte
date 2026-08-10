@@ -8,19 +8,19 @@
 	import EntityDetailRightMenu from '$lib/components/shared/EntityDetailRightMenu.svelte';
 	import EntityDetailStickyFooter from '$lib/components/shared/EntityDetailStickyFooter.svelte';
 	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
-	import LinkedEventsSection from '$lib/components/shared/LinkedEventsSection.svelte';
 	import ObjectExportMenu from '$lib/components/objects/ObjectExportMenu.svelte';
+	import ObjectProvenanceSection from '$lib/components/objects/ObjectProvenanceSection.svelte';
 
 	let { data } = $props();
 
-	let activeTab = $state('info');
+	let activeTab = $state('events');
 	let saveStatus = $state('idle');
 	let saveMessage = $state('');
 	let saving = $state(false);
 	let deleteDialogOpen = $state(false);
 	let deleting = $state(false);
 	let deleteError = $state('');
-	let editForm;
+	let editForm = $state(null);
 
 	const tabs = [
 		{ key: 'info', label: 'Object info', iconComponent: IconInfoCircle, entityLabel: 'object' },
@@ -92,7 +92,7 @@
 	{/snippet}
 
 	{#snippet content()}
-		<div class="p-4">
+		<div class="py-4 pe-4 ps-0">
 			{#if activeTab === 'info'}
 				<EntityEditForm
 					bind:this={editForm}
@@ -104,8 +104,7 @@
 					showSaveButton={false}
 				/>
 			{:else if activeTab === 'events'}
-				<LinkedEventsSection
-					entityType="objects"
+				<ObjectProvenanceSection
 					linkedEvents={data.linkedData?.linkedEvents ?? []}
 					linkedDataError={data.linkedDataError}
 					sourceId={data.record.id}

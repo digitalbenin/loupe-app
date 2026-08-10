@@ -26,7 +26,7 @@
 	/>
 
 	<div class="row g-0 flex-grow-1">
-		<div class="col">
+		<div class="col min-w-0">
 			{#if content}
 				{@render content()}
 			{:else}

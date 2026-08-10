@@ -13,22 +13,35 @@
 
 	const { objects, totalCount } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
+
+	function handlePageControl(event) {
+		const type = event.detail ?? '';
+		if (type === 'zoom-out') timeLineStore.decreaseZoom();
+		else if (type === 'zoom-in') timeLineStore.increaseZoom();
+		else if (type === 'reset') timeLineStore.reset();
+		else if (type === 'scroll-left') timeLineStore.scrollLeft();
+		else if (type === 'scroll-right') timeLineStore.scrollRight();
+	}
 </script>
 
+<svelte:window
+	on:timeline-zoom-out={handlePageControl}
+	on:timeline-zoom-in={handlePageControl}
+	on:timeline-reset={handlePageControl}
+	on:timeline-scroll-left={handlePageControl}
+	on:timeline-scroll-right={handlePageControl}
+/>
+
 <div class="position-relative">
-	<div class="d-flex align-items-center justify-content-between mb-2">
-		<div>{totalCount ?? timeLineStore.data.length} objects</div>
-		<div class="d-flex align-items-center gap-4">
-			<div class="d-flex align-items-center gap-2">
-				<input type="checkbox" class="form-check-input" bind:checked={timeLineStore.simpleView} />
-				<span class="small text-body-secondary"> Simple view</span>
-			</div>
+	<div class="d-flex align-items-center justify-content-between mb-2 mt-2">
+		<div class="small text-body-secondary fw-bold">
+			{totalCount ?? timeLineStore.data.length} objects
 		</div>
 	</div>
 
 	<TimelineWrapper>
 		<TimelineGrid />
-		<TimelineTopbar />
+		<TimelineTopbar showControls={false} />
 		<Tooltip.Provider>
 			{#each timeLineStore.data as item, i (item.id)}
 				<TimelineObject {item} />

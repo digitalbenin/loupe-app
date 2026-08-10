@@ -1,7 +1,15 @@
 <script>
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import BaseSearch from '$lib/components/base/BaseSearch.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import {
+		IconTimelineEventText,
+		IconZoomOut,
+		IconZoomIn,
+		IconChevronLeft,
+		IconChevronRight
+	} from '@tabler/icons-svelte';
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
 	import { queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';
@@ -30,6 +38,10 @@
 	);
 
 	const hasAnyObjects = $derived(data.totalObjectCountInProject > 0);
+	const eventCount = $derived(data.totalEventCountInProject ?? 0);
+	const objectCount = $derived(
+		totalObjectCount || data.objectsWithEventsTotalCount || data.totalObjectCountInProject || 0
+	);
 	const pageSize = $derived(data.objectsPageSize ?? 100);
 	const initialObjectRows = $derived(
 		Array.isArray(data.objectsWithEvents) ? data.objectsWithEvents : []
@@ -51,6 +63,14 @@
 	let loadingMoreObjects = $state(false);
 	let loadMoreError = $state('');
 	let appliedRouteStateKey = $state('');
+	let filtersOpen = $state(false);
+	let searchQuery = $state(params.searchTerm?.[0] ?? '');
+
+	function handleSearchInput(event) {
+		const value = event.currentTarget.value;
+		params.searchField = value.trim() ? ['all'] : [];
+		params.searchTerm = value.trim() ? [value] : [];
+	}
 
 	function handleFiltersChange(filters = {}) {
 		params.objectId = filters.objectIds ?? params.objectId;
@@ -150,6 +170,88 @@
 	<div class="alert alert-danger">{data.objectOptionsError}</div>
 {/if}
 
+<!-- Figma header: icon tile + title -->
+<div
+	class="d-flex align-items-center gap-3 bg-white border-bottom border-secondary-subtle px-4 py-3 mx-n4 mt-n4"
+>
+	<div
+		class="bg-body-tertiary rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0"
+		style="width: 48px; height: 48px;"
+	>
+		<IconTimelineEventText size={32} stroke={1.5} class="text-secondary" />
+	</div>
+	<h1 class="h1 mb-0">Timeline view</h1>
+</div>
+
+<!-- Figma search bar row -->
+<div class="d-flex align-items-center justify-content-between gap-3 mx-n4 px-4 py-3 bg-white">
+	<div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
+		<BaseSearch
+			bind:value={searchQuery}
+			width="302px"
+			placeholder="Search"
+			onInput={handleSearchInput}
+		/>
+		<BaseButton
+			class="btn btn-secondary  flex-shrink-0 justify-content-center"
+			icon="filter"
+			text="Filters"
+			iconPosition="right"
+			onClick={() => (filtersOpen = !filtersOpen)}
+		/>
+	</div>
+	<div class="d-flex align-items-center justify-content-end gap-3 flex-shrink-0">
+		<div class="btn-group" role="group" aria-label="Zoom control">
+			<button
+				type="button"
+				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
+				style="height: 42px;"
+				aria-label="Zoom out"
+				onclick={() =>
+					window.dispatchEvent(new CustomEvent('timeline-zoom-out', { detail: 'zoom-out' }))}
+				><IconZoomOut size={16} stroke={1.5} /></button
+			>
+			<button
+				type="button"
+				class="btn btn-sm bg-body-tertiary border-secondary-subtle"
+				style="height: 42px;"
+				onclick={() => window.dispatchEvent(new CustomEvent('timeline-reset', { detail: 'reset' }))}
+				>Reset</button
+			>
+			<button
+				type="button"
+				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
+				style="height: 42px;"
+				aria-label="Zoom in"
+				onclick={() =>
+					window.dispatchEvent(new CustomEvent('timeline-zoom-in', { detail: 'zoom-in' }))}
+				><IconZoomIn size={16} stroke={1.5} /></button
+			>
+		</div>
+		<div class="d-flex align-items-center gap-1">
+			<button
+				type="button"
+				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
+				style="width: 42px; height: 42px;"
+				aria-label="Scroll left"
+				onclick={() =>
+					window.dispatchEvent(new CustomEvent('timeline-scroll-left', { detail: 'scroll-left' }))}
+				><IconChevronLeft size={16} stroke={1.5} /></button
+			>
+			<button
+				type="button"
+				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
+				style="width: 42px; height: 42px;"
+				aria-label="Scroll right"
+				onclick={() =>
+					window.dispatchEvent(
+						new CustomEvent('timeline-scroll-right', { detail: 'scroll-right' })
+					)}><IconChevronRight size={16} stroke={1.5} /></button
+			>
+		</div>
+	</div>
+</div>
+
 <div class="d-flex flex-column gap-3">
 	{#if !hasAnyObjects && !data.objectOptionsError && !data.objectsWithEventsError && !data.facetsError}
 		<section class="card bg-transparent border-0">
@@ -226,34 +328,33 @@
 			</div>
 		</section>
 	{:else}
-		<ProjectObjectsFilterBar
-			projectId={data.projectId}
-			objectOptions={data.objectOptions}
-			ownerFacetItems={data.ownerFacetItems}
-			eventTypeFacetCounts={data.eventTypeFacetCounts}
-			actorFacetItems={data.actorFacetItems}
-			selectedObjectIds={params.objectId ?? []}
-			selectedOwnerIds={params.ownerId ?? []}
-			selectedEventTypes={params.eventType ?? []}
-			selectedEventDateFrom={params.eventDateFrom ?? ''}
-			selectedEventDateTo={params.eventDateTo ?? ''}
-			selectedActorIds={params.actorId ?? []}
-			selectedActorRoleFilters={params.actorRole ?? []}
-			selectedActorAndMode={params.actorAndMode ?? false}
-			selectedSearchFields={params.searchField ?? []}
-			selectedSearchTerms={params.searchTerm ?? []}
-			onFiltersChange={handleFiltersChange}
-		/>
+		{#if filtersOpen}
+			<ProjectObjectsFilterBar
+				projectId={data.projectId}
+				objectOptions={data.objectOptions}
+				ownerFacetItems={data.ownerFacetItems}
+				eventTypeFacetCounts={data.eventTypeFacetCounts}
+				actorFacetItems={data.actorFacetItems}
+				selectedObjectIds={params.objectId ?? []}
+				selectedOwnerIds={params.ownerId ?? []}
+				selectedEventTypes={params.eventType ?? []}
+				selectedEventDateFrom={params.eventDateFrom ?? ''}
+				selectedEventDateTo={params.eventDateTo ?? ''}
+				selectedActorIds={params.actorId ?? []}
+				selectedActorRoleFilters={params.actorRole ?? []}
+				selectedActorAndMode={params.actorAndMode ?? false}
+				selectedSearchFields={params.searchField ?? []}
+				selectedSearchTerms={params.searchTerm ?? []}
+				onFiltersChange={handleFiltersChange}
+			/>
+		{/if}
 
 		{#if data.objectsWithEventsError}
 			<div class="alert alert-danger">{data.objectsWithEventsError}</div>
 		{:else if loadedObjectRows.length === 0}
 			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<Timeline
-				objects={loadedObjectRows}
-				totalCount={totalObjectCount || data.objectsWithEventsTotalCount}
-			/>
+			<Timeline objects={loadedObjectRows} totalCount={objectCount} {eventCount} />
 			{#if loadMoreError}
 				<div
 					class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
