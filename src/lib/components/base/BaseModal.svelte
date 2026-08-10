@@ -47,7 +47,7 @@
 		>
 			<div class="modal-content" style={contentStyle}>
 				<div class="modal-header">
-					<div class="modal-title h5">
+					<div class="modal-title h5" style="font-family: var(--bs-font-sans-serif);">
 						{@render header()}
 					</div>
 					<BaseButton icon="x" onClick={closeModal} class="btn-close" />

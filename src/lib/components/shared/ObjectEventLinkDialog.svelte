@@ -4,12 +4,15 @@
 	import BaseButton from '$lib/components/base/BaseButton.svelte';
 	import { createActor } from '$lib/api/actors.js';
 	import { createReference } from '$lib/api/references.js';
+	import { getEventLinkedData } from '$lib/api/events.js';
 	import DialogCarousel from '$lib/components/shared/DialogCarousel.svelte';
+	import ObjectEventLinkDialogChooseStep from '$lib/components/shared/ObjectEventLinkDialogChooseStep.svelte';
 	import ObjectEventLinkDialogFooter from '$lib/components/shared/ObjectEventLinkDialogFooter.svelte';
 	import ObjectEventLinkDialogSelectStep from '$lib/components/shared/ObjectEventLinkDialogSelectStep.svelte';
 	import { createEntity } from '$lib/api/entity-lifecycle.js';
 	import { createObjectEventLink, updateObjectEventLink } from '$lib/api/object-events.js';
 	import { ENTITY_CONFIG } from '$lib/config/entities.js';
+	import { EVENT_TYPE_OPTIONS } from '$lib/config/event-types.js';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import { validateEntityForm } from '$lib/entities/validation.js';
 	import {
@@ -24,7 +27,6 @@
 		getInitialActorIds,
 		mergeFixedValue
 	} from '$lib/utils/object-event-link.js';
-	import { formatEdtfIntervalForDisplay } from '$lib/utils/edtf.js';
 	import ObjectEventInlineEntityForm from '$lib/components/shared/ObjectEventInlineEntityForm.svelte';
 	import ObjectEventInlineEventForm from '$lib/components/shared/ObjectEventInlineEventForm.svelte';
 	import ObjectEventLinkFormPanel from '$lib/components/shared/ObjectEventLinkFormPanel.svelte';
@@ -59,12 +61,25 @@
 
 	let saving = $state(false);
 	let submitError = $state('');
+	let eventLinkedObjectsCount = $state(0);
 	let localSelectOptions = $state(cloneSelectOptions());
 	let dialogView = $state(
 		(() => {
 			const isCreate = !link?.id;
 			const hasFixedEvent = fixedEventId;
+			// Object page → adding a link: start with the choose step
+			// (create new event vs link existing one).
+			if (isCreate && fixedObjectId && !hasFixedEvent) return 'choose';
 			return isCreate && hasFixedEvent ? 'select' : 'link';
+		})()
+	);
+	// Where this dialog session started ('choose' | 'select' | 'link'), used to
+	// route the back/cancel navigation of nested steps.
+	let dialogOrigin = $state(
+		(() => {
+			const isCreate = !link?.id;
+			if (isCreate && fixedObjectId && !fixedEventId) return 'choose';
+			return isCreate && fixedEventId ? 'select' : 'link';
 		})()
 	);
 	let eventSaving = $state(false);
@@ -90,6 +105,7 @@
 
 	let selectSearch = $state('');
 	let selectedIds = $state([]);
+	let selectType = $state('');
 
 	const showSelectionStep = $derived.by(() => {
 		return !link?.id && fixedEventId;
@@ -105,14 +121,35 @@
 
 	const selectionItems = $derived.by(() => {
 		const items = localSelectOptions[selectionEntity] ?? [];
-		if (!selectSearch.trim()) return [];
+		if (!selectSearch.trim() && !selectType) return [];
 		const term = selectSearch.toLowerCase();
-		return items.filter((item) => (item.label || '').toLowerCase().includes(term)).slice(0, 10);
+		return items
+			.filter(
+				(item) =>
+					(!selectType || item.type === selectType) &&
+					(!term || (item.label || '').toLowerCase().includes(term))
+			)
+			.slice(0, 10);
 	});
 
 	const selectionTotalCount = $derived((localSelectOptions[selectionEntity] ?? []).length);
 
 	const selectionCount = $derived(selectedIds.length);
+
+	// Event types that actually have at least one event in this project,
+	// kept in the canonical EVENT_TYPE_OPTIONS order (unknown extras appended).
+	const availableEventTypes = $derived.by(() => {
+		const present = new Set(
+			(localSelectOptions.events ?? []).map((option) => option?.type).filter(Boolean)
+		);
+		const ordered = EVENT_TYPE_OPTIONS.filter((option) => present.has(option.value)).map(
+			(option) => option.value
+		);
+		const extras = [...present].filter(
+			(type) => !EVENT_TYPE_OPTIONS.some((option) => option.value === type)
+		);
+		return [...ordered, ...extras];
+	});
 
 	const eventValidationState = $derived.by(() =>
 		validateEntityForm('events', eventFormState, EVENT_CONFIG)
@@ -172,12 +209,49 @@
 		}
 		selectSearch = '';
 		dialogView = 'link';
+		refreshEventLinkedObjectsCount();
+	}
+
+	// Reuses the same API the event detail page loader uses (getEventLinkedData)
+	// to resolve how many objects are linked to the selected event. The event
+	// page flow already passes this via the `linkedObjectsCount` prop.
+	async function refreshEventLinkedObjectsCount() {
+		const eventId = formState.eventId || link?.eventId;
+		if (!eventId) {
+			eventLinkedObjectsCount = 0;
+			return;
+		}
+		try {
+			const result = await getEventLinkedData(eventId, projectId);
+			eventLinkedObjectsCount = result?.data?.linkedObjects?.length ?? 0;
+		} catch {
+			// The count is cosmetic — keep the previous value on failure.
+		}
 	}
 
 	function cancelSelection() {
 		selectedIds = [];
 		selectSearch = '';
+		selectType = '';
+		// Object page flow: the selection step sits after the choose step,
+		// so cancel goes back there instead of closing the dialog.
+		if (dialogOrigin === 'choose') {
+			dialogView = 'choose';
+			return;
+		}
 		open = false;
+	}
+
+	function chooseCreateNewEvent() {
+		dialogView = 'event-create';
+		eventSubmitError = '';
+	}
+
+	function chooseLinkExistingEvent() {
+		selectSearch = '';
+		selectedIds = [];
+		selectType = '';
+		dialogView = 'select';
 	}
 
 	formState = (() =>
@@ -195,6 +269,10 @@
 	eventFormState = createInitialEventStateFrom(EVENT_FIELDS, () => projectId);
 	actorFormState = createInitialActorStateFrom(ACTOR_FIELDS, () => projectId);
 	referenceFormState = createInitialActorStateFrom(REFERENCE_FIELDS, () => projectId);
+
+	// Refresh once on open (edit mode with a fixed event, or any flow that
+	// mounts directly into the link view).
+	refreshEventLinkedObjectsCount();
 
 	function openEventCreateView() {
 		dialogView = 'event-create';
@@ -214,11 +292,16 @@
 
 	function returnToLinkView() {
 		dialogView = 'link';
+		refreshEventLinkedObjectsCount();
 	}
 
 	function cancelInlineEventCreate() {
 		resetInlineEventState();
-		returnToLinkView();
+		if (dialogOrigin === 'choose') {
+			dialogView = 'choose';
+		} else {
+			returnToLinkView();
+		}
 	}
 
 	function cancelInlineActorCreate() {
@@ -362,6 +445,7 @@
 	}
 
 	const dialogTitle = $derived.by(() => {
+		if (dialogView === 'choose') return 'Add or link an event';
 		if (dialogView === 'select') {
 			return fixedEventId
 				? 'Select the objects you want to link to this event'
@@ -370,10 +454,11 @@
 		if (dialogView === 'event-create') return 'Create Event';
 		if (dialogView === 'actor-create') return 'Create Actor';
 		if (dialogView === 'reference-create') return 'Create Reference';
-		return 'Define the connection';
+		return 'Add Information to the event';
 	});
 
 	const dialogDescription = $derived.by(() => {
+		if (dialogView === 'choose') return '';
 		if (dialogView === 'select') return '';
 		if (dialogView === 'event-create') {
 			return 'Create the event here, then use Save and set to return to the link with the new event already selected.';
@@ -384,10 +469,7 @@
 		if (dialogView === 'reference-create') {
 			return 'Create the reference here, then use Create and select to return to the link with the new reference already added.';
 		}
-		if (link?.id) {
-			return '';
-		}
-		return 'Create a link between an object and an event, with optional source, target, and intermediate actors, references, and notes.';
+		return '';
 	});
 </script>
 
@@ -395,30 +477,25 @@
 	{#snippet title()}{dialogTitle}{/snippet}
 	{#snippet description()}{dialogDescription}{/snippet}
 
-	{#if dialogView === 'select'}
+	{#if dialogView === 'choose'}
+		<ObjectEventLinkDialogChooseStep
+			onCreateNew={chooseCreateNewEvent}
+			onLinkExisting={chooseLinkExistingEvent}
+		/>
+	{:else if dialogView === 'select'}
 		<ObjectEventLinkDialogSelectStep
 			bind:search={selectSearch}
 			bind:selectedIds
+			bind:eventType={selectType}
 			items={selectionItems}
 			entity={selectionEntity}
 			mode={selectionMode}
 			totalCount={selectionTotalCount}
+			availableTypes={availableEventTypes}
 		/>
 	{:else}
 		<DialogCarousel active={dialogView === 'link' ? 'left' : 'right'}>
 			{#snippet left()}
-				{#if link?.id}
-					{@const date = link.eventDateEdtf ? formatEdtfIntervalForDisplay(link.eventDateEdtf) : ''}
-					<div class="mb-3 vstack gap-1">
-						<div class="fw-semibold">
-							{link.eventTitle || 'untitled'}
-							{#if date && date !== '—'}
-								<span class="fw-normal text-body-secondary">({date})</span>
-							{/if}
-						</div>
-						<div class="small text-body-secondary">Linked objects: {linkedObjectsCount}</div>
-					</div>
-				{/if}
 				<ObjectEventLinkFormPanel
 					bind:formState
 					selectOptions={localSelectOptions}
@@ -430,7 +507,7 @@
 					{submitError}
 					{allowInlineEventCreate}
 					{link}
-					{linkedObjectsCount}
+					linkedObjectsCount={eventLinkedObjectsCount}
 					onAddEvent={openEventCreateView}
 					onAddActor={openActorCreateView}
 					onAddReference={openReferenceCreateView}
@@ -480,13 +557,13 @@
 					<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={cancelSelection} />
 					<BaseButton
 						class="btn btn-primary"
-						text="Next: Define connection →"
+						text="Save"
 						disabled={selectionCount === 0}
 						onClick={goToLinkView}
 					/>
 				</div>
 			</div>
-		{:else}
+		{:else if dialogView !== 'choose'}
 			<ObjectEventLinkDialogFooter
 				view={dialogView}
 				{saving}

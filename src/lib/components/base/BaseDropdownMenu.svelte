@@ -21,13 +21,19 @@
 
 	import { watch } from 'runed';
 
-	// Workaround for bits-ui pointer-events bug
+	// bits-ui's popper layer mounts a BodyScrollLock while the menu is open, which
+	// sets `overflow: hidden` (+ pointer-events: none) on <body>. Its cleanup is
+	// deferred (animation-completion + 24ms timeout) and can be lost when a menu
+	// item kicks off a long async task (e.g. PDF export), leaving the page stuck
+	// unscrollable. Menus are transient popovers — they shouldn't lock body
+	// scroll at all, so disable the lock. The reset below stays as a safety net.
 	watch(
 		() => open,
 		(isOpen) => {
 			if (!isOpen) {
 				setTimeout(() => {
 					document.body.style.pointerEvents = '';
+					document.body.style.overflow = '';
 				}, 100);
 			}
 		}
@@ -37,6 +43,7 @@
 	onDestroy(() => {
 		setTimeout(() => {
 			document.body.style.pointerEvents = '';
+			document.body.style.overflow = '';
 		}, 100);
 	});
 
@@ -66,6 +73,7 @@
 			{sideOffset}
 			{alignOffset}
 			{...contentProps}
+			preventScroll={false}
 			style="z-index: 9999; position: fixed; {contentProps.style || ''}"
 		>
 			{#snippet child({ wrapperProps, props, open: isOpen })}

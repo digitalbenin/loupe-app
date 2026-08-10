@@ -48,10 +48,5 @@
 	/>
 {:else}
 	<BaseButton class="btn btn-outline-secondary" text="Cancel" onClick={onCancel} />
-	<BaseButton
-		class="btn btn-primary"
-		text={link?.id ? 'Save Link' : 'Create Link'}
-		loading={saving}
-		onClick={onSaveLink}
-	/>
+	<BaseButton class="btn btn-primary" text="Save" loading={saving} onClick={onSaveLink} />
 {/if}

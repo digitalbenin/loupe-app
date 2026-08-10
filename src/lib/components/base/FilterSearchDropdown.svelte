@@ -22,6 +22,7 @@
 		align = 'start',
 		onChange = null,
 		selectedLabels = {},
+		showSelected = true,
 		item = null,
 		selectedItem = null,
 		body = null,
@@ -210,7 +211,7 @@
 		</DropdownMenu.Portal>
 	</DropdownMenu.Root>
 
-	{#if selectedItems.length > 0}
+	{#if showSelected && selectedItems.length > 0}
 		<div class="d-flex flex-column gap-1 mt-1">
 			{#each selectedItems as entry (entry.id)}
 				{#if selectedItem}

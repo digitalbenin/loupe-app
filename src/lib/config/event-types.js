@@ -215,3 +215,19 @@ export function getEventTypeColor(type) {
 export function getEventTypeIcon(type) {
 	return EVENT_TYPE_CATEGORY_ICONS[EVENT_TYPE_CATEGORY_BY_VALUE[type]]
 }
+
+function hexToRgb(hex) {
+	const normalized = String(hex ?? '').replace('#', '');
+	if (normalized.length !== 6) return null;
+	const value = Number.parseInt(normalized, 16);
+	return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+
+export function getEventTypeBadgeStyle(type) {
+	const color = getEventTypeColor(type);
+	const rgb = hexToRgb(color);
+	if (!rgb) return `color: ${color}; background-color: #f2f2f2;`;
+	const lighter = rgb.map((channel) => Math.round(channel + (255 - channel) * 0.82));
+	return `color: ${color}; background-color: rgb(${lighter.join(', ')});`;
+}
