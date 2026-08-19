@@ -218,7 +218,11 @@ async function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, imageData
 	const rows = buildInfoRows(record, ownerName);
 
 	if (imageDataUrl) {
-		const format = imageDataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+		// Derive the format from the actual data URL MIME type — jsPDF only
+		// supports PNG/JPEG (WebP in some builds), so anything else must have
+		// been normalized to JPEG by resolveFirstImageDataUrl.
+		const mime = String(imageDataUrl).split(';')[0].split(':')[1] ?? '';
+		const format = mime === 'image/png' ? 'PNG' : 'JPEG';
 		try {
 			// Fit the image into the 170×170 box preserving aspect ratio
 			// (contain), centered in the box.
@@ -433,6 +437,30 @@ function blobToDataUrl(blob) {
 	});
 }
 
+// jsPDF can only embed PNG/JPEG (and WebP in some builds) — there is no AVIF
+// decoder. The app stores every uploaded image as AVIF (see
+// processAndStoreImages), so without re-encoding, addImage would silently
+// produce a 0×0 image and the report would show the placeholder box instead
+// of the photo. Re-encode anything that isn't PNG/JPEG to JPEG.
+async function normalizeImageBlobForPdf(blob) {
+	const mime = String(blob?.type ?? '');
+	if (mime === 'image/png' || mime === 'image/jpeg') return blob;
+
+	try {
+		const bitmap = await createImageBitmap(blob);
+		const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+		const ctx = canvas.getContext('2d');
+		ctx.fillStyle = '#ffffff';
+		ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+		ctx.drawImage(bitmap, 0, 0);
+		bitmap.close();
+		return await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+	} catch {
+		// Unreadable/unsupported — let the caller fall back to the placeholder.
+		return blob;
+	}
+}
+
 async function resolveFirstImageDataUrl(record) {
 	const entries = normalizeMediaEntries(record?.media ?? []);
 	const imageEntry = entries.find((entry) => isImageMediaEntry(entry));
@@ -442,15 +470,17 @@ async function resolveFirstImageDataUrl(record) {
 	if (!url) return null;
 
 	try {
+		let blob;
 		if (isRemoteMedia(imageEntry)) {
 			const response = await fetch(url, { mode: 'cors' });
 			if (!response.ok) return null;
-			return await blobToDataUrl(await response.blob());
+			blob = await response.blob();
+		} else {
+			const buffer = await readAssetIfExists(url);
+			if (!buffer) return null;
+			blob = new Blob([buffer], { type: imageMime(getMediaExtension(url)) });
 		}
-
-		const buffer = await readAssetIfExists(url);
-		if (!buffer) return null;
-		return await blobToDataUrl(new Blob([buffer], { type: imageMime(getMediaExtension(url)) }));
+		return await blobToDataUrl(await normalizeImageBlobForPdf(blob));
 	} catch {
 		return null;
 	}
