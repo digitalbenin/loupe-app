@@ -85,7 +85,7 @@
 >
 	<button
 		type="button"
-		class="btn d-flex flex-column align-items-start gap-1 flex-shrink-0 m-0 p-2 border border-secondary-subtle rounded-0 bg-white text-body text-start"
+		class="btn d-flex flex-column align-items-start gap-1 flex-shrink-0 m-0 p-2 rounded-0 bg-white text-body text-start"
 		style="width: 273px;"
 		onclick={onToggle}
 		aria-expanded={expanded}

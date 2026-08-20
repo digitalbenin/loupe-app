@@ -5,7 +5,7 @@
 	import { deleteEntity } from '$lib/api/entity-lifecycle.js';
 	import DeleteEntityDialog from '$lib/components/shared/DeleteEntityDialog.svelte';
 	import EntityDetailPage from '$lib/components/shared/EntityDetailPage.svelte';
-	import EntityDetailRightMenu from '$lib/components/shared/EntityDetailRightMenu.svelte';
+	import EntityDetailScrollSpy from '$lib/components/shared/EntityDetailScrollSpy.svelte';
 	import EntityDetailStickyFooter from '$lib/components/shared/EntityDetailStickyFooter.svelte';
 	import EntityEditForm from '$lib/components/shared/EntityEditForm.svelte';
 	import ObjectExportMenu from '$lib/components/objects/ObjectExportMenu.svelte';
@@ -13,7 +13,6 @@
 
 	let { data } = $props();
 
-	let activeTab = $state('events');
 	let saveStatus = $state('idle');
 	let saveMessage = $state('');
 	let saving = $state(false);
@@ -22,10 +21,10 @@
 	let deleteError = $state('');
 	let editForm = $state(null);
 
-	const tabs = [
-		{ key: 'info', label: 'Object info', iconComponent: IconInfoCircle, entityLabel: 'object' },
+	const sections = [
+		{ key: 'object-info', label: 'Object info', iconComponent: IconInfoCircle, entityLabel: 'object' },
 		{
-			key: 'events',
+			key: 'provenance-events',
 			label: 'Provenance events',
 			iconComponent: IconTimelineEvent,
 			entityLabel: 'object'
@@ -40,10 +39,6 @@
 			? new Date(data.record.updatedAt).toLocaleDateString('en-CA')
 			: null
 	});
-
-	function handleTabChange(key) {
-		activeTab = key;
-	}
 
 	async function handleSave() {
 		saving = true;
@@ -92,8 +87,11 @@
 	{/snippet}
 
 	{#snippet content()}
-		<div class="py-4 pe-4 ps-0">
-			{#if activeTab === 'info'}
+		<div class="py-4 pe-4 ps-0 d-flex flex-column gap-5">
+			<section id="object-info" class="scroll-mt-3">
+				<p class="mb-0 small lh-sm text-uppercase text-body" style="letter-spacing: 0.24px;">
+					Object info
+				</p>
 				<EntityEditForm
 					bind:this={editForm}
 					record={data.record}
@@ -103,7 +101,8 @@
 					projectId={data.projectId}
 					showSaveButton={false}
 				/>
-			{:else if activeTab === 'events'}
+			</section>
+			<section id="provenance-events" class="scroll-mt-3">
 				<ObjectProvenanceSection
 					linkedEvents={data.linkedData?.linkedEvents ?? []}
 					linkedDataError={data.linkedDataError}
@@ -111,12 +110,12 @@
 					projectId={data.projectId}
 					selectOptions={data.selectOptions}
 				/>
-			{/if}
+			</section>
 		</div>
 	{/snippet}
 
 	{#snippet rightMenu()}
-		<EntityDetailRightMenu {tabs} {activeTab} onTabChange={handleTabChange} {activity} />
+		<EntityDetailScrollSpy {sections} {activity} />
 	{/snippet}
 
 	{#snippet stickyFooter()}
