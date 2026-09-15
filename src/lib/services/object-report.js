@@ -1,15 +1,26 @@
 // Object PDF report generation — VECTOR layout engine.
 //
-// Everything that is text or a border is drawn as REAL text/vector primitives
-// in jsPDF with an embedded Inter TTF: metadata rows, section headers, event
-// cards, footers, lines and rectangles. Only the timeline chart (axis ticks,
-// bars, gradients) is rasterized from the app's own timeline DOM components,
-// because it reuses the interactive timeline's exact scale/parse logic.
+// Everything is drawn as REAL text/vector primitives in jsPDF with an embedded
+// Inter TTF: metadata rows, section headers, event cards, footers, lines and
+// rectangles. The provenance timeline is vector too — its text is selectable
+// and the bars stay crisp at any zoom. The geometry for it lives in
+// report-timeline.js and shares the app timeline's date → x scale (see
+// computeTimelineScale in components/timeline/timelineUtils.js), so the PDF
+// matches the chart rendered on screen.
 //
 // Layout constants are taken from the Figma design at 1 design px = 1 pt.
 
-import { mount, tick, unmount } from 'svelte';
-import ProvenanceTimelineSection from '$lib/components/object-report/ProvenanceTimelineSection.svelte';
+import {
+	LINE_HEIGHT_FACTOR,
+	TIMELINE,
+	TIMELINE_COLORS,
+	TIMELINE_WIDTH,
+	buildBarLaneClip,
+	buildTimelineAxis,
+	buildTimelineRows,
+	computeReportTimelineScale,
+	labelBlockTop
+} from '$lib/services/report-timeline.js';
 import { getEventTypeColor } from '$lib/config/event-types.js';
 import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 import {
@@ -127,12 +138,10 @@ function drawSectionHeader(doc, fontsLoaded, x, y, label) {
 
 function drawFooter(doc, fontsLoaded) {
 	setTextStyle(doc, fontsLoaded, { size: 8, color: BLACK });
-	doc.text(
-		`${REPORT_BRANDING} · ${new Date().toISOString().slice(0, 10)}`,
-		MARGIN_X,
-		FOOTER_Y,
-		{ baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_2 }
-	);
+	doc.text(`${REPORT_BRANDING} · ${new Date().toISOString().slice(0, 10)}`, MARGIN_X, FOOTER_Y, {
+		baseline: 'top',
+		lineHeightFactor: LINE_HEIGHT_1_2
+	});
 }
 
 // Metadata table: rows with a #D5D6D0 top rule, 126px label column, wrapped
@@ -156,9 +165,15 @@ function drawMetadataRows(
 
 		drawLine(doc, x, y, x + width, y);
 		setTextStyle(doc, fontsLoaded, { size: 10, color: GRAY_800 });
-		doc.text(String(row.label ?? ''), x, y + 6, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_2 });
+		doc.text(String(row.label ?? ''), x, y + 6, {
+			baseline: 'top',
+			lineHeightFactor: LINE_HEIGHT_1_2
+		});
 		setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
-		doc.text(lines, x + labelWidth + gap, y + 6, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_5 });
+		doc.text(lines, x + labelWidth + gap, y + 6, {
+			baseline: 'top',
+			lineHeightFactor: LINE_HEIGHT_1_5
+		});
 
 		y += rowHeight;
 	}
@@ -170,7 +185,11 @@ function drawMetadataRows(
 function buildInfoRows(record, ownerName) {
 	const rows = [
 		{ key: 'title', label: 'Object title', value: String(record?.title ?? '').trim() },
-		{ key: 'inventory', label: 'Inventory number', value: String(record?.inventoryNumber ?? '').trim() },
+		{
+			key: 'inventory',
+			label: 'Inventory number',
+			value: String(record?.inventoryNumber ?? '').trim()
+		},
 		{ key: 'owner', label: 'Current owner', value: ownerName || '—' },
 		{ key: 'link', label: 'Link', value: String(record?.link ?? '').trim() }
 	].filter((row) => row.value || row.key === 'owner');
@@ -257,7 +276,12 @@ async function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, imageData
 
 function buildEventCardRows(event) {
 	const actorsToText = (actors) =>
-		Array.isArray(actors) ? actors.map((actor) => actor?.name ?? '').filter(Boolean).join(', ') : '';
+		Array.isArray(actors)
+			? actors
+					.map((actor) => actor?.name ?? '')
+					.filter(Boolean)
+					.join(', ')
+			: '';
 
 	const rows = [
 		{
@@ -267,8 +291,17 @@ function buildEventCardRows(event) {
 			valueColor: hexToRgb(getEventTypeColor(event?.eventType))
 		},
 		{ key: 'date', label: 'Date', value: getEventDatePhrase(event?.eventDateEdtf) },
-		{ key: 'edtf', label: 'Dated EDTF', value: String(event?.eventDateEdtf ?? ''), valueColor: BODY_TERTIARY },
-		{ key: 'locationStart', label: 'Location (start)', value: String(event?.eventLocationStart ?? '') },
+		{
+			key: 'edtf',
+			label: 'Dated EDTF',
+			value: String(event?.eventDateEdtf ?? ''),
+			valueColor: BODY_TERTIARY
+		},
+		{
+			key: 'locationStart',
+			label: 'Location (start)',
+			value: String(event?.eventLocationStart ?? '')
+		},
 		{ key: 'locationEnd', label: 'Location (end)', value: String(event?.eventLocationEnd ?? '') },
 		{ key: 'description', label: 'Description', value: String(event?.eventDescription ?? '') },
 		{ key: 'sourceActors', label: 'Actors (Source)', value: actorsToText(event?.sourceActors) },
@@ -278,7 +311,10 @@ function buildEventCardRows(event) {
 			key: 'references',
 			label: 'References',
 			value: Array.isArray(event?.references)
-				? event.references.map((ref) => ref?.title ?? '').filter(Boolean).join(', ')
+				? event.references
+						.map((ref) => ref?.title ?? '')
+						.filter(Boolean)
+						.join(', ')
 				: ''
 		}
 	];
@@ -303,7 +339,10 @@ function computeEventCardLayout(doc, fontsLoaded, event, width) {
 	const rowLayouts = buildEventCardRows(event).map((row) => {
 		setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
 		const lines = doc.splitTextToSize(String(row.value ?? '') || ' ', innerWidth - 126 - 10);
-		const rowHeight = Math.max(25, 6 + Math.max(1, lines.length) * Math.round(10 * LINE_HEIGHT_1_5) + 6);
+		const rowHeight = Math.max(
+			25,
+			6 + Math.max(1, lines.length) * Math.round(10 * LINE_HEIGHT_1_5) + 6
+		);
 		return { ...row, lines, rowHeight };
 	});
 
@@ -322,7 +361,10 @@ function drawEventCard(doc, fontsLoaded, x, y, event, width = CONTENT_WIDTH) {
 
 	let cursor = y + 10;
 	setTextStyle(doc, fontsLoaded, { size: 12, color: BLACK });
-	doc.text(layout.titleLines, x + 10, cursor, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_2 });
+	doc.text(layout.titleLines, x + 10, cursor, {
+		baseline: 'top',
+		lineHeightFactor: LINE_HEIGHT_1_2
+	});
 	cursor += layout.titleHeight + 8;
 
 	for (const row of layout.rowLayouts) {
@@ -330,52 +372,302 @@ function drawEventCard(doc, fontsLoaded, x, y, event, width = CONTENT_WIDTH) {
 		setTextStyle(doc, fontsLoaded, { size: 10, color: GRAY_800 });
 		doc.text(row.label, x + 20, cursor + 6, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_2 });
 		setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
-		doc.text(row.lines, x + 20 + 126 + 10, cursor + 6, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_5 });
+		doc.text(row.lines, x + 20 + 126 + 10, cursor + 6, {
+			baseline: 'top',
+			lineHeightFactor: LINE_HEIGHT_1_5
+		});
 		cursor += row.rowHeight;
 	}
 
 	return y + layout.height;
 }
 
-// --- Timeline (rasterized chart only) -----------------------------------------
+// --- Timeline (vector) -------------------------------------------------------
 
-async function captureTimelineRaster(linkedEvents) {
-	const { default: html2canvas } = await import('html2canvas-pro');
+// Wraps text with the exact font that will render it — jsPDF measures with the
+// active font, so the font must be set before every splitTextToSize call.
+function makeTextWrapper(doc, fontsLoaded) {
+	return (text, size, maxWidth, charSpace = 0) => {
+		setTextStyle(doc, fontsLoaded, { size, color: BODY });
+		if (charSpace) setCharSpace(doc, charSpace);
 
-	const container = document.createElement('div');
-	container.style.cssText =
-		'position: fixed; left: -9999px; top: 0; width: 595px; padding: 30px; background: #fff;';
-	document.body.appendChild(container);
+		const lines = doc.splitTextToSize(String(text ?? '') || ' ', maxWidth);
 
-	const app = mount(ProvenanceTimelineSection, {
-		target: container,
-		props: { linkedEvents, showHeader: false }
-	});
+		if (charSpace) setCharSpace(doc, 0);
+		return Array.isArray(lines) ? lines : [String(lines)];
+	};
+}
+
+const offsetPoint = ([x, y], dx, dy) => [x + dx, y + dy];
+
+function offsetClip(clip, dx, dy) {
+	if (!clip) return null;
+	if (clip.kind === 'polygon') {
+		return { ...clip, points: clip.points.map((point) => offsetPoint(point, dx, dy)) };
+	}
+	return { ...clip, x: clip.x + dx, y: clip.y + dy };
+}
+
+// Moves a shape descriptor from bar-area coordinates into page coordinates.
+function offsetShape(shape, dx, dy) {
+	const next = { ...shape };
+	if (next.clip) next.clip = offsetClip(next.clip, dx, dy);
+
+	if (next.kind === 'polygon') {
+		next.points = next.points.map((point) => offsetPoint(point, dx, dy));
+	} else if (next.kind === 'circle') {
+		next.cx += dx;
+		next.cy += dy;
+	} else {
+		next.x += dx;
+		next.y += dy;
+	}
+
+	return next;
+}
+
+// Adds a path to the current path without painting it, so it can be used as a
+// clip region (PDF `W n`).
+function clipToPath(doc, clip) {
+	if (clip.kind === 'polygon') {
+		const [[firstX, firstY], ...rest] = clip.points;
+		doc.moveTo(firstX, firstY);
+		for (const [x, y] of rest) doc.lineTo(x, y);
+		doc.close();
+	} else {
+		doc.rect(clip.x, clip.y, clip.w, clip.h, null);
+	}
+
+	doc.clip();
+	doc.discardPath();
+}
+
+// Unknown interval ends fade out towards their open side. Painted as a single
+// axial shading so the ramp is continuous, rather than a stack of solid bands.
+//
+// The page is white, so fading to white is visually identical to fading to
+// transparent and needs no soft mask. Shading patterns only exist in jsPDF's
+// "advanced" API mode, which is also why the path is built inside the same
+// block: advanced mode uses the top-left coordinate space this file uses
+// everywhere else.
+function drawGradientShape(doc, shape) {
+	const centerY = shape.y + shape.h / 2;
+
+	// Pattern keys must be unique and are cached by jsPDF, so deriving the key
+	// from the geometry and colours dedupes identical fades across rows/pages.
+	const key = [
+		'timeline-fade',
+		shape.x.toFixed(2),
+		shape.y.toFixed(2),
+		shape.w.toFixed(2),
+		shape.from.join('-'),
+		shape.to.join('-')
+	].join('-');
+
+	doc.advancedAPI();
 
 	try {
-		await document.fonts.ready;
-		await tick();
-		await new Promise((resolve) => requestAnimationFrame(resolve));
+		doc.addShadingPattern(
+			key,
+			new doc.ShadingPattern(
+				'axial',
+				[shape.x, centerY, shape.x + shape.w, centerY],
+				[
+					{ offset: 0, color: shape.from },
+					{ offset: 1, color: shape.to }
+				]
+			)
+		);
 
-		const el = container.firstElementChild;
-		const canvas = await html2canvas(el, {
-			scale: 2,
-			backgroundColor: '#ffffff',
-			logging: false,
-			width: el.offsetWidth,
-			height: el.offsetHeight,
-			windowWidth: el.offsetWidth
-		});
-
-		return {
-			dataUrl: canvas.toDataURL('image/png'),
-			width: canvas.width / 2,
-			height: canvas.height / 2
-		};
+		// The `sh` operator paints across the whole current clip region, so the
+		// rectangle is added as a path and consumed as the clip by fill().
+		doc.rect(shape.x, shape.y, shape.w, shape.h, null);
+		doc.fill({ key, matrix: new doc.Matrix(1, 0, 0, 1, 0, 0) });
 	} finally {
-		unmount(app);
-		container.remove();
+		doc.compatAPI();
 	}
+}
+
+function drawTimelineShape(doc, shape) {
+	switch (shape.kind) {
+		case 'rect': {
+			// `border: 1px solid` with box-sizing: border-box paints inside the
+			// box, so a box narrower than its two side borders is fully covered
+			// by them — no tint shows through. Draw that case as a solid bar
+			// instead of a degenerate zero-width stroke.
+			const borderCovers = Boolean(shape.stroke) && shape.w <= TIMELINE.borderWidth * 2;
+			const fill = borderCovers ? shape.stroke : shape.color;
+
+			doc.setFillColor(fill[0], fill[1], fill[2]);
+			doc.rect(shape.x, shape.y, shape.w, shape.h, 'F');
+
+			if (shape.stroke && !borderCovers) {
+				// The stroke covers the outer ring of the box.
+				doc.setDrawColor(shape.stroke[0], shape.stroke[1], shape.stroke[2]);
+				doc.setLineWidth(1);
+				doc.rect(shape.x + 0.5, shape.y + 0.5, shape.w - 1, shape.h - 1, 'S');
+			}
+			return;
+		}
+
+		case 'circle': {
+			doc.setFillColor(shape.color[0], shape.color[1], shape.color[2]);
+
+			if (shape.stroke) {
+				doc.setDrawColor(shape.stroke[0], shape.stroke[1], shape.stroke[2]);
+				doc.setLineWidth(1);
+				doc.circle(shape.cx, shape.cy, shape.r, 'FD');
+			} else {
+				doc.circle(shape.cx, shape.cy, shape.r, 'F');
+			}
+			return;
+		}
+
+		case 'polygon': {
+			doc.setFillColor(shape.color[0], shape.color[1], shape.color[2]);
+			const [[firstX, firstY], ...rest] = shape.points;
+			doc.moveTo(firstX, firstY);
+			for (const [x, y] of rest) doc.lineTo(x, y);
+			doc.close();
+			doc.fill();
+			return;
+		}
+
+		case 'gradient':
+			drawGradientShape(doc, shape);
+			return;
+
+		default:
+			return;
+	}
+}
+
+function drawTimelineShapes(doc, shapes, originX, originY) {
+	for (const shape of shapes) {
+		if (!shape.clip) {
+			drawTimelineShape(doc, offsetShape(shape, originX, originY));
+			continue;
+		}
+
+		doc.saveGraphicsState();
+		clipToPath(doc, offsetClip(shape.clip, originX, originY));
+		drawTimelineShape(doc, offsetShape(shape, originX, originY));
+		doc.restoreGraphicsState();
+	}
+}
+
+// Axis ticks are positioned in bar-area coordinates so they line up with the
+// bars (the DOM axis is inset by its 8px padding, which misaligns them).
+function drawTimelineAxis(doc, fontsLoaded, scale, x, y) {
+	// .tick uses line-height 1.5, so 8px glyphs sit ~1.2px below the line box top.
+	const textY = y + 4 + 1.2;
+
+	setTextStyle(doc, fontsLoaded, { size: TIMELINE.axisFontSize, color: TIMELINE_COLORS.title });
+
+	for (const tick of buildTimelineAxis(scale)) {
+		doc.text(tick.label, x + TIMELINE.labelColumnWidth + tick.x, textY, {
+			baseline: 'top',
+			align: 'center',
+			lineHeightFactor: LINE_HEIGHT_FACTOR
+		});
+	}
+
+	return y + TIMELINE.axisRowHeight;
+}
+
+function drawTimelineRow(doc, fontsLoaded, row, x, y) {
+	const rowBottom = y + row.height;
+	const barX = x + TIMELINE.labelColumnWidth;
+
+	// Every .event-row draws a top and a bottom border, so the boundary between
+	// two rows is 2px — same as the DOM.
+	drawLine(doc, x, y, x + TIMELINE_WIDTH, y);
+	drawLine(doc, x, rowBottom, x + TIMELINE_WIDTH, rowBottom);
+	// The label column's right border spans the row's content box, i.e. inside
+	// the row borders.
+	drawLine(
+		doc,
+		barX,
+		y + TIMELINE.borderWidth,
+		barX,
+		rowBottom - TIMELINE.borderWidth,
+		TIMELINE_COLORS.columnBorder
+	);
+
+	let cursor = y + labelBlockTop(row);
+
+	setTextStyle(doc, fontsLoaded, { size: TIMELINE.typeFontSize, color: row.typeColor });
+	setCharSpace(doc, TIMELINE.typeCharSpace);
+	doc.text(row.typeLines, x + TIMELINE.labelPaddingX, cursor, {
+		baseline: 'top',
+		lineHeightFactor: LINE_HEIGHT_FACTOR
+	});
+	setCharSpace(doc, 0);
+	cursor += row.typeLines.length * TIMELINE.typeFontSize * LINE_HEIGHT_FACTOR + TIMELINE.labelGap;
+
+	setTextStyle(doc, fontsLoaded, { size: TIMELINE.titleFontSize, color: TIMELINE_COLORS.title });
+	doc.text(row.titleLines, x + TIMELINE.labelPaddingX, cursor, {
+		baseline: 'top',
+		lineHeightFactor: LINE_HEIGHT_FACTOR
+	});
+	cursor += row.titleLines.length * TIMELINE.titleFontSize * LINE_HEIGHT_FACTOR + TIMELINE.labelGap;
+
+	setTextStyle(doc, fontsLoaded, { size: TIMELINE.dateFontSize, color: TIMELINE_COLORS.date });
+	doc.text(row.dateLines, x + TIMELINE.labelPaddingX, cursor, {
+		baseline: 'top',
+		lineHeightFactor: LINE_HEIGHT_FACTOR
+	});
+
+	// Bars are clipped to the bar lane (.event-bar-area overflow: hidden).
+	if (row.shapes.length > 0) {
+		doc.saveGraphicsState();
+		clipToPath(doc, buildBarLaneClip(barX, y));
+		drawTimelineShapes(doc, row.shapes, barX, y);
+		doc.restoreGraphicsState();
+	}
+
+	return rowBottom;
+}
+
+// Draws the chart and returns the y cursor. `breakPage` is called when a row
+// does not fit and must return the y cursor on the fresh page — the timeline
+// paginates row by row instead of running off the bottom of the sheet.
+function drawTimeline(doc, fontsLoaded, linkedEvents, startY, breakPage) {
+	const { scale, hasValidDomain } = computeReportTimelineScale(linkedEvents);
+
+	const rows = buildTimelineRows({
+		linkedEvents,
+		scale,
+		wrapText: makeTextWrapper(doc, fontsLoaded)
+	});
+
+	let y = startY;
+
+	if (hasValidDomain) {
+		y = drawTimelineAxis(doc, fontsLoaded, scale, MARGIN_X, y);
+	} else {
+		// Without a resolvable date there is no meaningful domain, so the rows
+		// keep their labels but the axis and bars are replaced by a note.
+		setTextStyle(doc, fontsLoaded, { size: TIMELINE.axisFontSize, color: TIMELINE_COLORS.date });
+		doc.text('No dated events to plot.', MARGIN_X + TIMELINE.labelColumnWidth + 10, y + 6, {
+			baseline: 'top',
+			lineHeightFactor: LINE_HEIGHT_FACTOR
+		});
+		y += TIMELINE.axisRowHeight;
+	}
+
+	for (const row of rows) {
+		if (y + row.height > BOTTOM_LIMIT) {
+			y = breakPage();
+			if (hasValidDomain) {
+				y = drawTimelineAxis(doc, fontsLoaded, scale, MARGIN_X, y);
+			}
+		}
+
+		y = drawTimelineRow(doc, fontsLoaded, row, MARGIN_X, y);
+	}
+
+	return y;
 }
 
 // --- Page flow ---------------------------------------------------------------
@@ -405,8 +697,12 @@ export function sortLinkedEventsChronologically(events) {
 			return leftEnd.localeCompare(rightEnd);
 		}
 
-		const leftOrder = Number.isFinite(Number(left?.sortOrder)) ? Number(left.sortOrder) : Number.MAX_SAFE_INTEGER;
-		const rightOrder = Number.isFinite(Number(right?.sortOrder)) ? Number(right.sortOrder) : Number.MAX_SAFE_INTEGER;
+		const leftOrder = Number.isFinite(Number(left?.sortOrder))
+			? Number(left.sortOrder)
+			: Number.MAX_SAFE_INTEGER;
+		const rightOrder = Number.isFinite(Number(right?.sortOrder))
+			? Number(right.sortOrder)
+			: Number.MAX_SAFE_INTEGER;
 		return leftOrder - rightOrder;
 	});
 
@@ -496,15 +792,27 @@ export async function renderObjectReportPdf({ record, ownerName, imageDataUrl, l
 
 	if (linkedEvents.length > 0) {
 		// Page 2 — timeline chart + as many event cards as fit.
-		const timeline = await captureTimelineRaster(linkedEvents);
-
 		doc.addPage();
 		let y = MARGIN_TOP;
 		y = drawSectionHeader(doc, fontsLoaded, MARGIN_X, y, 'PROVENANCE TIMELINE');
 		y += 14;
-		doc.addImage(timeline.dataUrl, 'PNG', MARGIN_X, y, timeline.width, timeline.height);
-		y += timeline.height + 16;
 		drawFooter(doc, fontsLoaded);
+
+		// The timeline paginates row by row; continuation pages repeat the
+		// section header and axis via `breakPage`.
+		y = drawTimeline(doc, fontsLoaded, linkedEvents, y, () => {
+			doc.addPage();
+			drawFooter(doc, fontsLoaded);
+			const headerY = drawSectionHeader(
+				doc,
+				fontsLoaded,
+				MARGIN_X,
+				MARGIN_TOP,
+				'PROVENANCE TIMELINE (CONTINUED)'
+			);
+			return headerY + 14;
+		});
+		y += 16;
 
 		// Event cards — vector, never split across pages, repeated section
 		// header only when a new page starts a new batch.

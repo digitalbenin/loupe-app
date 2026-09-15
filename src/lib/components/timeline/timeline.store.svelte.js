@@ -1,10 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { ScrollState, watch } from 'runed';
-import edtf, { parse } from 'edtf';
-import { mapEDTF } from '$lib/utils/timeline.js';
-import { scaleTime } from 'd3-scale';
-import { extent } from 'd3-array';
-import { OBJECT_PREVIEW_WIDTH, INTERVAL_OPEN_UNKNOWN, MARGIN } from './timelineUtils';
+import { OBJECT_PREVIEW_WIDTH, MARGIN, computeTimelineScale } from './timelineUtils';
 
 const KEY = 'timelineStore';
 
@@ -23,68 +19,27 @@ export function createTimelineStoreContext(params) {
 	const vizViewportWidth = $derived(
 		Math.max(0, rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2)
 	);
-	const min = $derived(
-		data
-			.map((row) =>
-				row.linkedEvents
-					.map((event) => {
-						if (!event.eventDateEdtf) return null;
-						try { return mapEDTF(edtf(event.eventDateEdtf))?.beginOfTheBegin; } catch { return null; }
-					})
-					.filter(Boolean)
-			)
-			.flat()
+
+	// Domain, zoom/pan range and the date → x scale all come from the shared
+	// factory in timelineUtils so the PDF report can produce the exact same
+	// mapping without a DOM.
+	const scaleState = $derived.by(() =>
+		computeTimelineScale({
+			linkedEvents: data.flatMap((row) => row?.linkedEvents ?? []),
+			vizViewportWidth,
+			fit,
+			zoom
+		})
 	);
-	const max = $derived(
-		data
-			.map((row) =>
-				row.linkedEvents
-					.map((event) => {
-						if (!event.eventDateEdtf) return null;
-						try { return mapEDTF(edtf(event.eventDateEdtf))?.endOfTheEnd; } catch { return null; }
-					})
-					.filter(Boolean)
-			)
-			.flat()
+	const scale = $derived(scaleState.scale);
+	const maxRange = $derived(scaleState.maxRange);
+
+	watch(
+		() => params.data?.() ?? [],
+		(newData) => {
+			data = newData;
+		}
 	);
-
-	//check domain if just one date with open or unknown start/end
-	const domain = $derived(extent([...min, ...max]));
-	const hasValidDomain = $derived(domain[0] != null && domain[1] != null);
-
-	const maxRange = $derived.by(() => {
-		if (fit) {
-			return vizViewportWidth;
-		} else {
-			const max = vizViewportWidth * zoom;
-			return max < vizViewportWidth ? vizViewportWidth : max;
-		}
-	});
-	const range = $derived([0, maxRange]);
-
-	const scaleBackup = $derived(scaleTime().domain(domain).range(range));
-	const finalDomain = $derived.by(() => {
-		if (!hasValidDomain) {
-			return [new Date(), new Date()];
-		}
-		const span =
-			scaleBackup.invert(INTERVAL_OPEN_UNKNOWN).getTime() - scaleBackup.invert(0).getTime();
-		return [new Date(domain[0].getTime() - span), new Date(domain[1].getTime() + span)];
-	});
-	const finalRange = $derived.by(() => {
-		if (fit) {
-			return [0, vizViewportWidth];
-		} else {
-			const max = range[1] + 2 * INTERVAL_OPEN_UNKNOWN;
-			const contentWidth = rootClientWidth - OBJECT_PREVIEW_WIDTH;
-			return [0, max < vizViewportWidth ? vizViewportWidth : max];
-		}
-	});
-	const scale = $derived(scaleTime().domain(finalDomain).range(finalRange).nice());
-
-	watch(() => params.data?.() ?? [], (newData) => {
-		data = newData;
-	});
 
 	const scroll = new ScrollState({
 		element: () => root,
@@ -168,7 +123,7 @@ export function createTimelineStoreContext(params) {
 		},
 
 		getObjectEvents(id) {
-			return data.find(d => d.id === id)?.linkedEvents || [];
+			return data.find((d) => d.id === id)?.linkedEvents || [];
 		},
 
 		increaseZoom() {

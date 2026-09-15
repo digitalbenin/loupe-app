@@ -1,5 +1,7 @@
 import edtf, { parse } from 'edtf';
-import { getDateFromDateTime } from '$lib/utils/timeline.js';
+import { extent } from 'd3-array';
+import { scaleTime } from 'd3-scale';
+import { getDateFromDateTime, mapEDTF } from '$lib/utils/timeline.js';
 
 export const OBJECT_PREVIEW_WIDTH = 200;
 export const EVENT_SPAN_HEIGHT = 20;
@@ -62,7 +64,10 @@ export const parseEdtfDate = (event) => {
 	}
 };
 
-export const parseIntervalWidth = (parsedEDTF, xScale) => {
+// `openTailWidth` is the pixel length drawn for an open/unknown interval end.
+// It defaults to the app's 100px but is injectable so narrower render targets
+// (the PDF report) can keep the tail in proportion with their own lane.
+export const parseIntervalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
 	if (!parsedEDTF) return false;
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
@@ -76,28 +81,28 @@ export const parseIntervalWidth = (parsedEDTF, xScale) => {
 			};
 		} else if (start.start === Infinity && start.end === Infinity) {
 			return {
-				width: INTERVAL_OPEN_UNKNOWN,
+				width: openTailWidth,
 				type: 'open',
 				position: 'start',
-				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN
+				start: xScale(end.start) - openTailWidth
 			};
 		} else if (end.start === Infinity && end.end === Infinity) {
 			return {
-				width: INTERVAL_OPEN_UNKNOWN,
+				width: openTailWidth,
 				type: 'open',
 				position: 'end',
 				start: xScale(start.end)
 			};
 		} else if (!start.start && !start.end) {
 			return {
-				width: INTERVAL_OPEN_UNKNOWN,
+				width: openTailWidth,
 				type: 'unknown',
 				position: 'start',
-				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN
+				start: xScale(end.start) - openTailWidth
 			};
 		} else if (!end.start && !end.end) {
 			return {
-				width: INTERVAL_OPEN_UNKNOWN,
+				width: openTailWidth,
 				type: 'unknown',
 				position: 'end',
 				start: xScale(start.end)
@@ -110,7 +115,7 @@ export const parseIntervalWidth = (parsedEDTF, xScale) => {
 	}
 };
 
-export const parseTotalWidth = (parsedEDTF, xScale) => {
+export const parseTotalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
 	if (!parsedEDTF) return { start: 0, width: 0 };
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
@@ -122,13 +127,13 @@ export const parseTotalWidth = (parsedEDTF, xScale) => {
 			};
 		} else if ((start.start === Infinity || start.start === null) && end.end) {
 			return {
-				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN,
-				width: INTERVAL_OPEN_UNKNOWN + (xScale(end.end) - xScale(end.start))
+				start: xScale(end.start) - openTailWidth,
+				width: openTailWidth + (xScale(end.end) - xScale(end.start))
 			};
 		} else if ((end.start === Infinity || end.start === null) && start.start) {
 			return {
 				start: xScale(start.start),
-				width: INTERVAL_OPEN_UNKNOWN + (xScale(start.end) - xScale(start.start))
+				width: openTailWidth + (xScale(start.end) - xScale(start.start))
 			};
 		}
 	} else {
@@ -137,4 +142,74 @@ export const parseTotalWidth = (parsedEDTF, xScale) => {
 			width: xScale(parsedEDTF.valuesParsed[0].end) - xScale(parsedEDTF.valuesParsed[0].start)
 		};
 	}
+};
+
+// Earliest and latest resolvable instant across a flat list of linked events.
+// Unparseable/absent EDTF values are ignored. `beginOfTheBegin`/`endOfTheEnd`
+// are the outermost bounds of an EDTF value, so a year spans Jan 1 → Dec 31.
+export const extractEventDateBounds = (linkedEvents) => {
+	const min = [];
+	const max = [];
+
+	for (const event of Array.isArray(linkedEvents) ? linkedEvents : []) {
+		if (!event?.eventDateEdtf) continue;
+
+		let mapped;
+		try {
+			mapped = mapEDTF(edtf(event.eventDateEdtf));
+		} catch {
+			continue;
+		}
+
+		if (mapped?.beginOfTheBegin) min.push(mapped.beginOfTheBegin);
+		if (mapped?.endOfTheEnd) max.push(mapped.endOfTheEnd);
+	}
+
+	return { min, max };
+};
+
+// The single source of truth for the timeline's date → x mapping.
+//
+// Both the interactive timeline (via the store) and the PDF report (which needs
+// the mapping without a DOM) must agree exactly, otherwise vectors drawn into
+// the PDF drift away from the bars rendered in the app.
+//
+// `vizViewportWidth` is the pixel width of the plotting area: the store derives
+// it from the scroll container, the report passes its fixed page geometry.
+// Returns the resolved scale plus the intermediate domain/range values.
+export const computeTimelineScale = ({
+	linkedEvents = [],
+	vizViewportWidth = 0,
+	fit = true,
+	zoom = 1,
+	openTailWidth = INTERVAL_OPEN_UNKNOWN
+} = {}) => {
+	const { min, max } = extractEventDateBounds(linkedEvents);
+	const domain = extent([...min, ...max]);
+	const hasValidDomain = domain[0] != null && domain[1] != null;
+
+	const maxRange = fit ? vizViewportWidth : Math.max(vizViewportWidth, vizViewportWidth * zoom);
+	const range = [0, maxRange];
+
+	// Padding is measured against an un-niced copy of the scale, because
+	// `.nice()` on the final scale can shave the ends of the domain.
+	const scaleBackup = scaleTime().domain(domain).range(range);
+
+	let finalDomain;
+	if (hasValidDomain) {
+		// Grow the domain by the duration that an open/unknown tail occupies, so
+		// those tails fit inside the range instead of being clipped by the lane.
+		const span = scaleBackup.invert(openTailWidth).getTime() - scaleBackup.invert(0).getTime();
+		finalDomain = [new Date(domain[0].getTime() - span), new Date(domain[1].getTime() + span)];
+	} else {
+		finalDomain = [new Date(), new Date()];
+	}
+
+	const finalRange = fit
+		? [0, vizViewportWidth]
+		: [0, Math.max(vizViewportWidth, range[1] + 2 * openTailWidth)];
+
+	const scale = scaleTime().domain(finalDomain).range(finalRange).nice();
+
+	return { domain, hasValidDomain, maxRange, range, finalDomain, finalRange, scale };
 };
