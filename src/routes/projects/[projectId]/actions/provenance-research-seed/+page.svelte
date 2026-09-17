@@ -10,6 +10,7 @@
 	let running = $state(false);
 	let runError = $state('');
 	let runSuccess = $state(null);
+	let runProgress = $state(null);
 
 	const existingRecordCount = $derived(
 		['objects', 'actors', 'events', 'references'].reduce(
@@ -18,6 +19,9 @@
 		)
 	);
 	const canRunSeed = $derived(!running && existingRecordCount === 0);
+	const progressPercent = $derived(
+		Math.min(100, Math.max(0, Math.round(runProgress?.percent ?? 0)))
+	);
 
 	async function handleRunSeed() {
 		if (!canRunSeed) {
@@ -27,14 +31,22 @@
 		running = true;
 		runError = '';
 		runSuccess = null;
+		// Shown until the first real progress event: fetching and parsing the sample
+		// bundle takes a moment and the panel should not appear out of nowhere.
+		runProgress = { label: 'Loading sample data', detail: '', percent: 0 };
 
 		try {
-			runSuccess = await seedProvenanceResearchProject(data.projectId);
+			runSuccess = await seedProvenanceResearchProject(data.projectId, {
+				onProgress: (progress) => {
+					runProgress = progress;
+				}
+			});
 			await invalidateAll();
 		} catch (error) {
 			runError = error instanceof Error ? error.message : String(error);
 		} finally {
 			running = false;
+			runProgress = null;
 		}
 	}
 </script>
@@ -52,11 +64,28 @@
 			<p class="mb-0 text-body-secondary">
 				This imports the bundled provenance research sample into the current project, creates one
 				owner actor per institution, approximates source EDTF values to valid level 1 dates, and
-				stores image URLs in import media for later reconciliation.
+				stores linked image URLs in import media for later reconciliation.
 			</p>
+			{#if data.seedSummary.bundleImages > 0}
+				<p class="mb-0 text-body-secondary">
+					{data.seedSummary.bundleImages} of the linked images are bundled with the sample, so they are
+					copied into project storage and can be embedded in PDF reports and shown offline.
+				</p>
+			{:else}
+				<p class="mb-0 text-body-secondary">
+					No image bundle found — linked images stay remote-only and cannot be embedded in PDF
+					reports. Run <code>pnpm seed:bundle</code> to download them, then re-run the seed.
+				</p>
+			{/if}
 			<p class="mb-0 small text-body-secondary">
 				Source: {data.seedSummary.sourcePath}
 			</p>
+			{#if data.seedSummary.bundleImages > 0}
+				<p class="mb-0 small text-body-secondary">
+					Bundle: {data.seedSummary.bundlePath} ({data.seedSummary.bundleImages} images, built
+					{data.seedSummary.bundleGeneratedAt})
+				</p>
+			{/if}
 		</div>
 
 		<div class="row g-3">
@@ -100,6 +129,34 @@
 			{/if}
 		</div>
 
+		{#if running && runProgress}
+			<div
+				class="border rounded border-secondary-subtle p-3 d-flex flex-column gap-2 bg-body-tertiary"
+			>
+				<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
+					<div>
+						<p class="mb-1 fw-semibold">{runProgress.label}</p>
+						{#if runProgress.detail}
+							<p class="mb-0 text-body-secondary small">{runProgress.detail}</p>
+						{/if}
+					</div>
+					<div class="fw-semibold">{progressPercent}%</div>
+				</div>
+				<div
+					class="progress"
+					role="progressbar"
+					aria-valuenow={progressPercent}
+					aria-valuemin="0"
+					aria-valuemax="100"
+				>
+					<div
+						class="progress-bar progress-bar-striped progress-bar-animated"
+						style={`width: ${progressPercent}%`}
+					></div>
+				</div>
+			</div>
+		{/if}
+
 		{#if runError}
 			<div class="alert alert-danger mb-0">{runError}</div>
 		{/if}
@@ -111,6 +168,10 @@
 					and {runSuccess.objectEvents} object-event links.
 				</div>
 				<div class="small">Raw provenance rows processed: {runSuccess.rawProvenanceEvents}</div>
+				<div class="small">
+					Bundled images stored in project storage: {runSuccess.bundledImages}{#if runSuccess.failedImages},
+						{runSuccess.failedImages} failed{/if}.
+				</div>
 			</div>
 		{/if}
 

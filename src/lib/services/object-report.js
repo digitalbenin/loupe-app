@@ -25,6 +25,7 @@ import { getEventTypeColor } from '$lib/config/event-types.js';
 import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 import {
 	getMediaExtension,
+	getMediaSourceUrl,
 	getMediaUrl,
 	isImageMediaEntry,
 	isRemoteMedia,
@@ -757,29 +758,54 @@ async function normalizeImageBlobForPdf(blob) {
 	}
 }
 
-async function resolveFirstImageDataUrl(record) {
-	const entries = normalizeMediaEntries(record?.media ?? []);
-	const imageEntry = entries.find((entry) => isImageMediaEntry(entry));
-	if (!imageEntry) return null;
-
-	const url = getMediaUrl(imageEntry);
+async function resolveImageEntryDataUrl(entry) {
+	const url = getMediaUrl(entry);
 	if (!url) return null;
 
-	try {
-		let blob;
-		if (isRemoteMedia(imageEntry)) {
-			const response = await fetch(url, { mode: 'cors' });
+	let blob;
+	if (isRemoteMedia(entry)) {
+		const response = await fetch(url, { mode: 'cors' });
+		if (!response.ok) return null;
+		blob = await response.blob();
+	} else {
+		const buffer = await readAssetIfExists(url);
+
+		if (!buffer) {
+			// Local copy is gone (cleared store, moved project) — retry from the URL
+			// the asset was imported from before giving up on this entry.
+			const sourceUrl = getMediaSourceUrl(entry);
+			if (!sourceUrl) return null;
+
+			const response = await fetch(sourceUrl, { mode: 'cors' });
 			if (!response.ok) return null;
 			blob = await response.blob();
 		} else {
-			const buffer = await readAssetIfExists(url);
-			if (!buffer) return null;
 			blob = new Blob([buffer], { type: imageMime(getMediaExtension(url)) });
 		}
-		return await blobToDataUrl(await normalizeImageBlobForPdf(blob));
-	} catch {
-		return null;
 	}
+
+	return await blobToDataUrl(await normalizeImageBlobForPdf(blob));
+}
+
+// A media list can hold several candidates for the same picture — the sample
+// seed stores a local copy first and the original remote URL after it. Try each
+// in order so a missing local file, or a host that refuses CORS, still resolves
+// to something embeddable instead of dropping the image entirely.
+async function resolveFirstImageDataUrl(record) {
+	const entries = normalizeMediaEntries(record?.media ?? []);
+
+	for (const entry of entries) {
+		if (!isImageMediaEntry(entry)) continue;
+
+		try {
+			const dataUrl = await resolveImageEntryDataUrl(entry);
+			if (dataUrl) return dataUrl;
+		} catch {
+			// Unusable candidate — fall through to the next one.
+		}
+	}
+
+	return null;
 }
 
 export async function renderObjectReportPdf({ record, ownerName, imageDataUrl, linkedEvents }) {

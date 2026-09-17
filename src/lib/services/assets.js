@@ -35,7 +35,11 @@ function getFileSystem() {
 }
 
 export function getBaseName(name) {
-	return String(name ?? '').split(/[\\/]/).pop() ?? '';
+	return (
+		String(name ?? '')
+			.split(/[\\/]/)
+			.pop() ?? ''
+	);
 }
 
 function getMediaPathname(value) {
@@ -142,8 +146,33 @@ export function mergeMediaEntries(...groups) {
 	return merged;
 }
 
+// URL an asset was downloaded/imported from, when the local copy is not the
+// original. Lets exports fall back to something durable without storing the
+// remote location as a second, visually duplicate media entry.
+export function getMediaSourceUrl(value) {
+	if (!isRecord(value)) {
+		return '';
+	}
+
+	return getMediaUrl(value.sourceUrl).trim();
+}
+
+// Media entries that can stand on their own in a backup: remote URLs, plus local
+// assets that remember where they came from. Backups carry no asset bytes (see
+// includesAssets in api/backup.js), so a bare local path would be a dead link
+// after a restore.
 export function getExportableMediaEntries(values) {
-	return normalizeMediaEntries(values).filter((entry) => entry.remote === true);
+	return normalizeMediaEntries(values)
+		.map((entry) => {
+			if (entry.remote === true) {
+				return entry;
+			}
+
+			const sourceUrl = getMediaSourceUrl(entry);
+
+			return sourceUrl ? { url: sourceUrl, remote: true } : null;
+		})
+		.filter(Boolean);
 }
 
 function encodeOriginalFileName(name) {
@@ -188,7 +217,17 @@ async function decodeImage(file) {
 	throw new Error(`Unsupported image type: ${file.type}`);
 }
 
-function buildAssetPath({ projectId, entity, recordId, index, extension, originalName }) {
+// Exported so callers that store raw bytes (the sample seed bundle) can plan
+// media entries before writing, and still land on the same path convention
+// that getThumbnailAssetPath/getAssetDisplayName parse.
+export function buildMediaAssetPath({
+	projectId,
+	entity,
+	recordId,
+	index,
+	extension,
+	originalName
+}) {
 	const encodedOriginalName = encodeOriginalFileName(originalName);
 	return `/projects/${projectId}/${entity}/${recordId}/asset-${index + 1}__${encodedOriginalName}.${extension}`;
 }
@@ -248,7 +287,9 @@ export function getThumbnailAssetPath(path) {
 	}
 
 	const mediaUrl = getMediaUrl(path);
-	const match = String(mediaUrl ?? '').match(/^(.*\/)(asset-(\d+))(?:__[^/]+)?\.(avif|png|jpe?g|gif|webp)$/i);
+	const match = String(mediaUrl ?? '').match(
+		/^(.*\/)(asset-(\d+))(?:__[^/]+)?\.(avif|png|jpe?g|gif|webp)$/i
+	);
 
 	if (!match) {
 		return null;
@@ -296,9 +337,10 @@ export async function processAndStoreImages(
 		const kind = getStoredFileKind(file);
 
 		if (kind === 'video' || kind === 'audio' || kind === 'pdf' || kind === 'file') {
-			const extension = file.name.split('.').pop() || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'mp3' : 'bin');
+			const extension =
+				file.name.split('.').pop() || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'mp3' : 'bin');
 			const buffer = await file.arrayBuffer();
-			const assetPath = buildAssetPath({
+			const assetPath = buildMediaAssetPath({
 				projectId,
 				entity,
 				recordId,
@@ -335,7 +377,7 @@ export async function processAndStoreImages(
 				quality: 55,
 				effort: 1
 			});
-			const assetPath = buildAssetPath({
+			const assetPath = buildMediaAssetPath({
 				projectId,
 				entity,
 				recordId,
@@ -377,6 +419,22 @@ export async function readAssetIfExists(path) {
 	} catch {
 		return null;
 	}
+}
+
+// Writes raw bytes at an already-computed asset path, creating parent folders.
+// Used by import paths that bring their own encoded bytes (the sample seed
+// bundle) instead of going through processAndStoreImages.
+export async function writeAssetBytes(assetPath, data) {
+	const fs = await getFileSystem();
+	const separatorIndex = assetPath.lastIndexOf('/');
+
+	if (separatorIndex > 0) {
+		await fs.mkdir(assetPath.slice(0, separatorIndex), { recursive: true });
+	}
+
+	await fs.writeFile(assetPath, data instanceof Uint8Array ? data : new Uint8Array(data));
+
+	return assetPath;
 }
 
 export async function removeProjectAssets(projectId) {
