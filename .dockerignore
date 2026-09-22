@@ -1,8 +1,0 @@
-node_modules
-.svelte-kit
-build
-.git
-.gitignore
-Dockerfile
-*.log
-dist
