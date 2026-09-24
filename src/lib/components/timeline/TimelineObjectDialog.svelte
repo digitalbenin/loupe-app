@@ -33,7 +33,10 @@
 	</div>
 {/snippet}
 
-<BaseAlertDialog bind:open={timelineStore.selectedObject}>
+<BaseAlertDialog
+	bind:open={timelineStore.selectedObject}
+	contentProps={{ preventScroll: false }}
+>
 	{#snippet title()}
 		Events of object: {timelineStore.selectedObject.title}
 	{/snippet}

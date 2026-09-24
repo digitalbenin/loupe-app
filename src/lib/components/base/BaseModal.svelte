@@ -3,6 +3,7 @@
 
 	let {
 		isOpen = $bindable(),
+		closeDisabled = false,
 		header = $bindable(),
 		body = $bindable(),
 		actions = $bindable(),
@@ -13,6 +14,10 @@
 	} = $props();
 
 	function closeModal() {
+		if (closeDisabled) {
+			return;
+		}
+
 		isOpen = false;
 	}
 
@@ -50,7 +55,12 @@
 					<div class="modal-title h5" style="font-family: var(--bs-font-sans-serif);">
 						{@render header()}
 					</div>
-					<BaseButton icon="x" onClick={closeModal} class="btn-close" />
+					<BaseButton
+						icon="x"
+						onClick={closeModal}
+						class="btn-close"
+						disabled={closeDisabled}
+					/>
 				</div>
 
 				<div class="modal-body">

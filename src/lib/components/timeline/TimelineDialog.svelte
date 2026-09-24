@@ -17,7 +17,10 @@
 	});
 </script>
 
-<BaseAlertDialog bind:open={timelineStore.selectedModal}>
+<BaseAlertDialog
+	bind:open={timelineStore.selectedModal}
+	contentProps={{ preventScroll: false }}
+>
 	{#snippet title()}
 		<div class="d-flex align-items-center gap-2">
 			<div

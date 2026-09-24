@@ -2,6 +2,8 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
+	import BaseButton from '$lib/components/base/BaseButton.svelte';
+	import BaseModal from '$lib/components/base/BaseModal.svelte';
 	import ProjectCreateModal from '$lib/components/project-home/ProjectCreateModal.svelte';
 	import ProjectDeleteDialog from '$lib/components/shared/ProjectDeleteDialog.svelte';
 	import WelcomeMenu from '$lib/components/project-home/WelcomeMenu.svelte';
@@ -31,6 +33,10 @@
 	let creatingSample = $state(false);
 	let sampleProgress = $state(null);
 	let sampleResult = $state(null);
+	let sampleModalOpen = $state(false);
+	const sampleProgressPercent = $derived(
+		Math.min(100, Math.max(0, Math.round(Number(sampleProgress?.percent ?? 0))))
+	);
 
 	const sampleAvailable = $derived(Number(data.sampleSummary?.bundleImages ?? 0) > 0);
 	const sampleDescription = $derived(
@@ -86,6 +92,17 @@
 		createModalOpen = true;
 	}
 
+	function openSampleModal() {
+		if (!sampleAvailable || creatingSample || importingProject) {
+			return;
+		}
+
+		sampleError = '';
+		sampleResult = null;
+		sampleProgress = null;
+		sampleModalOpen = true;
+	}
+
 	async function handleCreateSampleProject() {
 		if (creatingSample || importingProject || !sampleAvailable) {
 			return;
@@ -103,7 +120,7 @@
 				}
 			});
 
-			// Stays on the projects list; the success alert links to the new project.
+			// Stays on the project list; the success modal links to the new project.
 			sampleResult = result;
 			await invalidateAll();
 		} catch (error) {
@@ -112,6 +129,14 @@
 			creatingSample = false;
 			sampleProgress = null;
 		}
+	}
+
+	function closeSampleModal() {
+		if (creatingSample) {
+			return;
+		}
+
+		sampleModalOpen = false;
 	}
 
 	function openDeleteDialog(project) {
@@ -218,7 +243,7 @@
 						icon={IconSparkles}
 						title="Use a sample project"
 						description={sampleDescription}
-						action={sampleAvailable ? handleCreateSampleProject : undefined}
+						action={sampleAvailable ? openSampleModal : undefined}
 					/>
 					<WelcomeCard
 						icon={IconSchool}
@@ -300,7 +325,7 @@
 					<WelcomeMenu
 						onCreate={openCreateModal}
 						onImport={openImportPicker}
-						onSample={handleCreateSampleProject}
+						onSample={openSampleModal}
 						{sampleAvailable}
 					/>
 				</div>
@@ -315,10 +340,6 @@
 						{projectImportInputId}
 						onImportProject={handleImportProject}
 						onDelete={openDeleteDialog}
-						{sampleError}
-						{sampleResult}
-						{creatingSample}
-						{sampleProgress}
 					/>
 				</div>
 			</div>
@@ -340,3 +361,109 @@
 	onConfirm={handleDeleteProject}
 	onCancel={closeDeleteDialog}
 />
+
+<BaseModal bind:isOpen={sampleModalOpen} closeDisabled={creatingSample} size="md">
+	{#snippet header()}
+		Use a sample project
+	{/snippet}
+
+	{#snippet body()}
+		{#if sampleResult}
+			<div class="alert alert-success mb-3">
+				Created {Number(sampleResult.objects ?? 0).toLocaleString()} objects,
+				{Number(sampleResult.events ?? 0).toLocaleString()} events, and
+				{Number(sampleResult.bundledImages ?? 0).toLocaleString()} local images. The project is now in
+				your project list.
+			</div>
+		{:else}
+			<p class="mb-3">
+				This creates an example project that includes provenance links, related actors and events,
+				and bundled images.
+			</p>
+			<div class="row g-3 mb-3">
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Objects</div>
+					<div class="fw-semibold">{Number(data.sampleSummary?.objects ?? 0).toLocaleString()}</div>
+				</div>
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Events</div>
+					<div class="fw-semibold">{Number(data.sampleSummary?.events ?? 0).toLocaleString()}</div>
+				</div>
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Actors</div>
+					<div class="fw-semibold">{Number(data.sampleSummary?.actors ?? 0).toLocaleString()}</div>
+				</div>
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Institutions</div>
+					<div class="fw-semibold">
+						{Number(data.sampleSummary?.institutions ?? 0).toLocaleString()}
+					</div>
+				</div>
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Provenance links</div>
+					<div class="fw-semibold">
+						{Number(data.sampleSummary?.rawProvenanceEvents ?? 0).toLocaleString()}
+					</div>
+				</div>
+				<div class="col-6 col-md-4">
+					<div class="small text-body-secondary">Images</div>
+					<div class="fw-semibold">
+						{Number(data.sampleSummary?.bundleImages ?? 0).toLocaleString()}
+					</div>
+				</div>
+			</div>
+		{/if}
+
+		{#if creatingSample && sampleProgress}
+			<div class="d-flex flex-column gap-2" aria-live="polite">
+				<div class="d-flex justify-content-between align-items-center gap-3">
+					<div class="fw-semibold">{sampleProgress.label}</div>
+					<div class="fw-semibold">{sampleProgressPercent}%</div>
+				</div>
+				<div
+					class="progress"
+					role="progressbar"
+					aria-label="Creating sample project"
+					aria-valuenow={sampleProgressPercent}
+					aria-valuemin="0"
+					aria-valuemax="100"
+				>
+					<div
+						class="progress-bar progress-bar-striped progress-bar-animated"
+						style={`width: ${sampleProgressPercent}%`}
+					></div>
+				</div>
+				{#if sampleProgress.detail}
+					<p class="mb-0 small text-body-secondary">{sampleProgress.detail}</p>
+				{/if}
+			</div>
+		{/if}
+
+		{#if sampleError}
+			<div class="alert alert-danger mt-3 mb-0">{sampleError}</div>
+		{/if}
+	{/snippet}
+
+	{#snippet actions()}
+		{#if sampleResult}
+			<BaseButton class="btn btn-sm btn-outline-secondary" text="Done" onClick={closeSampleModal} />
+			<a class="btn btn-sm btn-primary" href={resolve(`/projects/${sampleResult.project.id}`)}>
+				Open project
+			</a>
+		{:else}
+			<BaseButton
+				class="btn btn-sm btn-outline-secondary"
+				text="Close"
+				onClick={closeSampleModal}
+				disabled={creatingSample}
+			/>
+			<BaseButton
+				class="btn btn-sm btn-primary"
+				iconComponent={IconSparkles}
+				text={creatingSample ? 'Creating sample...' : 'Create sample project'}
+				onClick={handleCreateSampleProject}
+				disabled={creatingSample || !sampleAvailable}
+			/>
+		{/if}
+	{/snippet}
+</BaseModal>
