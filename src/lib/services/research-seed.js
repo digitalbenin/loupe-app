@@ -1,8 +1,8 @@
-import { dev } from '$app/environment';
+// Import pipeline for research-format source records (objects + provenance_events) into a project.
+
 import { resolve } from '$app/paths';
 
 import { EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
-import { getProjectSummary } from '$lib/api/projects.js';
 import { createRecords } from '$lib/db/queries.js';
 import { buildMediaAssetPath, writeAssetBytes } from '$lib/services/assets.js';
 import { normalizeEdtfValue } from '$lib/utils/edtf.js';
@@ -10,13 +10,7 @@ import { now } from '$lib/utils/payload.js';
 
 const VALID_EVENT_TYPES = new Set(EVENT_TYPE_VALUES);
 const DEFAULT_EVENT_TITLE = 'unkown';
-const SEED_SOURCE_PATH = 'static/import-samples/provenance_research_update.json';
-const SEED_FETCH_PATH = '/import-samples/provenance_research_update.json';
-const SEED_BUNDLE_PATH = 'static/import-samples/provenance-research-seed.zip';
-const SEED_BUNDLE_FETCH_PATH = '/import-samples/provenance-research-seed.zip';
-const SEED_BUNDLE_MANIFEST_PATH = 'static/import-samples/provenance-research-seed.manifest.json';
-const SEED_BUNDLE_MANIFEST_FETCH_PATH = '/import-samples/provenance-research-seed.manifest.json';
-const SEED_BUNDLE_MANIFEST_ENTRY = 'images.json';
+const BUNDLE_MANIFEST_ENTRY = 'images.json';
 const BUNDLED_IMAGE_ENTITY = 'objects';
 const BUNDLED_IMAGE_EXTENSION = 'avif';
 const IMPORT_CHUNK_SIZE = 200;
@@ -25,8 +19,6 @@ const PROGRESS_INTERVAL_MS = 1000;
 // so it gets a fixed slice at the end of the single progress bar rather than a
 // bar of its own.
 const IMAGE_PHASE_PERCENT = 95;
-
-const EVENT_ENTITIES = ['objects', 'actors', 'events', 'references'];
 
 function normalizeText(value) {
 	if (typeof value !== 'string') {
@@ -90,8 +82,7 @@ function buildSeedImageUrl(value) {
 	}
 }
 
-// Must stay in sync with scripts/build-seed-bundle.mjs — the bundle is keyed by
-// this value, so a mismatch means the image is simply never matched.
+// Must stay in sync with buildImageKey in scripts/lib/image-bundle.mjs.
 function buildSourceImageKey(sourceObject) {
 	return (
 		normalizeIdentifier(sourceObject?.db_id) ??
@@ -110,14 +101,12 @@ function deriveImageExtension(fileName) {
 	return normalizeImageExtension(baseName.split('.').pop());
 }
 
-// Returns a Map of image key -> { extension, entry } where `entry` is the JSZip
-// entry holding the image bytes. Returns null when the bundle is absent, which
-// keeps the seed working (remote URLs only) on a fresh checkout.
-async function loadSeedBundle() {
+// Loads a bundle zip once; returns { archive, images } or null when unavailable.
+export async function loadResearchBundle(fetchPath) {
 	let archive;
 
 	try {
-		const response = await fetch(resolve(SEED_BUNDLE_FETCH_PATH));
+		const response = await fetch(resolve(fetchPath));
 
 		if (!response.ok) {
 			return null;
@@ -129,7 +118,7 @@ async function loadSeedBundle() {
 		return null;
 	}
 
-	const manifestEntry = archive.file(SEED_BUNDLE_MANIFEST_ENTRY);
+	const manifestEntry = archive.file(BUNDLE_MANIFEST_ENTRY);
 
 	if (!manifestEntry) {
 		return null;
@@ -143,7 +132,7 @@ async function loadSeedBundle() {
 		return null;
 	}
 
-	const bundledImages = new Map();
+	const images = new Map();
 
 	for (const [key, value] of Object.entries(payload?.images ?? {})) {
 		const fileName = normalizeText(value?.file);
@@ -155,7 +144,7 @@ async function loadSeedBundle() {
 			continue;
 		}
 
-		bundledImages.set(key, {
+		images.set(key, {
 			extension:
 				normalizeImageExtension(value?.extension) ||
 				deriveImageExtension(fileName) ||
@@ -164,13 +153,25 @@ async function loadSeedBundle() {
 		});
 	}
 
-	return bundledImages.size ? bundledImages : null;
+	return images.size ? { archive, images } : null;
 }
 
-// Writes the bundled bytes verbatim. The bundle ships images already resized and
-// AVIF-encoded by scripts/build-seed-bundle.mjs, so there is nothing to process
-// here — previews read them through getThumbnailAssetPath's fallback and the PDF
-// report re-encodes AVIF to JPEG through normalizeImageBlobForPdf.
+// Parses a JSON entry out of an already-loaded bundle archive.
+export async function readBundleJsonEntry(archive, entryName) {
+	const entry = archive?.file(entryName);
+
+	if (!entry) {
+		return null;
+	}
+
+	try {
+		return JSON.parse(await entry.async('string'));
+	} catch {
+		return null;
+	}
+}
+
+// Writes the bundled bytes verbatim; they are already resized and AVIF-encoded.
 async function storeBundledObjectImage({ projectId, recordId, imageKey, bundled }) {
 	const assetPath = buildMediaAssetPath({
 		projectId,
@@ -252,6 +253,11 @@ function formatDateParts(date) {
 	};
 }
 
+function isoDay(date) {
+	const parts = formatDateParts(date);
+	return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function deriveApproximateDateFromIso(dateStart, dateEnd) {
 	const start = parseIsoDate(dateStart);
 	const end = parseIsoDate(dateEnd);
@@ -260,36 +266,30 @@ function deriveApproximateDateFromIso(dateStart, dateEnd) {
 		return null;
 	}
 
-	if (start && !end) {
-		const parts = formatDateParts(start);
-		return `${parts.year}-${parts.month}-${parts.day}`;
+	if (!start) {
+		return isoDay(end);
 	}
 
-	if (!start && end) {
-		const parts = formatDateParts(end);
-		return `${parts.year}-${parts.month}-${parts.day}`;
+	if (!end) {
+		return isoDay(start);
 	}
 
 	const startParts = formatDateParts(start);
 	const endParts = formatDateParts(end);
 
-	if (
-		startParts.year === endParts.year &&
-		startParts.month === endParts.month &&
-		startParts.day === endParts.day
-	) {
-		return `${startParts.year}-${startParts.month}-${startParts.day}`;
+	if (startParts.year !== endParts.year) {
+		return `${startParts.year}/${endParts.year}`;
 	}
 
-	if (startParts.year === endParts.year && startParts.month === endParts.month) {
-		return `${startParts.year}-${startParts.month}`;
-	}
-
-	if (startParts.year === endParts.year) {
+	if (startParts.month !== endParts.month) {
 		return startParts.year;
 	}
 
-	return `${startParts.year}/${endParts.year}`;
+	if (startParts.day !== endParts.day) {
+		return `${startParts.year}-${startParts.month}`;
+	}
+
+	return `${startParts.year}-${startParts.month}-${startParts.day}`;
 }
 
 function normalizeApproximationQualifier(endpoint) {
@@ -305,57 +305,37 @@ function normalizeApproximationQualifier(endpoint) {
 	return markers.includes('~') ? '~' : '?';
 }
 
+// Structural cleanup only — normalizeEdtfValue stays the single validator.
 function sanitizeDateBase(base) {
 	const normalized = normalizeText(base).replace(/\s+/g, '').toUpperCase();
 	if (!normalized) {
 		return null;
 	}
 
-	if (
-		/^-?\d{4}$/.test(normalized) ||
-		/^-?\d{3}X$/.test(normalized) ||
-		/^-?\d{2}XX$/.test(normalized)
-	) {
-		return normalized;
-	}
-
 	const match = normalized.match(
-		/^(?<year>-?\d{4})(?:-(?<month>\d{2}|XX|00)(?:-(?<day>\d{2}|XX|00))?)?$/
+		/^(?<year>-?\d{4}|-?\d{3}X|-?\d{2}XX)(?:-(?<month>\d{2}|XX|00)(?:-(?<day>\d{2}|XX|00))?)?$/
 	);
 	if (!match?.groups) {
 		return null;
 	}
 
-	const { year, month = '', day = '' } = match.groups;
+	const { year } = match.groups;
+	const month = match.groups.month === '00' ? 'XX' : (match.groups.month ?? '');
+	const day = match.groups.day === '00' ? 'XX' : (match.groups.day ?? '');
+
 	if (!month) {
 		return year;
 	}
 
-	const normalizedMonth = month === '00' ? 'XX' : month;
-	if (normalizedMonth !== 'XX') {
-		const monthNumber = Number.parseInt(normalizedMonth, 10);
-		if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) {
-			return year;
-		}
-	}
-
 	if (!day) {
-		return `${year}-${normalizedMonth}`;
+		return `${year}-${month}`;
 	}
 
-	const normalizedDay = day === '00' ? 'XX' : day;
-	if (normalizedMonth === 'XX' && normalizedDay !== 'XX') {
+	if (month === 'XX' && day !== 'XX') {
 		return `${year}-XX-XX`;
 	}
 
-	if (normalizedDay !== 'XX') {
-		const dayNumber = Number.parseInt(normalizedDay, 10);
-		if (!Number.isFinite(dayNumber) || dayNumber < 1 || dayNumber > 31) {
-			return `${year}-${normalizedMonth}`;
-		}
-	}
-
-	return `${year}-${normalizedMonth}-${normalizedDay}`;
+	return `${year}-${month}-${day}`;
 }
 
 function approximateEdtfEndpoint(endpoint) {
@@ -778,21 +758,10 @@ async function buildSeedPayloads(
 		actors: actorRegistry.getAllActors(),
 		events: eventRegistry.getAllEvents(),
 		objectEvents: objectEventsPayload,
-		rawObjectCount: sourceRecords.length,
 		rawProvenanceEventCount,
 		bundledImageCount,
 		failedImageCount
 	};
-}
-async function loadSourceRecords() {
-	const response = await fetch(resolve(SEED_FETCH_PATH));
-
-	if (!response.ok) {
-		throw new Error(`Unable to load seed data from ${SEED_SOURCE_PATH}.`);
-	}
-
-	const payload = await response.json();
-	return Array.isArray(payload) ? payload : [];
 }
 
 async function createRecordsInChunks(entity, records, onChunkInserted = null) {
@@ -814,11 +783,10 @@ async function createRecordsInChunks(entity, records, onChunkInserted = null) {
 	return insertedCount;
 }
 
-// Small sidecar written next to the archive by scripts/build-seed-bundle.mjs, so
-// the summary page can report bundle status without downloading the whole zip.
-async function loadSeedBundleManifest() {
+// Small sidecar next to a bundle archive, readable without downloading the zip.
+export async function loadBundleManifest(fetchPath) {
 	try {
-		const response = await fetch(resolve(SEED_BUNDLE_MANIFEST_FETCH_PATH));
+		const response = await fetch(resolve(fetchPath));
 
 		if (!response.ok) {
 			return null;
@@ -833,78 +801,21 @@ async function loadSeedBundleManifest() {
 
 		return {
 			imageCount: Object.keys(images).length,
-			generatedAt: normalizeText(payload?.generatedAt) || null
+			generatedAt: normalizeText(payload?.generatedAt) || null,
+			summary: payload?.summary && typeof payload.summary === 'object' ? payload.summary : null
 		};
 	} catch {
 		return null;
 	}
 }
 
-export async function getProvenanceResearchSeedSummary() {
-	const sourceRecords = await loadSourceRecords();
-	const institutionCount = uniqueStrings(
-		sourceRecords.map((entry) => entry?.institution?.name)
-	).length;
-	const rawProvenanceEventCount = sourceRecords.reduce(
-		(total, entry) => total + normalizeArray(entry?.provenance_events).length,
-		0
-	);
-
-	const actorKeys = new Set();
-	const eventKeys = new Set();
-
-	for (const sourceObject of sourceRecords) {
-		if (sourceObject?.institution?.name) {
-			actorKeys.add(normalizeText(sourceObject.institution.name).toLocaleLowerCase());
-		}
-
-		for (const sourceLink of normalizeArray(sourceObject?.provenance_events)) {
-			for (const actorEntry of normalizeArray(sourceLink?.actors)) {
-				const dbId = normalizeIdentifier(actorEntry?.actor?.db_id);
-				const actorName = normalizeText(actorEntry?.actor?.name);
-				actorKeys.add(dbId ? `db:${dbId}` : actorName.toLocaleLowerCase());
-			}
-
-			const sourceEvent = sourceLink?.event;
-			const eventId = normalizeIdentifier(sourceEvent?._id);
-			const fallback = `${buildEventType(sourceEvent)}|${buildEventTitle(sourceEvent)}|${approximateLevel1Edtf(sourceEvent?.date_EDTF?.edtf, sourceLink?.date_start, sourceLink?.date_end) ?? ''}|${formatLocation(sourceEvent?.location_start) ?? ''}|${formatLocation(sourceEvent?.location_end) ?? ''}`;
-			eventKeys.add(eventId ? `id:${eventId}` : fallback);
-		}
-	}
-
-	const bundle = await loadSeedBundleManifest();
-
-	return {
-		sourcePath: SEED_SOURCE_PATH,
-		objects: sourceRecords.length,
-		rawProvenanceEvents: rawProvenanceEventCount,
-		institutions: institutionCount,
-		actors: actorKeys.size,
-		events: eventKeys.size,
-		bundlePath: SEED_BUNDLE_PATH,
-		bundleManifestPath: SEED_BUNDLE_MANIFEST_PATH,
-		bundleImages: bundle?.imageCount ?? 0,
-		bundleGeneratedAt: bundle?.generatedAt ?? null
-	};
-}
-
-export async function seedProvenanceResearchProject(projectId, { onProgress = null } = {}) {
-	if (!dev) {
-		throw new Error('This seed is available only in development.');
-	}
-
-	const summaryResult = await getProjectSummary(projectId);
-	const counts = summaryResult.data ?? {};
-	const populatedEntities = EVENT_ENTITIES.filter((entity) => Number(counts?.[entity] ?? 0) > 0);
-
-	if (populatedEntities.length) {
-		throw new Error(
-			`This seed requires an empty project. Existing data found in: ${populatedEntities.join(', ')}.`
-		);
-	}
-
-	const sourceRecords = await loadSourceRecords();
-	const bundledImages = await loadSeedBundle();
+// Imports raw research records into a project; callers own project creation.
+export async function importResearchSeedRecords({
+	projectId,
+	sourceRecords,
+	bundledImages = null,
+	onProgress = null
+}) {
 	const report = createProgressReporter(onProgress);
 	const payloads = await buildSeedPayloads(projectId, sourceRecords, { bundledImages, report });
 

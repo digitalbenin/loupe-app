@@ -1,5 +1,4 @@
 <script>
-	import { dev } from '$app/environment';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
@@ -90,19 +89,6 @@
 			onClick: onDownloadBackup
 		}
 	]);
-
-	const devActionItems = $derived(
-		dev
-			? [
-					{
-						key: 'seed',
-						label: 'Seed provenance sample',
-						icon: IconDownload,
-						path: `/projects/${projectId}/actions/provenance-research-seed`
-					}
-				]
-			: []
-	);
 
 	function isActive(path) {
 		if (path === `/projects/${projectId}`) {
@@ -234,16 +220,6 @@
 						<span>{item.label}</span>
 					</button>
 				{/if}
-			{/each}
-			{#each devActionItems as item (item.key)}
-				<a
-					href={resolve(item.path)}
-					class={`d-flex align-items-center gap-2 text-decoration-none py-1 px-2 rounded-3 small ${isActive(item.path) ? 'bg-success-subtle border border-success-subtle text-body' : 'text-body'}`}
-					onclick={onNavigate}
-				>
-					<item.icon size={20} stroke={0.9} />
-					<span>{item.label}</span>
-				</a>
 			{/each}
 		</div>
 	</div>

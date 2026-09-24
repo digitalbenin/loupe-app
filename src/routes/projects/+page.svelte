@@ -6,12 +6,14 @@
 	import ProjectDeleteDialog from '$lib/components/shared/ProjectDeleteDialog.svelte';
 	import WelcomeMenu from '$lib/components/project-home/WelcomeMenu.svelte';
 	import ProjectsList from '$lib/components/project-home/ProjectsList.svelte';
+	import ProjectProgressCard from '$lib/components/project-home/ProjectProgressCard.svelte';
 	import { deleteProject } from '$lib/api/entity-lifecycle.js';
 	import { importProjectBackupFile } from '$lib/services/project-backup.js';
+	import { createSampleProject } from '$lib/services/sample-project.js';
 	import InfoBox from '$lib/components/project-home/InfoBox.svelte';
 	import EmptySet from '$lib/components/project-home/EmptySet.svelte';
 	import WelcomeCard from '$lib/components/project-home/WelcomeCard.svelte';
-	import { IconNewSection, IconFileImport, IconDownload, IconSchool } from '@tabler/icons-svelte';
+	import { IconNewSection, IconFileImport, IconSparkles, IconSchool } from '@tabler/icons-svelte';
 
 	let { data } = $props();
 	const projectImportInputId = 'project-import-file';
@@ -25,8 +27,16 @@
 	let importError = $state('');
 	let importingProject = $state(false);
 	let importProgress = $state(null);
-	let importProgressPercent = $derived(
-		Math.max(0, Math.min(100, Math.round(Number(importProgress?.percent ?? 0))))
+	let sampleError = $state('');
+	let creatingSample = $state(false);
+	let sampleProgress = $state(null);
+	let sampleResult = $state(null);
+
+	const sampleAvailable = $derived(Number(data.sampleSummary?.bundleImages ?? 0) > 0);
+	const sampleDescription = $derived(
+		sampleAvailable
+			? `Explore the app with a ready-made example project: ${Number(data.sampleSummary.objects).toLocaleString()} objects with their events, actors and images.`
+			: 'The sample project bundle is not part of this build.'
 	);
 
 	function openImportPicker() {
@@ -74,6 +84,34 @@
 
 	function openCreateModal() {
 		createModalOpen = true;
+	}
+
+	async function handleCreateSampleProject() {
+		if (creatingSample || importingProject || !sampleAvailable) {
+			return;
+		}
+
+		sampleError = '';
+		sampleResult = null;
+		creatingSample = true;
+		sampleProgress = { label: 'Loading sample project', detail: '', percent: 0 };
+
+		try {
+			const result = await createSampleProject({
+				onProgress: (progress) => {
+					sampleProgress = progress;
+				}
+			});
+
+			// Stays on the projects list; the success alert links to the new project.
+			sampleResult = result;
+			await invalidateAll();
+		} catch (error) {
+			sampleError = error instanceof Error ? error.message : String(error);
+		} finally {
+			creatingSample = false;
+			sampleProgress = null;
+		}
 	}
 
 	function openDeleteDialog(project) {
@@ -177,10 +215,10 @@
 						action={openImportPicker}
 					/>
 					<WelcomeCard
-						icon={IconDownload}
-						title="Download a sample project"
-						description="Explore Okpan with a ready-made example project, preloaded with data."
-						action="/import-samples/provenance_research_update.json"
+						icon={IconSparkles}
+						title="Use a sample project"
+						description={sampleDescription}
+						action={sampleAvailable ? handleCreateSampleProject : undefined}
 					/>
 					<WelcomeCard
 						icon={IconSchool}
@@ -210,33 +248,20 @@
 		<div class="alert alert-danger mx-4 mb-0">{importError}</div>
 	{/if}
 
+	{#if sampleError}
+		<div class="alert alert-danger mx-4 mb-0">{sampleError}</div>
+	{/if}
+
 	{#if importingProject && importProgress}
-		<section class="card border-secondary-subtle mx-4 mb-0">
-			<div class="card-body d-flex flex-column gap-2">
-				<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
-					<div>
-						<p class="mb-1 fw-semibold">Importing project</p>
-						<p class="mb-0 text-body-secondary small">{importProgress.label}</p>
-					</div>
-					<div class="fw-semibold">{importProgressPercent}%</div>
-				</div>
-				<div
-					class="progress"
-					role="progressbar"
-					aria-valuenow={importProgressPercent}
-					aria-valuemin="0"
-					aria-valuemax="100"
-				>
-					<div
-						class="progress-bar progress-bar-striped progress-bar-animated"
-						style={`width: ${importProgressPercent}%`}
-					></div>
-				</div>
-				{#if importProgress.detail}
-					<p class="mb-0 small text-body-secondary">{importProgress.detail}</p>
-				{/if}
-			</div>
-		</section>
+		<div class="mx-4">
+			<ProjectProgressCard title="Importing project" progress={importProgress} />
+		</div>
+	{/if}
+
+	{#if creatingSample && sampleProgress}
+		<div class="mx-4">
+			<ProjectProgressCard title="Creating sample project" progress={sampleProgress} />
+		</div>
 	{/if}
 {:else}
 	<!-- Navbar -->
@@ -272,7 +297,12 @@
 			<div class="row g-4">
 				<!-- Left sidebar -->
 				<div class="col-12 col-lg-3">
-					<WelcomeMenu onCreate={openCreateModal} onImport={openImportPicker} />
+					<WelcomeMenu
+						onCreate={openCreateModal}
+						onImport={openImportPicker}
+						onSample={handleCreateSampleProject}
+						{sampleAvailable}
+					/>
 				</div>
 
 				<!-- Right area -->
@@ -282,10 +312,13 @@
 						{importError}
 						{importingProject}
 						{importProgress}
-						{importProgressPercent}
 						{projectImportInputId}
 						onImportProject={handleImportProject}
 						onDelete={openDeleteDialog}
+						{sampleError}
+						{sampleResult}
+						{creatingSample}
+						{sampleProgress}
 					/>
 				</div>
 			</div>

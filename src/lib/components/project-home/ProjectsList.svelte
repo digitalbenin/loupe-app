@@ -1,5 +1,8 @@
 <script>
+	import { resolve } from '$app/paths';
+
 	import BaseSearch from '$lib/components/base/BaseSearch.svelte';
+	import ProjectProgressCard from './ProjectProgressCard.svelte';
 	import ProjectRow from './ProjectRow.svelte';
 
 	let {
@@ -7,10 +10,13 @@
 		importError,
 		importingProject,
 		importProgress,
-		importProgressPercent,
 		projectImportInputId,
 		onImportProject,
-		onDelete
+		onDelete,
+		sampleError,
+		sampleResult,
+		creatingSample,
+		sampleProgress
 	} = $props();
 
 	let searchQuery = $state('');
@@ -39,33 +45,31 @@
 		<div class="alert alert-danger mb-0">{importError}</div>
 	{/if}
 
+	{#if sampleError}
+		<div class="alert alert-danger mb-0">{sampleError}</div>
+	{/if}
+
+	{#if sampleResult}
+		<div
+			class="alert alert-success mb-0 d-flex flex-wrap gap-2 align-items-center justify-content-between"
+		>
+			<span>
+				Sample project created with {Number(sampleResult.objects ?? 0).toLocaleString()} objects and
+				{Number(sampleResult.bundledImages ?? 0).toLocaleString()} images.
+			</span>
+			<a
+				class="btn btn-sm btn-outline-success flex-shrink-0"
+				href={resolve(`/projects/${sampleResult.project.id}`)}>Open project</a
+			>
+		</div>
+	{/if}
+
 	{#if importingProject && importProgress}
-		<section class="card border-secondary-subtle mb-0">
-			<div class="card-body d-flex flex-column gap-2">
-				<div class="d-flex justify-content-between gap-3 align-items-center flex-wrap">
-					<div>
-						<p class="mb-1 fw-semibold">Importing project</p>
-						<p class="mb-0 text-body-secondary small">{importProgress.label}</p>
-					</div>
-					<div class="fw-semibold">{importProgressPercent}%</div>
-				</div>
-				<div
-					class="progress"
-					role="progressbar"
-					aria-valuenow={importProgressPercent}
-					aria-valuemin="0"
-					aria-valuemax="100"
-				>
-					<div
-						class="progress-bar progress-bar-striped progress-bar-animated"
-						style={`width: ${importProgressPercent}%`}
-					></div>
-				</div>
-				{#if importProgress.detail}
-					<p class="mb-0 small text-body-secondary">{importProgress.detail}</p>
-				{/if}
-			</div>
-		</section>
+		<ProjectProgressCard title="Importing project" progress={importProgress} />
+	{/if}
+
+	{#if creatingSample && sampleProgress}
+		<ProjectProgressCard title="Creating sample project" progress={sampleProgress} />
 	{/if}
 
 	<div class="d-flex flex-column gap-2">
