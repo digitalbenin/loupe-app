@@ -9,20 +9,12 @@
 	const xScale = timelineStore.scale;
 	const width = $derived(timelineStore.scale.range()[1]);
 	const height = 30;
-	const xAxis = $derived(axisTop(timelineStore.scale).tickPadding(4).tickSize(16));
-	const xAxisYears = $derived(
-		axisTop(timelineStore.scale)
-			.ticks(timeYear.every(10))
-			.tickSize(8)
-			.tickFormat(() => '')
+
+	const xAxis = $derived(
+		axisTop(timelineStore.scale).ticks(timelineStore.realTicksCount).tickPadding(6).tickSize(12)
 	);
-	const xAxisYearsGrid = $derived(
-		axisTop(timelineStore.scale)
-			.ticks(timeYear.every(10))
-			.tickSize(-timelineStore.root?.clientHeight || 0)
-			.tickFormat(() => '')
-	);
-	function renderAxis(scale, axis) {
+
+	function renderAxis(axis) {
 		return (element) => {
 			select(element).call(axis);
 		};
@@ -31,34 +23,17 @@
 
 <div style="margin: 0 {MARGIN}px;">
 	<svg {width} {height} overflow="visible">
-		<!-- <g
-			class="grid"
-			transform={`translate(0, ${height})`}
-			{@attach renderAxis(xScale, xAxisYearsGrid)}
-		/> -->
-		<g
-			class="years"
-			transform={`translate(0, ${height})`}
-			{@attach renderAxis(xScale, xAxisYears)}
-		/>
-		<g class="axis" transform={`translate(0, ${height})`} {@attach renderAxis(xScale, xAxis)} />
+		<g class="axis" transform={`translate(0, ${height})`} {@attach renderAxis(xAxis)} />
 	</svg>
 </div>
 
 <style>
-	.grid :global(.domain),
-	.years :global(.domain) {
+	.axis :global(.domain) {
 		display: none;
 	}
 
-	.years :global(.tick line),
-	.axis :global(.tick line),
-	.axis :global(.domain) {
+	.axis :global(.tick line) {
 		stroke: var(--bs-border-color);
-	}
-
-	.grid :global(.tick line) {
-		stroke: var(--bs-gray-200);
 	}
 
 	.axis :global(.tick text) {

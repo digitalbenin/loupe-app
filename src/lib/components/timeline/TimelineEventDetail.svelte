@@ -1,52 +1,73 @@
 <script>
 	import { getEventTypeColor } from '$lib/config/event-types.js';
-	import { getGeneratedObjectEventSentence } from '$lib/utils/event-sentences.js';
-	import { fly } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
-	const timelineStore = getTimelineStoreContext();
-	const sentence = $derived.by(() => {
-		if (!timelineStore.selected) return '';
+	import { IconArrowUpRight, IconX } from '@tabler/icons-svelte';
+	import { edtfToHumanReadable } from './timelineUtils.js';
+	import { buildProvenanceSentenceParts } from '$lib/utils/event-sentences-new.js';
+	import ProvenanceSentence from './Sentence.svelte';
 
-		const type = timelineStore.selected.eventType;
-		const dateEdtf = timelineStore.selected.eventDateEdtf;
-		const locationStart = timelineStore.selected.eventLocationStart;
-		const locationEnd = timelineStore.selected.eventLocationEnd;
-		const actorGroups = timelineStore.selected.actorGroups;
-		return getGeneratedObjectEventSentence({
-			type,
-			dateEdtf,
-			locationStart,
-			locationEnd,
-			actorGroups
-		});
+	const timelineStore = getTimelineStoreContext();
+
+	const sentenceMeta = $derived.by(() => {
+		const actors =
+			timelineStore.selected?.actorGroups
+				.map((group) => {
+					return group?.actors?.map((actor) => ({
+						name: actor.name,
+						type: group.key === 'intermediate' ? 'intermediary' : group.key
+						// slug: actor.slug,
+						// _type: actor._type
+					}));
+				})
+				.flat() || [];
+
+		return {
+			category: timelineStore.selected?.eventType,
+			actors: actors
+		};
 	});
 </script>
 
 {#if timelineStore.selected && !timelineStore.selectedModal}
 	<div
-		transition:fly={{ x: 250 }}
+		transition:fade
 		class="eventDetail position-absolute p-2 bg-white border shadow-sm rounded z-3"
 	>
-		<div class="d-flex align-items-center justify-content-between pb-1 mb-1 border-bottom">
-			<div>
-				{timelineStore.selected.object.title}
-			</div>
-			<button class="btn-close" aria-label="Close" onclick={() => (timelineStore.selected = null)}
-			></button>
-		</div>
-		<div class="d-flex align-items-center gap-1 mb-2">
+		<div class="d-flex align-items-center justify-content-between pb-1">
 			<div
-				class="point rounded-circle"
+				class="badge p-2 capitalize-first-only"
 				style:background-color={getEventTypeColor(timelineStore.selected.eventType)}
-			></div>
-			<h5 class="text-capitalize m-0">{timelineStore.selected.eventType}</h5>
+			>
+				{timelineStore.selected.eventType}
+			</div>
+			<button class="btn btn-sm" onclick={() => (timelineStore.selected = null)}>
+				<IconX stroke={2} size={16} /></button
+			>
 		</div>
+		{#if timelineStore.selected.eventDateEdtf}
+			<div class="text-body-secondary py-1 border-top border-bottom my-2 fs-7">
+				{edtfToHumanReadable(timelineStore.selected.eventDateEdtf)}
+			</div>
+		{/if}
 		<div>
-			<p class=" lh-sm">
-				{timelineStore.selected.title || sentence}
-			</p>
-			<button class="btn btn-sm btn-secondary" onclick={() => (timelineStore.selectedModal = true)}>
-				Show details
+			{#if timelineStore.selected.title}
+				<p class="lh-sm">
+					{timelineStore.selected.title || sentence}
+				</p>
+			{:else}
+				<p class="lh-sm">
+					<ProvenanceSentence sentence={sentenceMeta}>
+						{#snippet actor({ text, _type })}
+							<span class="fw-semibold">
+								{text}
+							</span>
+						{/snippet}
+					</ProvenanceSentence>
+				</p>
+			{/if}
+			<button class="btn btn-sm btn-light" onclick={() => (timelineStore.selectedModal = true)}>
+				Show details <IconArrowUpRight stroke={2} size={16} />
 			</button>
 		</div>
 	</div>
@@ -54,9 +75,9 @@
 
 <style>
 	.eventDetail {
-		width: 250px;
-		top: 85px;
-		right: 30px;
+		width: 280px;
+		top: 40px;
+		right: 10px;
 	}
 
 	.point {

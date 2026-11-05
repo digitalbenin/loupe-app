@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import { ScrollState, watch } from 'runed';
+import { ScrollState, watch, useResizeObserver } from 'runed';
 import { OBJECT_PREVIEW_WIDTH, MARGIN, computeTimelineScale } from './timelineUtils';
 
 const KEY = 'timelineStore';
@@ -15,9 +15,10 @@ export function createTimelineStoreContext(params) {
 	let root = $state();
 	let rootScrollLeft = $state(0);
 	let rootClientWidth = $state(0);
+	let rootScrollHeight = $state(0);
 
-	const vizViewportWidth = $derived(
-		Math.max(0, rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2)
+	const vizViewportWidth = $derived.by(
+		() => rootClientWidth - OBJECT_PREVIEW_WIDTH - MARGIN * 2 || 0
 	);
 
 	// Domain, zoom/pan range and the date → x scale all come from the shared
@@ -34,11 +35,14 @@ export function createTimelineStoreContext(params) {
 	const scale = $derived(scaleState.scale);
 	const maxRange = $derived(scaleState.maxRange);
 
-	watch(
-		() => params.data?.() ?? [],
-		(newData) => {
-			data = newData;
-		}
+	const maxTicks = $derived(scale.invert(vizViewportWidth).getTime());
+	const minTicks = $derived(scale.invert(0).getTime());
+	const newScale = $derived(
+		scale.copy().domain([minTicks, maxTicks]).range([0, vizViewportWidth])
+	);
+	const tickInterval = $derived(newScale.ticks()[1] - newScale.ticks()[0]);
+	const realTicksCount = $derived(
+		Math.round((scale.domain()[1] - scale.domain()[0]) / tickInterval)
 	);
 
 	const scroll = new ScrollState({
@@ -49,14 +53,28 @@ export function createTimelineStoreContext(params) {
 	});
 
 	watch(
+		() => params.data?.() ?? [],
+		(newData) => {
+			data = newData;
+		}
+	);
+
+	watch(
 		() => zoom,
 		async (curr, prev) => {
 			if (prev == null || !root) return;
 			const centerContentX = rootScrollLeft + vizViewportWidth / 2;
 			const newScrollLeft = centerContentX * (curr / prev) - vizViewportWidth / 2;
-			scroll.scrollTo(newScrollLeft, 0);
+			scroll.scrollTo(newScrollLeft, undefined);
 		}
 	);
+
+	useResizeObserver(() => root, () => {
+		if (!root) return;
+		rootClientWidth = root.clientWidth;
+		// rootScrollHeight = root.scrollHeight;
+	});
+
 
 	const context = {
 		// Getters and setters for reactive state
@@ -90,6 +108,10 @@ export function createTimelineStoreContext(params) {
 		set simpleView(value) {
 			simpleView = value;
 		},
+
+		get realTicksCount() {
+			return realTicksCount;
+		},
 		get root() {
 			return root;
 		},
@@ -107,6 +129,12 @@ export function createTimelineStoreContext(params) {
 		},
 		set rootClientWidth(value) {
 			rootClientWidth = value;
+		},
+		get rootScrollHeight() {
+			return rootScrollHeight;
+		},
+		set rootScrollHeight(value) {
+			rootScrollHeight = value;
 		},
 		get zoom() {
 			return zoom;

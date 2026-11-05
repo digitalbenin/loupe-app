@@ -1,15 +1,28 @@
 <script>
 	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import { getEventTypeColor } from '$lib/config/event-types.js';
-	const { event, intervalWidth } = $props();
+	const { event, intervalWidth, parsedDate } = $props();
+
+	const startUncertain = $derived(
+		parsedDate.values[0]?.uncertain.value ||
+			parsedDate.values[0]?.approximate.value ||
+			parsedDate.values[0]?.unspecified.value
+	);
+	const endUncertain = $derived(
+		parsedDate.values[1]?.uncertain.value ||
+			parsedDate.values[1]?.approximate.value ||
+			parsedDate.values[1]?.unspecified.value
+	);
+	const opaque = $derived(startUncertain && endUncertain);
 </script>
 
 <div class="wrapper h-100 overflow-visible" style="width: {intervalWidth.width}px;">
-	{#if intervalWidth.width >= 1}
+	{#if intervalWidth.width >= 3}
 		<div
-			class=" interval h-100 border-start border-end border-white"
+			class=" interval h-100 border-start border-end border-light"
 			style="
 				--color-type:{getEventTypeColor(event.eventType)};
+				--color-type-opacity: {opaque ? 0.5 : 1};
                 width: {intervalWidth.width}px;
             "
 			class:open-start={intervalWidth.type === 'open' && intervalWidth.position === 'start'}
@@ -59,6 +72,6 @@
 	}
 
 	.defined {
-		background-color: var(--color-type);
+		background-color: rgb(from var(--color-type) r g b / var(--color-type-opacity));
 	}
 </style>

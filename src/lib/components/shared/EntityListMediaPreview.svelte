@@ -74,7 +74,7 @@
 	<img
 		src={previewUrl}
 		alt="Asset preview"
-		class="rounded border object-fit-cover flex-shrink-0"
+		class="rounded border object-fit-cover flex-shrink-0 bg-light"
 		style={`width: ${size}px; height: ${size}px;`}
 	/>
 {:else}
