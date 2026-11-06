@@ -1,13 +1,16 @@
-<svg width="43" height="43" viewBox="0 0 43 43" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="0.168457" y="0.168457" width="42" height="42" rx="10" fill="#CA6510"/>
-<circle cx="21.0603" cy="21.0601" r="6.08644" transform="rotate(-45 21.0603 21.0601)" stroke="white" stroke-width="3"/>
-<circle cx="29.8023" cy="29.8022" r="2.52881" transform="rotate(-45 29.8023 29.8022)" fill="white"/>
-<circle cx="12.3183" cy="12.3179" r="2.52881" transform="rotate(-45 12.3183 12.3179)" fill="white"/>
-<circle cx="29.8023" cy="12.3183" r="2.52881" transform="rotate(-135 29.8023 12.3183)" fill="white"/>
-<circle cx="12.3183" cy="29.8021" r="2.52881" transform="rotate(-135 12.3183 29.8021)" fill="white"/>
-<circle cx="21.0603" cy="8.69726" r="2.52881" transform="rotate(180 21.0603 8.69726)" fill="white"/>
-<circle cx="21.0603" cy="33.4233" r="2.52881" transform="rotate(180 21.0603 33.4233)" fill="white"/>
-<circle cx="8.69726" cy="21.0601" r="2.52881" transform="rotate(90 8.69726 21.0601)" fill="white"/>
-<circle cx="33.4233" cy="21.0601" r="2.52881" transform="rotate(90 33.4233 21.0601)" fill="white"/>
-<path fill-rule="evenodd" clip-rule="evenodd" d="M29.2318 27.3384C28.452 27.5189 26.7723 26.6 27.846 24.4523L24.4526 27.8457C26.6003 26.772 27.5192 28.4517 27.3387 29.2315L29.2318 27.3384Z" fill="white"/>
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="256" height="256" rx="68.0001" fill="#FFA347"/>
+<ellipse cx="73.6086" cy="182.857" rx="16" ry="16" transform="rotate(45 73.6086 182.857)" fill="#D5700B"/>
+<ellipse cx="183.917" cy="72.5479" rx="16" ry="16" transform="rotate(45 183.917 72.5479)" fill="#D5700B"/>
+<ellipse cx="74.3152" cy="73.2549" rx="16" ry="16" transform="rotate(45 74.3152 73.2549)" fill="#D5700B"/>
+<ellipse cx="205.131" cy="127.702" rx="16" ry="16" transform="rotate(45 205.131 127.702)" fill="#D5700B"/>
+<ellipse cx="128.763" cy="204.07" rx="16" ry="16" transform="rotate(45 128.763 204.07)" fill="#D5700B"/>
+<ellipse cx="50.6277" cy="128.056" rx="16" ry="16" transform="rotate(45 50.6277 128.056)" fill="#D5700B"/>
+<ellipse cx="128.056" cy="50.6275" rx="16" ry="16" transform="rotate(45 128.056 50.6275)" fill="#D5700B"/>
+<ellipse cx="181.089" cy="181.443" rx="16" ry="16" transform="rotate(45 181.089 181.443)" fill="white"/>
+<mask id="stroke0_1605_2695" fill="white">
+<path d="M157.047 157.401C140.255 174.193 113.029 174.193 96.2361 157.401C79.4435 140.608 79.4435 113.382 96.2361 96.5896C113.029 79.797 140.255 79.797 157.047 96.5895C173.84 113.382 173.84 140.608 157.047 157.401Z"/>
+</mask>
+<path d="M157.047 157.401C140.255 174.193 113.029 174.193 96.2361 157.401C79.4435 140.608 79.4435 113.382 96.2361 96.5896C113.029 79.797 140.255 79.797 157.047 96.5895C173.84 113.382 173.84 140.608 157.047 157.401Z" stroke-width="28" stroke="white" mask="url(#stroke0_1605_2695)"/>
+<path d="M184.243 165.756C174.917 163.881 164.793 159.352 169.043 134.143L133.789 169.397C158.998 165.147 163.527 175.271 165.403 184.596L184.243 165.756Z" fill-rule="evenodd" clip-rule="evenodd" fill="white"/>
 </svg>

@@ -4,9 +4,47 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		%sveltekit.head%
+		<link rel="preload" as="image" href="/loading.gif" fetchpriority="high" />
 		<!--<link rel="stylesheet" href="/app.scss">-->
+		<style>
+			#app-loader {
+				position: fixed;
+				inset: 0;
+				z-index: 2000;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 1rem;
+				background: #f5f5f3;
+				opacity: 1;
+				transition: opacity 0.25s ease;
+			}
+
+			#app-loader.is-hidden {
+				opacity: 0;
+				pointer-events: none;
+			}
+
+			#app-loader img {
+				width: 8rem;
+				height: 8rem;
+			}
+
+			#app-loader h1 {
+				margin: 0;
+				font-family: 'Crimson Pro', Georgia, serif;
+				font-size: 1.75rem;
+				font-weight: 400;
+				color: #292927;
+			}
+		</style>
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<div id="app-loader" role="status">
+			<img src="/loading.gif" alt="" width="128" height="128" />
+			<h1>Loupe is loading</h1>
+		</div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

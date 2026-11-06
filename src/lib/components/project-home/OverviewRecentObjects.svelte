@@ -24,9 +24,9 @@
 	</div>
 
 	{#if hasObjects}
-		<div class="row g-3">
+		<div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3">
 			{#each recentObjects as object (object.id)}
-				<div class="col-6 col-md-4 col-lg">
+				<div class="col">
 					<ObjectCard {object} {projectId} />
 				</div>
 			{/each}
