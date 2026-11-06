@@ -2,8 +2,11 @@
 	import { getTimelineStoreContext } from '$lib/components/timeline/timeline.store.svelte.js';
 	import {
 		parseEdtfDate,
-		parseIntervalWidth,
-		parseTotalWidth
+		parseIntervalWidthLegacy as parseIntervalWidth,
+		parseTotalWidthLegacy as parseTotalWidth,
+		formatParsedEdtfDate,
+		isInterval,
+		safeParseEDTF
 	} from '$lib/components/timeline/timelineUtils.js';
 	import TimelineSpanDate from '$lib/components/timeline/TimeLineSpanDate.svelte';
 	import TimelineSpanInterval from '$lib/components/timeline/TimelineSpanInterval.svelte';
@@ -23,6 +26,18 @@
 	const totalWidth = $derived(parseTotalWidth(parsed, timelineStore.scale));
 	const intervalWidth = $derived(parseIntervalWidth(parsed, timelineStore.scale));
 	const laneWidth = $derived(timelineStore.vizViewportWidth);
+	/*new*/
+
+	const parsedDate = $derived.by(() => {
+		return safeParseEDTF(link.eventDateEdtf);
+	});
+
+	const formattedDate = $derived(parsedDate ? formatParsedEdtfDate(parsedDate) : undefined);
+
+	const isIntervalEDTF = $derived.by(() => {
+		return isInterval(parsedDate);
+	});
+	/*end*/
 
 	// parseTotalWidth can resolve to NaN when an interval's unknown/open start
 	// maps to Infinity. Derive the label geometry from the shape that is
@@ -105,40 +120,40 @@
 		class="align-self-stretch flex-grow-1 min-w-0 p-2 position-relative overflow-hidden"
 		style="min-height: 40px;"
 	>
-		{#if parsed?.values}
+		{#if formattedDate}
 			<div
 				class="bar-shape position-absolute d-flex align-items-center"
 				style={`inset-inline-start: ${barStart}px; top: 50%; height: 20px; transform: translateY(-50%);`}
 			>
-				{#if parsed.type === 'Interval'}
-					{#if parsed.values[0] && parsed.values[0] !== Infinity}
+				{#if isIntervalEDTF}
+					{#if parsedDate.values[0] && parsedDate.values[0] !== Infinity}
 						<TimelineSpanDate
 							event={link}
-							valueParsed={parsed.valuesParsed[0]}
-							uncertain={parsed.values[0].uncertain}
-							approximate={parsed.values[0].approximate}
-							unspecified={parsed.values[0].unspecified}
+							valueParsed={formattedDate[0]}
+							uncertain={parsedDate.values[0].uncertain}
+							approximate={parsedDate.values[0].approximate}
+							unspecified={parsedDate.values[0].unspecified}
 							position="start"
 						/>
 					{/if}
-					<TimelineSpanInterval event={link} {intervalWidth} />
-					{#if parsed.values[1] && parsed.values[1] !== Infinity}
+					<TimelineSpanInterval event={link} {intervalWidth} {parsedDate} />
+					{#if parsedDate.values[1] && parsedDate.values[1] !== Infinity}
 						<TimelineSpanDate
 							event={link}
-							valueParsed={parsed.valuesParsed[1]}
-							uncertain={parsed.values[1].uncertain}
-							approximate={parsed.values[1].approximate}
-							unspecified={parsed.values[1].unspecified}
+							valueParsed={formattedDate[1]}
+							uncertain={parsedDate.values[1].uncertain}
+							approximate={parsedDate.values[1].approximate}
+							unspecified={parsedDate.values[1].unspecified}
 							position="end"
 						/>
 					{/if}
 				{:else}
 					<TimelineSpanDate
 						event={link}
-						valueParsed={parsed.valuesParsed[0]}
-						uncertain={parsed.uncertain}
-						approximate={parsed.approximate}
-						unspecified={parsed.unspecified}
+						valueParsed={formattedDate[0]}
+						uncertain={parsedDate.uncertain}
+						approximate={parsedDate.approximate}
+						unspecified={parsedDate.unspecified}
 					/>
 				{/if}
 			</div>

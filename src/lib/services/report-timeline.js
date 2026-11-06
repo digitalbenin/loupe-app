@@ -19,8 +19,8 @@ import { getEventDatePhrase } from '$lib/utils/event-sentences.js';
 import {
 	computeTimelineScale,
 	parseEdtfDate,
-	parseIntervalWidth,
-	parseTotalWidth
+	parseIntervalWidthLegacy,
+	parseTotalWidthLegacy
 } from '$lib/components/timeline/timelineUtils.js';
 
 // Mirrors the CSS of the app's timeline rows (label column, bar lane, text
@@ -140,20 +140,20 @@ function pushMarker(shapes, { valueParsed, position, x, scale, color, simpleView
 		const clip =
 			position === 'start'
 				? {
+					kind: 'rect',
+					x: x - POINT_DOT_RADIUS,
+					y: BAR_LANE_TOP,
+					w: POINT_DOT_RADIUS,
+					h: TIMELINE.barHeight
+				}
+				: position === 'end'
+					? {
 						kind: 'rect',
-						x: x - POINT_DOT_RADIUS,
+						x,
 						y: BAR_LANE_TOP,
 						w: POINT_DOT_RADIUS,
 						h: TIMELINE.barHeight
 					}
-				: position === 'end'
-					? {
-							kind: 'rect',
-							x,
-							y: BAR_LANE_TOP,
-							w: POINT_DOT_RADIUS,
-							h: TIMELINE.barHeight
-						}
 					: null;
 
 		shapes.push({
@@ -336,8 +336,8 @@ export function buildTimelineRows({ linkedEvents, scale, wrapText, simpleView = 
 		const contentHeight = Math.max(TIMELINE.rowMinHeight, TIMELINE.labelPaddingY * 2 + blockHeight);
 
 		const parsedEDTF = parseEdtfDate(event);
-		const intervalWidth = parseIntervalWidth(parsedEDTF, scale, OPEN_TAIL_WIDTH);
-		const totalWidth = parseTotalWidth(parsedEDTF, scale, OPEN_TAIL_WIDTH);
+		const intervalWidth = parseIntervalWidthLegacy(parsedEDTF, scale, OPEN_TAIL_WIDTH);
+		const totalWidth = parseTotalWidthLegacy(parsedEDTF, scale, OPEN_TAIL_WIDTH);
 
 		return {
 			height: contentHeight + TIMELINE.borderWidth * 2,

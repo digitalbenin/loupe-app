@@ -113,53 +113,53 @@ export const parseEdtfDate = (event) => {
 // `openTailWidth` is the pixel length drawn for an open/unknown interval end.
 // It defaults to the app's 100px but is injectable so narrower render targets
 // (the PDF report) can keep the tail in proportion with their own lane.
-// export const parseIntervalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
-// 	if (!parsedEDTF) return false;
-// 	if (parsedEDTF.type === 'Interval') {
-// 		const start = parsedEDTF.valuesParsed[0];
-// 		const end = parsedEDTF.valuesParsed[1];
-// 		if (start.end && end.start) {
-// 			return {
-// 				width: xScale(end.start) - xScale(start.end),
-// 				type: 'defined',
-// 				position: 'between',
-// 				start: xScale(start.end)
-// 			};
-// 		} else if (start.start === Infinity && start.end === Infinity) {
-// 			return {
-// 				width: openTailWidth,
-// 				type: 'open',
-// 				position: 'start',
-// 				start: xScale(end.start) - openTailWidth
-// 			};
-// 		} else if (end.start === Infinity && end.end === Infinity) {
-// 			return {
-// 				width: openTailWidth,
-// 				type: 'open',
-// 				position: 'end',
-// 				start: xScale(start.end)
-// 			};
-// 		} else if (!start.start && !start.end) {
-// 			return {
-// 				width: openTailWidth,
-// 				type: 'unknown',
-// 				position: 'start',
-// 				start: xScale(end.start) - openTailWidth
-// 			};
-// 		} else if (!end.start && !end.end) {
-// 			return {
-// 				width: openTailWidth,
-// 				type: 'unknown',
-// 				position: 'end',
-// 				start: xScale(start.end)
-// 			};
-// 		} else {
-// 			return false;
-// 		}
-// 	} else {
-// 		return false;
-// 	}
-// };
+export const parseIntervalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
+	if (!parsedEDTF) return false;
+	if (parsedEDTF.type === 'Interval') {
+		const start = parsedEDTF.valuesParsed[0];
+		const end = parsedEDTF.valuesParsed[1];
+		if (start.end && end.start) {
+			return {
+				width: xScale(end.start) - xScale(start.end),
+				type: 'defined',
+				position: 'between',
+				start: xScale(start.end)
+			};
+		} else if (start.start === Infinity && start.end === Infinity) {
+			return {
+				width: openTailWidth,
+				type: 'open',
+				position: 'start',
+				start: xScale(end.start) - openTailWidth
+			};
+		} else if (end.start === Infinity && end.end === Infinity) {
+			return {
+				width: openTailWidth,
+				type: 'open',
+				position: 'end',
+				start: xScale(start.end)
+			};
+		} else if (!start.start && !start.end) {
+			return {
+				width: openTailWidth,
+				type: 'unknown',
+				position: 'start',
+				start: xScale(end.start) - openTailWidth
+			};
+		} else if (!end.start && !end.end) {
+			return {
+				width: openTailWidth,
+				type: 'unknown',
+				position: 'end',
+				start: xScale(start.end)
+			};
+		} else {
+			return false;
+		}
+	} else {
+		return false;
+	}
+};
 
 export const parseIntervalWidth = (formattedEDTF, isInterval, xScale) => {
 	if (isInterval) {
@@ -208,34 +208,34 @@ export const parseIntervalWidth = (formattedEDTF, isInterval, xScale) => {
 	}
 };
 
-// export const parseTotalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
-// 	if (!parsedEDTF) return { start: 0, width: 0 };
-// 	if (parsedEDTF.type === 'Interval') {
-// 		const start = parsedEDTF.valuesParsed[0];
-// 		const end = parsedEDTF.valuesParsed[1];
-// 		if (start.start && end.end) {
-// 			return {
-// 				start: xScale(start.start),
-// 				width: xScale(end.end) - xScale(start.start)
-// 			};
-// 		} else if ((start.start === Infinity || start.start === null) && end.end) {
-// 			return {
-// 				start: xScale(end.start) - openTailWidth,
-// 				width: openTailWidth + (xScale(end.end) - xScale(end.start))
-// 			};
-// 		} else if ((end.start === Infinity || end.start === null) && start.start) {
-// 			return {
-// 				start: xScale(start.start),
-// 				width: openTailWidth + (xScale(start.end) - xScale(start.start))
-// 			};
-// 		}
-// 	} else {
-// 		return {
-// 			start: xScale(parsedEDTF.valuesParsed[0].start),
-// 			width: xScale(parsedEDTF.valuesParsed[0].end) - xScale(parsedEDTF.valuesParsed[0].start)
-// 		};
-// 	}
-// };
+export const parseTotalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
+	if (!parsedEDTF) return { start: 0, width: 0 };
+	if (parsedEDTF.type === 'Interval') {
+		const start = parsedEDTF.valuesParsed[0];
+		const end = parsedEDTF.valuesParsed[1];
+		if (start.start && end.end) {
+			return {
+				start: xScale(start.start),
+				width: xScale(end.end) - xScale(start.start)
+			};
+		} else if ((start.start === Infinity || start.start === null) && end.end) {
+			return {
+				start: xScale(end.start) - openTailWidth,
+				width: openTailWidth + (xScale(end.end) - xScale(end.start))
+			};
+		} else if ((end.start === Infinity || end.start === null) && start.start) {
+			return {
+				start: xScale(start.start),
+				width: openTailWidth + (xScale(start.end) - xScale(start.start))
+			};
+		}
+	} else {
+		return {
+			start: xScale(parsedEDTF.valuesParsed[0].start),
+			width: xScale(parsedEDTF.valuesParsed[0].end) - xScale(parsedEDTF.valuesParsed[0].start)
+		};
+	}
+};
 export const parseTotalWidth = (formattedEDTF, isInterval, xScale) => {
 	if (isInterval) {
 		const start = formattedEDTF[0];

@@ -200,56 +200,6 @@
 			onClick={() => (filtersOpen = !filtersOpen)}
 		/>
 	</div>
-	<div class="d-flex align-items-center justify-content-end gap-3 flex-shrink-0">
-		<div class="btn-group" role="group" aria-label="Zoom control">
-			<button
-				type="button"
-				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
-				style="height: 42px;"
-				aria-label="Zoom out"
-				onclick={() =>
-					window.dispatchEvent(new CustomEvent('timeline-zoom-out', { detail: 'zoom-out' }))}
-				><IconZoomOut size={16} stroke={1.5} /></button
-			>
-			<button
-				type="button"
-				class="btn btn-sm bg-body-tertiary border-secondary-subtle"
-				style="height: 42px;"
-				onclick={() => window.dispatchEvent(new CustomEvent('timeline-reset', { detail: 'reset' }))}
-				>Reset</button
-			>
-			<button
-				type="button"
-				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
-				style="height: 42px;"
-				aria-label="Zoom in"
-				onclick={() =>
-					window.dispatchEvent(new CustomEvent('timeline-zoom-in', { detail: 'zoom-in' }))}
-				><IconZoomIn size={16} stroke={1.5} /></button
-			>
-		</div>
-		<div class="d-flex align-items-center gap-1">
-			<button
-				type="button"
-				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
-				style="width: 42px; height: 42px;"
-				aria-label="Scroll left"
-				onclick={() =>
-					window.dispatchEvent(new CustomEvent('timeline-scroll-left', { detail: 'scroll-left' }))}
-				><IconChevronLeft size={16} stroke={1.5} /></button
-			>
-			<button
-				type="button"
-				class="btn btn-sm bg-body-tertiary border-secondary-subtle d-inline-flex align-items-center justify-content-center"
-				style="width: 42px; height: 42px;"
-				aria-label="Scroll right"
-				onclick={() =>
-					window.dispatchEvent(
-						new CustomEvent('timeline-scroll-right', { detail: 'scroll-right' })
-					)}><IconChevronRight size={16} stroke={1.5} /></button
-			>
-		</div>
-	</div>
 </div>
 
 <div class="d-flex flex-column gap-3">
@@ -354,30 +304,19 @@
 		{:else if loadedObjectRows.length === 0}
 			<div class="alert alert-secondary mb-0">No objects match the selected filters.</div>
 		{:else}
-			<Timeline objects={loadedObjectRows} totalCount={objectCount} {eventCount} />
+			<Timeline
+				objects={loadedObjectRows}
+				totalCount={objectCount}
+				{eventCount}
+				{hasMoreObjects}
+				{loadNextObjectPage}
+				{loadingMoreObjects}
+			/>
 			{#if loadMoreError}
 				<div
 					class="alert alert-danger d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-0"
 				>
 					<span>{loadMoreError}</span>
-					<BaseButton
-						class="btn btn-sm btn-outline-danger"
-						text="Retry"
-						onClick={loadNextObjectPage}
-						disabled={loadingMoreObjects}
-					/>
-				</div>
-			{/if}
-
-			{#if hasMoreObjects}
-				<div class="d-flex align-items-center justify-content-center py-3">
-					<BaseButton
-						class="btn btn-outline-secondary btn-sm"
-						text={loadingMoreObjects ? 'Loading...' : 'Load more'}
-						icon={loadingMoreObjects ? 'arrow-repeat' : 'plus-lg'}
-						onClick={loadNextObjectPage}
-						disabled={loadingMoreObjects}
-					/>
 				</div>
 			{/if}
 		{/if}

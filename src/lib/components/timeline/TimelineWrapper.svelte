@@ -7,7 +7,7 @@
 
 <div
 	class="overflow-x-auto overflow-y-auto position-relative border border-bottom-0"
-	style="height:calc(100vh - 230px); overflow-anchor: none;"
+	style="height:calc(100vh - 155px); overflow-anchor: none;"
 	bind:this={timeLineStore.root}
 >
 	<!-- {#if timeLineStore.rootClientWidth > 0 && timeLineStore.domainEDTF.length > 0} -->

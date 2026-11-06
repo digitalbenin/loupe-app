@@ -51,9 +51,9 @@
 			</div>
 		{/if}
 		<div>
-			{#if timelineStore.selected.title}
+			{#if timelineStore.selected.eventTitle}
 				<p class="lh-sm">
-					{timelineStore.selected.title || sentence}
+					{timelineStore.selected.eventTitle}
 				</p>
 			{:else}
 				<p class="lh-sm">

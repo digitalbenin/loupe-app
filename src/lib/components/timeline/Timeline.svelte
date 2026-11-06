@@ -13,7 +13,7 @@
 	import TimelineObjectDialog from './TimelineObjectDialog.svelte';
 	import { Virtualizer } from 'virtua/svelte';
 
-	const { objects, totalCount } = $props();
+	const { objects, totalCount, hasMoreObjects, loadNextObjectPage, loadingMoreObjects } = $props();
 	const timeLineStore = createTimelineStoreContext({ data: () => objects });
 
 	let virtualizerRef = $state();
@@ -27,22 +27,11 @@
 		const viewportHeight = virtualizerRef.getViewportSize();
 		const maxOffset = scollHeight - viewportHeight;
 		const nearBottom = offset >= maxOffset - threshold;
-		if (nearBottom && !loadingNext) {
-			console.log('ciaoo');
-			// void loadNextPage();
+		if (nearBottom && !loadingMoreObjects && hasMoreObjects) {
+			void loadNextObjectPage();
 		}
 		timeLineStore.rootScrollHeight = scollHeight;
 	}
-
-	// 	function loadNextPage() {
-	// 	if (_page + 1 < cf_objects.totalPages) {
-	// 		loadingNext = true;
-	// 		_page = _page + 1;
-	// 		const newObjects = itemsForTimeline(cf_objects.getPaginatedRecords(_page));
-	// 		renderedObjects = [...renderedObjects, ...newObjects];
-	// 		loadingNext = false;
-	// 	}
-	// }
 
 	function handlePageControl(event) {
 		const type = event.detail ?? '';
@@ -57,8 +46,6 @@
 		if (!virtualizerRef) return;
 		timeLineStore.rootScrollHeight = virtualizerRef?.getScrollSize() || 0;
 	});
-
-	$inspect(timeLineStore.rootScrollHeight);
 </script>
 
 <svelte:window
@@ -70,20 +57,11 @@
 />
 
 <div class="position-relative">
-	<!-- <div class="d-flex align-items-center justify-content-between mb-2 mt-2">
-		<div class="small text-body-secondary fw-bold">
-			{totalCount ?? timeLineStore.data.length} objects
-		</div>
-	</div> -->
-
 	<TimelineWrapper>
 		<TimelineTopbar showControls={false} />
 		<TimelineGrid />
 
 		<Tooltip.Provider>
-			<!-- {#each timeLineStore.data as item, i (item.id)}
-				<TimelineObject {item} />
-			{/each} -->
 			<Virtualizer
 				data={timeLineStore.data}
 				getKey={(item) => item.id}
@@ -101,4 +79,4 @@
 	<TimelineEventDetail />
 </div>
 <TimelineDialog />
-<!-- <TimelineObjectDialog /> -->
+<TimelineObjectDialog />

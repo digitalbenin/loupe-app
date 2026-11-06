@@ -42,15 +42,17 @@
 					<div {...props} class="modal d-block" transition:fade>
 						<div class={`modal-dialog modal-dialog-scrollable ${size ? ` modal-${size}` : ''}`}>
 							<div class="modal-content">
-								<AlertDialog.Title class="modal-header">
-									<h1
-										class="modal-title fs-5 text-truncate flex-grow-1 me-2"
-										style="font-family: var(--bs-font-sans-serif);"
-									>
-										{@render title()}
-									</h1>
-									<AlertDialog.Cancel class="btn-close flex-shrink-0"></AlertDialog.Cancel>
-								</AlertDialog.Title>
+								{#if title}
+									<AlertDialog.Title class="modal-header">
+										<h1
+											class="modal-title fs-5 text-truncate flex-grow-1 me-2"
+											style="font-family: var(--bs-font-sans-serif);"
+										>
+											{@render title?.()}
+										</h1>
+										<AlertDialog.Cancel class="btn-close flex-shrink-0"></AlertDialog.Cancel>
+									</AlertDialog.Title>
+								{/if}
 								<div class="modal-body">
 									<AlertDialog.Description>
 										{@render description()}

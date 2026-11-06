@@ -10,6 +10,7 @@
 	let {
 		value = $bindable(),
 		tabs = [],
+		type = 'tabs',
 		triggers,
 		children,
 		vertical = false,
@@ -27,7 +28,7 @@
 
 	// Determine nav classes based on props
 	const navClasses = $derived.by(() => {
-		const classes = ['nav', 'nav-pills'];
+		const classes = ['nav', `nav-${type}`];
 		if (vertical) classes.push('flex-column');
 		if (justified) classes.push('nav-justified');
 		if (fill) classes.push('nav-fill');
