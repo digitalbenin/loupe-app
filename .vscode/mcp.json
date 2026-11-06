@@ -3,6 +3,10 @@
 		"svelte": {
 			"command": "npx",
 			"args": ["-y", "@sveltejs/mcp"]
-		}
+		},
+		"figma-bridge": {
+      	"command": "npx",
+      	"args": ["-y", "@gethopp/figma-mcp-bridge"]
+    	}
 	}
 }

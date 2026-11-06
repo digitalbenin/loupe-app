@@ -13,6 +13,7 @@
 	import ProjectObjectsFilterBar from '$lib/components/project-home/ProjectObjectsFilterBar.svelte';
 	import { queryProjectObjectsWithEventsPage } from '$lib/api/projects.js';
 	import Timeline from '$lib/components/timeline/Timeline.svelte';
+	import TimelineLegend from '$lib/components/timeline/TimelineLegend.svelte';
 	import { watch } from 'runed';
 	import { queryParameters, ssp } from 'sveltekit-search-params';
 
@@ -38,9 +39,16 @@
 	);
 
 	const hasAnyObjects = $derived(data.totalObjectCountInProject > 0);
-	const eventCount = $derived(data.totalEventCountInProject ?? 0);
-	const objectCount = $derived(
-		totalObjectCount || data.objectsWithEventsTotalCount || data.totalObjectCountInProject || 0
+	const eventCount = $derived(data.objectsWithEventsTotalEventCount ?? 0);
+	const objectCount = $derived(data.objectsWithEventsTotalCount ?? 0);
+	const activeFilterCount = $derived(
+		(params.objectId?.length ?? 0) +
+			(params.ownerId?.length ?? 0) +
+			(params.eventType?.length ?? 0) +
+			(params.actorId?.length ?? 0) +
+			(params.actorRole?.length ?? 0) +
+			Number(Boolean(params.eventDateFrom || params.eventDateTo)) +
+			(params.searchTerm?.filter((term) => term.trim()).length ?? 0)
 	);
 	const pageSize = $derived(data.objectsPageSize ?? 100);
 	const initialObjectRows = $derived(
@@ -57,19 +65,33 @@
 	);
 
 	let loadedObjectRows = $state([]);
-	let totalObjectCount = $state(0);
 	let currentPage = $state(1);
 	let hasMoreObjects = $state(false);
 	let loadingMoreObjects = $state(false);
 	let loadMoreError = $state('');
 	let appliedRouteStateKey = $state('');
 	let filtersOpen = $state(false);
+	let legendOpen = $state(false);
 	let searchQuery = $state(params.searchTerm?.[0] ?? '');
 
 	function handleSearchInput(event) {
 		const value = event.currentTarget.value;
 		params.searchField = value.trim() ? ['all'] : [];
 		params.searchTerm = value.trim() ? [value] : [];
+	}
+
+	function clearFilters() {
+		params.objectId = [];
+		params.ownerId = [];
+		params.eventType = [];
+		params.eventDateFrom = '';
+		params.eventDateTo = '';
+		params.actorId = [];
+		params.actorRole = [];
+		params.actorAndMode = false;
+		params.searchField = [];
+		params.searchTerm = [];
+		searchQuery = '';
 	}
 
 	function handleFiltersChange(filters = {}) {
@@ -128,7 +150,6 @@
 			const nextRows = result.data?.items ?? [];
 			const existingIds = new Set(loadedObjectRows.map((r) => r.id));
 			loadedObjectRows = [...loadedObjectRows, ...nextRows.filter((r) => !existingIds.has(r.id))];
-			totalObjectCount = result.data?.totalCount ?? totalObjectCount;
 			hasMoreObjects = Boolean(result.data?.hasMore);
 			currentPage = result.data?.page ?? nextPage;
 		} catch (error) {
@@ -149,7 +170,6 @@
 
 			appliedRouteStateKey = key;
 			loadedObjectRows = [...initialObjectRows];
-			totalObjectCount = data.objectsWithEventsTotalCount ?? initialObjectRows.length;
 			currentPage = 1;
 			hasMoreObjects = Boolean(data.objectsWithEventsHasMore);
 			loadingMoreObjects = false;
@@ -184,7 +204,9 @@
 </div>
 
 <!-- Figma search bar row -->
-<div class="d-flex align-items-center justify-content-between gap-3 mx-n4 px-4 py-3 bg-white">
+<div
+	class="d-flex flex-wrap align-items-center justify-content-between gap-3 mx-n4 px-4 py-3 bg-white"
+>
 	<div class="d-flex align-items-center gap-2 flex-grow-1 min-w-0">
 		<BaseSearch
 			bind:value={searchQuery}
@@ -192,15 +214,36 @@
 			placeholder="Search"
 			onInput={handleSearchInput}
 		/>
-		<BaseButton
-			class="btn btn-secondary  flex-shrink-0 justify-content-center"
-			icon="filter"
-			text="Filters"
-			iconPosition="right"
-			onClick={() => (filtersOpen = !filtersOpen)}
-		/>
+		<button
+			class="btn btn-secondary position-relative flex-shrink-0"
+			onclick={() => (filtersOpen = !filtersOpen)}
+			aria-expanded={filtersOpen}
+		>
+			Filters <i class="bi bi-filter"></i>
+			{#if activeFilterCount > 0}
+				<span
+					class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary text-white"
+					><span class="visually-hidden">Active filters: </span>{activeFilterCount}</span
+				>
+			{/if}
+		</button>
+	</div>
+	<div class="d-flex flex-wrap align-items-center gap-3">
+		<span class="fw-bold"
+			>{objectCount}
+			{objectCount === 1 ? 'object' : 'objects'} - {eventCount}
+			{eventCount === 1 ? 'event' : 'events'}</span
+		>
+		<button class="btn btn-link text-body" onclick={clearFilters} disabled={activeFilterCount === 0}
+			>Clear all filters</button
+		>
+		<button class="btn btn-secondary" onclick={() => (legendOpen = true)}
+			>Legend <i class="bi bi-info-circle"></i></button
+		>
 	</div>
 </div>
+
+<TimelineLegend bind:open={legendOpen} />
 
 <div class="d-flex flex-column gap-3">
 	{#if !hasAnyObjects && !data.objectOptionsError && !data.objectsWithEventsError && !data.facetsError}

@@ -118,7 +118,9 @@
 								position="start"
 							/>
 						{/if}
-						<TimelineSpanInterval {event} {intervalWidth} {parsedDate} />
+						{#if intervalWidth}
+							<TimelineSpanInterval {event} {intervalWidth} {parsedDate} />
+						{/if}
 
 						{#if parsedDate.values[1] && parsedDate.values[1] !== Infinity}
 							<TimelineSpanDate
@@ -139,6 +141,8 @@
 							unspecified={parsedDate.unspecified.value}
 						/>
 					{/if}
+				{:else}
+					<span class="badge text-bg-secondary" aria-label="Date unavailable">?</span>
 				{/if}
 			</div>
 		{/snippet}

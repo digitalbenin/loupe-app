@@ -42,6 +42,7 @@ export async function load({ params, url }) {
 		projectId: params.projectId,
 		objectsWithEvents: objectsWithEventsResult.data?.items ?? [],
 		objectsWithEventsTotalCount: objectsWithEventsResult.data?.totalCount ?? 0,
+		objectsWithEventsTotalEventCount: objectsWithEventsResult.data?.totalEventCount ?? 0,
 		objectsWithEventsHasMore: objectsWithEventsResult.data?.hasMore ?? false,
 		objectsPageSize: objectsWithEventsResult.data?.pageSize ?? PROJECT_HOME_PAGE_SIZE,
 		objectsWithEventsError: objectsWithEventsResult.error,

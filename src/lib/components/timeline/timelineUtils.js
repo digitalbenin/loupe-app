@@ -9,6 +9,14 @@ export const EVENT_SPAN_HEIGHT = 20;
 export const INTERVAL_OPEN_UNKNOWN = 100;
 export const MARGIN = 24;
 
+// The EDTF parser rejects an interval with identical endpoints. It denotes
+// the same span as the endpoint itself, including its precision/qualifiers.
+export const normalizeTimelineEdtf = (value) => {
+	if (typeof value !== 'string') return value;
+	const parts = value.split('/');
+	return parts.length === 2 && parts[0] && parts[0] === parts[1] ? parts[0] : value;
+};
+
 export const isInterval = (edtfDate) =>
 	typeof edtfDate === 'object' && edtfDate !== null && ('lower' in edtfDate || 'upper' in edtfDate);
 
@@ -58,8 +66,9 @@ export const parseEdtfDate = (event) => {
 	if (!event?.eventDateEdtf) return null;
 	let parsed, partsedEdtf;
 	try {
-		parsed = parse(event.eventDateEdtf);
-		partsedEdtf = edtf(event.eventDateEdtf);
+		const value = normalizeTimelineEdtf(event.eventDateEdtf);
+		parsed = parse(value);
+		partsedEdtf = edtf(value);
 	} catch {
 		return null;
 	}
@@ -162,6 +171,7 @@ export const parseIntervalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INT
 };
 
 export const parseIntervalWidth = (formattedEDTF, isInterval, xScale) => {
+	if (!formattedEDTF?.[0] || (isInterval && !formattedEDTF[1])) return false;
 	if (isInterval) {
 		const start = formattedEDTF[0];
 		const end = formattedEDTF[1];
@@ -237,6 +247,9 @@ export const parseTotalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INTERV
 	}
 };
 export const parseTotalWidth = (formattedEDTF, isInterval, xScale) => {
+	if (!formattedEDTF?.[0] || (isInterval && !formattedEDTF[1])) {
+		return { start: 0, end: 0, width: 0 };
+	}
 	if (isInterval) {
 		const start = formattedEDTF[0];
 		const end = formattedEDTF[1];
@@ -281,7 +294,7 @@ export const extractEventDateBounds = (linkedEvents) => {
 
 		let mapped;
 		try {
-			mapped = mapEDTF(edtf(event.eventDateEdtf));
+			mapped = mapEDTF(edtf(normalizeTimelineEdtf(event.eventDateEdtf)));
 		} catch {
 			continue;
 		}
@@ -355,7 +368,7 @@ export function edtfToHumanReadable(edtfDate) {
 
 export function safeParseEDTF(dateString) {
 	try {
-		const parsedDate = edtf(dateString);
+		const parsedDate = edtf(normalizeTimelineEdtf(dateString));
 		return parsedDate;
 	} catch {
 		console.warn(`Parsing error for: ${dateString}`);

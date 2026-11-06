@@ -16,9 +16,13 @@
 	import { buildProvenanceSentenceParts } from '$lib/utils/event-sentences-new.js';
 	import ProvenanceSentence from './Sentence.svelte';
 	import EntityListMediaPreview from '$lib/components/shared/EntityListMediaPreview.svelte';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { isImageMediaEntry } from '$lib/services/assets.js';
 
 	const timelineStore = getTimelineStoreContext();
 	let selectedTab = $state('info');
+	const objectImage = $derived(timelineStore.selected?.object?.media?.find(isImageMediaEntry));
 
 	const eventDatePhrase = $derived.by(() =>
 		getEventDatePhrase(timelineStore.selected.eventDateEdtf)
@@ -54,17 +58,12 @@
 	{#snippet description()}
 		<div class="d-flex gap-3 bg-body-tertiary p-2 rounded mb-3">
 			<div class="col-5 d-flex flex-column gap-1">
-				<div class="rounded flex-shrink-0 flex-grow-0 overflow-hidden border">
-					<img
-						src={timelineStore.selected?.object?.media[0]?.url}
-						alt={timelineStore.selected?.object?.title}
-						class="object-fit-cover"
-						width="100%"
-						height="100%"
-						loading="lazy"
-					/>
-				</div>
-				<div class="fs-7">ownership name</div>
+				{#if objectImage}
+					{#key timelineStore.selected.objectId}
+						<EntityListMediaPreview media={[objectImage]} size={160} />
+					{/key}
+				{/if}
+				<div class="fs-7">{timelineStore.selected?.object?.ownerName || 'No owner'}</div>
 				<div class="fw-bold">{timelineStore.selected?.object?.title}</div>
 			</div>
 			<div>
@@ -98,104 +97,100 @@
 					class="nav-link fs-6 {selectedTab === 'references' ? 'active' : ''}">References</Trigger
 				>
 			{/snippet}
-			{#snippet children()}
-				<Content value="info" class="mt-3">
-					<div
-						class="badge p-2 mb-3"
-						style:background-color={getEventTypeColor(timelineStore.selected.eventType)}
-					>
-						{timelineStore.selected.eventType}
+			<Content value="info" class="mt-3">
+				<div
+					class="badge p-2 mb-3"
+					style:background-color={getEventTypeColor(timelineStore.selected.eventType)}
+				>
+					{timelineStore.selected.eventType}
+				</div>
+				{#if timelineStore.selected.eventDescription}
+					<div class="border-bottom mb-2">
+						<div class="fw-bold">Description</div>
+						<p>{timelineStore.selected.eventDescription}</p>
 					</div>
-					{#if timelineStore.selected.eventDescription}
-						<div class="border-bottom mb-2">
-							<div class="fw-bold">Description</div>
-							<p>{timelineStore.selected.eventDescription}</p>
-						</div>
-					{/if}
-					{#if timelineStore.selected.eventLocationStart || timelineStore.selected.eventLocationEnd}
-						<div class="mb-3 d-flex gap-3">
-							{#if timelineStore.selected.eventLocationStart}
-								<div>
-									<div class="fw-bold mb-1">Location Start</div>
-									<div class="lh-sm">{timelineStore.selected.eventLocationStart}</div>
-								</div>
-							{/if}
-							{#if timelineStore.selected.eventLocationEnd}
-								<div>
-									<div class="fw-bold mb-1">Location End</div>
-									<div class="lh-sm">{timelineStore.selected.eventLocationEnd}</div>
-								</div>
-							{/if}
-						</div>
-					{/if}
-					{#if timelineStore.selected.actorGroups}
-						<div class="fw-bold mb-2">Actors</div>
-						{#if timelineStore.selected.actorGroups[0].actors.length > 0}
-							{#each timelineStore.selected.actorGroups[0].actors as actor}
-								<div class="mb-1">
-									<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
-										>Source
-										<IconArrowBarRight stroke={2} size={16} /></span
-									>
-									{actor.name}
-								</div>
-							{/each}
+				{/if}
+				{#if timelineStore.selected.eventLocationStart || timelineStore.selected.eventLocationEnd}
+					<div class="mb-3 d-flex gap-3">
+						{#if timelineStore.selected.eventLocationStart}
+							<div>
+								<div class="fw-bold mb-1">Location Start</div>
+								<div class="lh-sm">{timelineStore.selected.eventLocationStart}</div>
+							</div>
 						{/if}
-						{#if timelineStore.selected.actorGroups[1].actors.length > 0}
-							{#each timelineStore.selected.actorGroups[1].actors as actor}
-								<div class="mb-1">
-									<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
-										>Target
-										<IconArrowBarToRight stroke={2} size={16} /></span
-									>
-									{actor.name}
-								</div>
-							{/each}
+						{#if timelineStore.selected.eventLocationEnd}
+							<div>
+								<div class="fw-bold mb-1">Location End</div>
+								<div class="lh-sm">{timelineStore.selected.eventLocationEnd}</div>
+							</div>
 						{/if}
-						{#if timelineStore.selected.actorGroups[2].actors.length > 0}
-							{#each timelineStore.selected.actorGroups[2].actors as actor}
-								<div class="mb-1">
-									<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
-										>Target
-										<IconArrowBarToRight stroke={2} size={16} /></span
-									>
-									{actor.name}
-								</div>
-							{/each}
-						{/if}
-					{/if}
-				</Content>
-				<Content value="references" class="mt-3">
-					{#if timelineStore.selected.references && timelineStore.selected.references.length > 0}
-						{#each timelineStore.selected.references as reference}
-							<div
-								class="border-bottom py-2 mb-2 d-flex align-items-center gap-3 justify-content-between"
-							>
-								<div>
-									{reference.title}
-									{#if reference.url}
-										<a
-											class="text-truncate"
-											href={reference.url}
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											{reference.url}
-										</a>
-									{/if}
-								</div>
-								{#if reference.media && reference.media.length > 0}
-									<div class="flex-shrink-0">
-										<EntityListMediaPreview media={reference.media ?? []} size={50} />
-									</div>
-								{/if}
+					</div>
+				{/if}
+				{#if timelineStore.selected.actorGroups}
+					<div class="fw-bold mb-2">Actors</div>
+					{#if timelineStore.selected.actorGroups[0].actors.length > 0}
+						{#each timelineStore.selected.actorGroups[0].actors as actor (actor.id)}
+							<div class="mb-1">
+								<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
+									>Source
+									<IconArrowBarRight stroke={2} size={16} /></span
+								>
+								<a href={resolve(`/projects/${page.params.projectId}/actors/${actor.id}`)}
+									>{actor.name}</a
+								>
 							</div>
 						{/each}
-					{:else}
-						<p>No references available.</p>
 					{/if}
-				</Content>
-			{/snippet}
+					{#if timelineStore.selected.actorGroups[1].actors.length > 0}
+						{#each timelineStore.selected.actorGroups[1].actors as actor (actor.id)}
+							<div class="mb-1">
+								<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
+									>Target
+									<IconArrowBarToRight stroke={2} size={16} /></span
+								>
+								<a href={resolve(`/projects/${page.params.projectId}/actors/${actor.id}`)}
+									>{actor.name}</a
+								>
+							</div>
+						{/each}
+					{/if}
+					{#if timelineStore.selected.actorGroups[2].actors.length > 0}
+						{#each timelineStore.selected.actorGroups[2].actors as actor (actor.id)}
+							<div class="mb-1">
+								<span class="badge text-body bg-body-secondary fw-normal capitalize-first-only"
+									>Intermediary
+									<IconArrowsLeftRight stroke={2} size={16} /></span
+								>
+								<a href={resolve(`/projects/${page.params.projectId}/actors/${actor.id}`)}
+									>{actor.name}</a
+								>
+							</div>
+						{/each}
+					{/if}
+				{/if}
+			</Content>
+			<Content value="references" class="mt-3">
+				{#if timelineStore.selected.references && timelineStore.selected.references.length > 0}
+					{#each timelineStore.selected.references as reference (reference.id)}
+						<div
+							class="border-bottom py-2 mb-2 d-flex align-items-center gap-3 justify-content-between"
+						>
+							<div>
+								<a href={resolve(`/projects/${page.params.projectId}/references/${reference.id}`)}
+									>{reference.title}</a
+								>
+							</div>
+							{#if reference.media && reference.media.length > 0}
+								<div class="flex-shrink-0">
+									<EntityListMediaPreview media={reference.media ?? []} size={50} />
+								</div>
+							{/if}
+						</div>
+					{/each}
+				{:else}
+					<p>No references available.</p>
+				{/if}
+			</Content>
 		</BasePills>
 	{/snippet}
 	{#snippet footer()}
