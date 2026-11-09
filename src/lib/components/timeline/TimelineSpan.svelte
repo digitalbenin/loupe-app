@@ -8,28 +8,40 @@
 		parseEdtfDate,
 		parseIntervalWidth,
 		parseTotalWidth,
+		isInterval,
+		edtfToHumanReadable,
+		formatParsedEdtfDate,
+		safeParseEDTF,
 		EVENT_SPAN_HEIGHT,
 		OBJECT_PREVIEW_WIDTH
 	} from './timelineUtils.js';
 	import TimelineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineSpanInterval from './TimelineSpanInterval.svelte';
-	import TimeLineSpanDate from './TimeLineSpanDate.svelte';
 	import TimelineLabel from './TimelineLabel.svelte';
 	import Tooltip from '$lib/components/base/Tooltip.svelte';
-	import { he } from 'zod/locales';
 	const { event } = $props();
-
+	// $inspect(event);
 	const timelineStore = getTimelineStoreContext();
 	const timelineArrowsStore = getTimelineArrowsStoreContext(event.objectId);
 	const parsedEDTF = $derived.by(() => {
 		return parseEdtfDate(event);
 	});
 
+	const parsedDate = $derived.by(() => {
+		return safeParseEDTF(event.eventDateEdtf);
+	});
+
+	const formattedDate = $derived(parsedDate ? formatParsedEdtfDate(parsedDate) : undefined);
+
+	const isIntervalEDTF = $derived.by(() => {
+		return isInterval(parsedDate);
+	});
+
 	const intervalWidth = $derived.by(() => {
-		return parseIntervalWidth(parsedEDTF, timelineStore.scale);
+		return parseIntervalWidth(formattedDate, isIntervalEDTF, timelineStore.scale);
 	});
 	const totalWidth = $derived.by(() => {
-		return parseTotalWidth(parsedEDTF, timelineStore.scale);
+		return parseTotalWidth(formattedDate, isIntervalEDTF, timelineStore.scale);
 	});
 	let targetNode = $state();
 	let containerNode = $state();
@@ -54,39 +66,34 @@
 		}
 	});
 
-	import { watch } from 'runed';
+	$effect(() => {
+		if (timelineArrowsStore) {
+			timelineArrowsStore.updateValue(event.id, 'element', targetNode);
+		}
+	});
 
-	watch(
-		() => targetNode,
-		(node) => {
-			if (timelineArrowsStore) {
-				timelineArrowsStore.updateValue(event.id, 'element', node);
+	$effect(() => {
+		if (timelineArrowsStore) {
+			timelineArrowsStore.updateValue(event.id, 'direction', hiddenSide);
+		}
+	});
+
+	$effect(() => {
+		if (timelineArrowsStore) {
+			if (inViewport.current) {
+				timelineArrowsStore.updateValue(event.id, 'current', true);
+			} else {
+				timelineArrowsStore.updateValue(event.id, 'current', false);
 			}
 		}
-	);
-
-	watch(
-		() => hiddenSide,
-		(side) => {
-			if (timelineArrowsStore) {
-				timelineArrowsStore.updateValue(event.id, 'direction', side);
-			}
-		}
-	);
-
-	watch(
-		() => inViewport.current,
-		(current) => {
-			if (timelineArrowsStore) {
-				timelineArrowsStore.updateValue(event.id, 'current', current);
-			}
-		}
-	);
+	});
 </script>
 
 <div
 	class="my-1 position-relative"
 	class:bg-body-secondary={timelineStore.selected?.id === event.id}
+	class:bg-dark-subtle={timelineStore.selected?.id === event.id &&
+		timelineStore.selected?.objectId === event.objectId}
 	style:width="{width}px"
 	style:height="{EVENT_SPAN_HEIGHT}px"
 >
@@ -99,44 +106,48 @@
 				{...props}
 				onclick={() => (timelineStore.selected = event)}
 			>
-				{#if parsedEDTF?.values}
-					{#if parsedEDTF.type === 'Interval'}
-						{#if parsedEDTF.values[0] && parsedEDTF.values[0] !== Infinity}
+				{#if formattedDate}
+					{#if isIntervalEDTF}
+						{#if parsedDate.values[0] && parsedDate.values[0] !== Infinity}
 							<TimelineSpanDate
 								{event}
-								valueParsed={parsedEDTF.valuesParsed[0]}
-								uncertain={parsedEDTF.values[0].uncertain}
-								approximate={parsedEDTF.values[0].approximate}
-								unspecified={parsedEDTF.values[0].unspecified}
+								valueParsed={formattedDate[0]}
+								uncertain={parsedDate.values[0].uncertain.value}
+								approximate={parsedDate.values[0].approximate.value}
+								unspecified={parsedDate.values[0].unspecified.value}
 								position="start"
 							/>
 						{/if}
-						<TimelineSpanInterval {event} {intervalWidth} />
+						{#if intervalWidth}
+							<TimelineSpanInterval {event} {intervalWidth} {parsedDate} />
+						{/if}
 
-						{#if parsedEDTF.values[1] && parsedEDTF.values[1] !== Infinity}
+						{#if parsedDate.values[1] && parsedDate.values[1] !== Infinity}
 							<TimelineSpanDate
 								{event}
-								valueParsed={parsedEDTF.valuesParsed[1]}
-								uncertain={parsedEDTF.values[1].uncertain}
-								approximate={parsedEDTF.values[1].approximate}
-								unspecified={parsedEDTF.values[1].unspecified}
+								valueParsed={formattedDate[1]}
+								uncertain={parsedDate.values[1].uncertain.value}
+								approximate={parsedDate.values[1].approximate.value}
+								unspecified={parsedDate.values[1].unspecified.value}
 								position="end"
 							/>
 						{/if}
 					{:else}
 						<TimelineSpanDate
 							{event}
-							valueParsed={parsedEDTF.valuesParsed[0]}
-							uncertain={parsedEDTF.uncertain}
-							approximate={parsedEDTF.approximate}
-							unspecified={parsedEDTF.unspecified}
+							valueParsed={formattedDate[0]}
+							uncertain={parsedDate.uncertain.value}
+							approximate={parsedDate.approximate.value}
+							unspecified={parsedDate.unspecified.value}
 						/>
 					{/if}
+				{:else}
+					<span class="badge text-bg-secondary" aria-label="Date unavailable">?</span>
 				{/if}
 			</div>
 		{/snippet}
 		<div class="fw-bold text-capitalize">{event.eventType}</div>
-		<div>{eventDatePhrase}</div>
+		<div>{edtfToHumanReadable(event.eventDateEdtf)}</div>
 	</Tooltip>
 	<TimelineLabel category={event.eventType} {totalWidth} />
 </div>

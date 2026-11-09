@@ -219,13 +219,13 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 
 	// ---- CTE: paginated matching objects ----
 	const cteConds = [...objConds];
-	if (hasStructuredOrEventFilters) {
+	{
 		cteConds.push(sql`EXISTS (
 			SELECT 1 FROM ${objectEvents}
 			INNER JOIN ${events} ON ${events.id} = ${objectEvents.eventId}
 			WHERE ${objectEvents.objectId} = ${objects.id}
 				AND ${objectEvents.projectId} = ${projectId}
-				AND ${and(...allEventConds)}
+				${hasStructuredOrEventFilters ? sql`AND ${and(...allEventConds)}` : sql``}
 		)`);
 	}
 
@@ -244,22 +244,28 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 
 	// ---- Count query ----
 	const countConds = [...objConds];
-	if (hasStructuredOrEventFilters) {
+	{
 		countConds.push(sql`EXISTS (
 			SELECT 1 FROM ${objectEvents}
 			INNER JOIN ${events} ON ${events.id} = ${objectEvents.eventId}
 			WHERE ${objectEvents.objectId} = ${objects.id}
 				AND ${objectEvents.projectId} = ${projectId}
-				AND ${and(...allEventConds)}
+				${hasStructuredOrEventFilters ? sql`AND ${and(...allEventConds)}` : sql``}
 		)`);
 	}
 	const [countResult] = await db.select({ count: countDistinct(objects.id) }).from(objects).where(and(...countConds));
 	const totalCount = Number(countResult?.count ?? 0);
+	const [eventCountResult] = await db.select({ count: countDistinct(events.id) })
+		.from(objects)
+		.innerJoin(objectEvents, eq(objectEvents.objectId, objects.id))
+		.innerJoin(events, eq(events.id, objectEvents.eventId))
+		.where(and(...objConds, eq(objectEvents.projectId, projectId), eq(events.projectId, projectId), ...mainQueryEventConds));
+	const totalEventCount = Number(eventCountResult?.count ?? 0);
 
 	const { resultObjects } = await enrichObjectsWithEvents(rows, projectId);
 
 	const hasMore = (offset + pageSize) < totalCount;
-	return { items: resultObjects, totalCount, page, pageSize, hasMore };
+	return { items: resultObjects, totalCount, totalEventCount, page, pageSize, hasMore };
 }
 
 // ---------------------------------------------------------------------------
@@ -387,18 +393,21 @@ async function enrichObjectsWithEvents(rows, projectId) {
 
 	const refTitleMap = new Map();
 	const refMediaMap = new Map();
+	const refLinkMap = new Map();
 	if (referencedRefIds.size > 0) {
-		const refRows = await db.select({ id: references.id, title: references.title, media: references.media })
+		const refRows = await db.select({ id: references.id, title: references.title, media: references.media, link: references.link })
 			.from(references)
 			.where(and(eq(references.projectId, projectId), inArray(references.id, [...referencedRefIds])));
 		for (const r of refRows) {
 			refTitleMap.set(r.id, r.title);
 			refMediaMap.set(r.id, r.media);
+			refLinkMap.set(r.id, r.link);
 		}
 	}
 
 	const resultObjects = [];
 	for (const [id, obj] of objectRowMap) {
+		obj.ownerName = actorNameMap.get(obj.ownerId) || null;
 		const linkedEvents = linkedEventsByObjectId.get(id) ?? [];
 		for (const ev of linkedEvents) {
 			const actorGroups = OBJECT_EVENT_ACTOR_ROLES.map(role => {
@@ -412,9 +421,9 @@ async function enrichObjectsWithEvents(rows, projectId) {
 			ev.sourceActors = actorGroups.find(g => g.key === 'source')?.actors ?? [];
 			ev.targetActors = actorGroups.find(g => g.key === 'target')?.actors ?? [];
 			ev.intermediateActors = actorGroups.find(g => g.key === 'intermediate')?.actors ?? [];
-			ev.object = { id, title: obj.title, media: obj.media };
-			ev.objects = [{ id, title: obj.title, media: obj.media }];
-			ev.references = (ev.referenceIds ?? []).map(rid => ({ id: rid, title: refTitleMap.get(rid) ?? rid, media: refMediaMap.get(rid) ?? [] }));
+			ev.object = { id, title: obj.title, media: obj.media, ownerName: obj.ownerName };
+			ev.objects = [ev.object];
+			ev.references = (ev.referenceIds ?? []).map(rid => ({ id: rid, title: refTitleMap.get(rid) ?? rid, link: refLinkMap.get(rid) ?? '', media: refMediaMap.get(rid) ?? [] }));
 		}
 		linkedEvents.sort(compareObjectEventSortOrder);
 		resultObjects.push({ ...obj, linkedEvents });

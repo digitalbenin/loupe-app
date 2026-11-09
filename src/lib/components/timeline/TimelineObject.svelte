@@ -1,5 +1,4 @@
 <script>
-	import { getTimelineStoreContext } from './timeline.store.svelte.js';
 	import { createTimelineArrowsStoreContext } from './timelineArrows.store.svelte.js';
 	import { OBJECT_PREVIEW_WIDTH } from './timelineUtils.js';
 	import ObjectPreview from './ObjectPreview.svelte';
@@ -7,13 +6,11 @@
 	import TimelineSpanArrows from './TimelineSpanArrows.svelte';
 
 	const { item } = $props();
-	const timelineStore = getTimelineStoreContext();
-	const timelineArrowsStore = createTimelineArrowsStoreContext({
+
+	createTimelineArrowsStoreContext({
 		data: () => item.linkedEvents,
 		id: () => item.id
 	});
-
-	const width = $derived(timelineStore.range[1]);
 </script>
 
 <div class="d-flex border-bottom position-relative" style="width: fit-content;">

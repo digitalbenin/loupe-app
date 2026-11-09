@@ -7,13 +7,19 @@
 	const width = $derived(
 		timelineStore.scale(valueParsed.end) - timelineStore.scale(valueParsed.start)
 	);
-	const tooSmall = $derived(width <= 1);
+	const tooSmall = $derived(width <= 3);
 </script>
 
-<div class="wrapper h-100 overflow-visible d-flex align-items-center" style="width: {width}px;">
+<div
+	class="wrapper h-100 overflow-visible d-flex align-items-center"
+	style="width: {tooSmall ? 0 : width}px;"
+>
 	<div
-		style="--color-type:{getEventTypeColor(event.eventType)};"
-		class="span overflow-visible"
+		style="--color-type:{getEventTypeColor(event.eventType)};--translateX: {position === 'start' &&
+		tooSmall
+			? '-100%'
+			: '0%'};"
+		class="span"
 		class:approximate={approximate && !timelineStore.simpleView}
 		class:uncertain={uncertain && !timelineStore.simpleView}
 		class:unspecified={unspecified && !timelineStore.simpleView}
@@ -21,8 +27,9 @@
 		class:toosmall={tooSmall}
 		class:w-100={!tooSmall}
 		class:h-100={!tooSmall}
-		class:mask-start={position === 'start' && tooSmall}
-		class:mask-end={position === 'end' && tooSmall}
+		class:radius-start={position === 'start'}
+		class:radius-end={position === 'end'}
+		class:radius-base={!position}
 	></div>
 </div>
 
@@ -32,21 +39,28 @@
 	}
 	.span {
 		flex: 0 0 auto;
-		border-radius: 0%;
 		background-color: var(--color-type);
 		box-sizing: border-box;
 		transform: translateX(0%);
-		transition:
-			border-radius 0.2s ease,
-			width 0.2s ease,
-			transform 0.2s ease;
+	}
+
+	.radius-base {
+		border-radius: 3px;
+	}
+	.radius-end {
+		border-top-right-radius: 2px;
+		border-bottom-right-radius: 2px;
+	}
+
+	.radius-start {
+		border-top-left-radius: 2px;
+		border-bottom-left-radius: 2px;
 	}
 
 	.toosmall {
-		border-radius: 50%;
-		transform: translateX(-50%);
-		width: 10px;
-		height: 10px;
+		transform: translateX(var(--translateX));
+		width: 3px;
+		height: 100%;
 	}
 
 	.approximate {
@@ -73,11 +87,11 @@
 		border: 1px solid var(--color-type);
 	}
 
-	.mask-end {
+	/* .mask-end {
 		clip-path: inset(0 0 0 50%);
 	}
 
 	.mask-start {
 		clip-path: inset(0 50% 0 0);
-	}
+	} */
 </style>

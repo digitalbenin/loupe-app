@@ -489,6 +489,25 @@ function drawGradientShape(doc, shape) {
 	}
 }
 
+// Adds a rect path with per-corner radii ([tl, tr, br, bl]) to the current
+// path. The app's spans round only their outer corners, so a uniform
+// roundedRect would notch the edge where a marker meets its interval body.
+function addRoundedRectPath(doc, { x, y, w, h }, radius = [0, 0, 0, 0]) {
+	const [tl, tr, br, bl] = radius.map((value) => Math.max(0, Math.min(value, w / 2, h / 2)));
+	const k = 0.5523; // control-point factor for a quarter-circle cubic
+
+	doc.moveTo(x + tl, y);
+	doc.lineTo(x + w - tr, y);
+	if (tr) doc.curveTo(x + w - tr + tr * k, y, x + w, y + tr - tr * k, x + w, y + tr);
+	doc.lineTo(x + w, y + h - br);
+	if (br) doc.curveTo(x + w, y + h - br + br * k, x + w - br + br * k, y + h, x + w - br, y + h);
+	doc.lineTo(x + bl, y + h);
+	if (bl) doc.curveTo(x + bl - bl * k, y + h, x, y + h - bl + bl * k, x, y + h - bl);
+	doc.lineTo(x, y + tl);
+	if (tl) doc.curveTo(x, y + tl - tl * k, x + tl - tl * k, y, x + tl, y);
+	doc.close();
+}
+
 function drawTimelineShape(doc, shape) {
 	switch (shape.kind) {
 		case 'rect': {
@@ -498,15 +517,22 @@ function drawTimelineShape(doc, shape) {
 			// instead of a degenerate zero-width stroke.
 			const borderCovers = Boolean(shape.stroke) && shape.w <= TIMELINE.borderWidth * 2;
 			const fill = borderCovers ? shape.stroke : shape.color;
+			const radius = shape.radius ?? [0, 0, 0, 0];
 
 			doc.setFillColor(fill[0], fill[1], fill[2]);
-			doc.rect(shape.x, shape.y, shape.w, shape.h, 'F');
+			addRoundedRectPath(doc, shape, radius);
+			doc.fill();
 
 			if (shape.stroke && !borderCovers) {
 				// The stroke covers the outer ring of the box.
 				doc.setDrawColor(shape.stroke[0], shape.stroke[1], shape.stroke[2]);
 				doc.setLineWidth(1);
-				doc.rect(shape.x + 0.5, shape.y + 0.5, shape.w - 1, shape.h - 1, 'S');
+				addRoundedRectPath(
+					doc,
+					{ x: shape.x + 0.5, y: shape.y + 0.5, w: shape.w - 1, h: shape.h - 1 },
+					radius.map((value) => value - 0.5)
+				);
+				doc.stroke();
 			}
 			return;
 		}

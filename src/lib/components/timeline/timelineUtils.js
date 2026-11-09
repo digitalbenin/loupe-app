@@ -1,19 +1,74 @@
 import edtf, { parse } from 'edtf';
+import { parse as edtfTsParse, formatHuman } from '@edtf-ts/core';
 import { extent } from 'd3-array';
 import { scaleTime } from 'd3-scale';
 import { getDateFromDateTime, mapEDTF } from '$lib/utils/timeline.js';
 
-export const OBJECT_PREVIEW_WIDTH = 200;
+export const OBJECT_PREVIEW_WIDTH = 275;
 export const EVENT_SPAN_HEIGHT = 20;
 export const INTERVAL_OPEN_UNKNOWN = 100;
 export const MARGIN = 24;
+
+// The EDTF parser rejects an interval with identical endpoints. It denotes
+// the same span as the endpoint itself, including its precision/qualifiers.
+export const normalizeTimelineEdtf = (value) => {
+	if (typeof value !== 'string') return value;
+	const parts = value.split('/');
+	return parts.length === 2 && parts[0] && parts[0] === parts[1] ? parts[0] : value;
+};
+
+export const isInterval = (edtfDate) =>
+	typeof edtfDate === 'object' && edtfDate !== null && ('lower' in edtfDate || 'upper' in edtfDate);
+
+export const formatParsedEdtfDate = (edtfDate) => {
+	if (isInterval(edtfDate)) {
+		return [
+			{
+				start:
+					edtfDate.lower === Infinity
+						? Infinity
+						: edtfDate.lower?.min || edtfDate.lower?.min === 0
+							? edtfDate.lower.min
+							: null,
+				end:
+					edtfDate.lower === Infinity
+						? Infinity
+						: edtfDate.lower?.max || edtfDate.lower?.max === 0
+							? edtfDate.lower.max
+							: null
+			},
+			{
+				start:
+					edtfDate.upper === Infinity
+						? Infinity
+						: edtfDate.upper?.min || edtfDate.upper?.min === 0
+							? edtfDate.upper.min
+							: null,
+				end:
+					edtfDate.upper === Infinity
+						? Infinity
+						: edtfDate.upper?.max || edtfDate.upper?.max === 0
+							? edtfDate.upper.max
+							: null
+			}
+		];
+	}
+
+	return [
+		{
+			start: edtfDate.min,
+			end: edtfDate.max
+		}
+	];
+};
 
 export const parseEdtfDate = (event) => {
 	if (!event?.eventDateEdtf) return null;
 	let parsed, partsedEdtf;
 	try {
-		parsed = parse(event.eventDateEdtf);
-		partsedEdtf = edtf(event.eventDateEdtf);
+		const value = normalizeTimelineEdtf(event.eventDateEdtf);
+		parsed = parse(value);
+		partsedEdtf = edtf(value);
 	} catch {
 		return null;
 	}
@@ -67,7 +122,7 @@ export const parseEdtfDate = (event) => {
 // `openTailWidth` is the pixel length drawn for an open/unknown interval end.
 // It defaults to the app's 100px but is injectable so narrower render targets
 // (the PDF report) can keep the tail in proportion with their own lane.
-export const parseIntervalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
+export const parseIntervalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
 	if (!parsedEDTF) return false;
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
@@ -115,7 +170,55 @@ export const parseIntervalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_
 	}
 };
 
-export const parseTotalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
+export const parseIntervalWidth = (formattedEDTF, isInterval, xScale) => {
+	if (!formattedEDTF?.[0] || (isInterval && !formattedEDTF[1])) return false;
+	if (isInterval) {
+		const start = formattedEDTF[0];
+		const end = formattedEDTF[1];
+		if (start.end && end.start) {
+			return {
+				width: xScale(end.start) - xScale(start.end),
+				type: 'defined',
+				position: 'between',
+				start: xScale(start.end)
+			};
+		} else if (start.start === Infinity && start.end === Infinity) {
+			return {
+				width: INTERVAL_OPEN_UNKNOWN,
+				type: 'open',
+				position: 'start',
+				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN
+			};
+		} else if (end.start === Infinity && end.end === Infinity) {
+			return {
+				width: INTERVAL_OPEN_UNKNOWN,
+				type: 'open',
+				position: 'end',
+				start: xScale(start.end)
+			};
+		} else if (!start.start && !start.end) {
+			return {
+				width: INTERVAL_OPEN_UNKNOWN,
+				type: 'unknown',
+				position: 'start',
+				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN
+			};
+		} else if (!end.start && !end.end) {
+			return {
+				width: INTERVAL_OPEN_UNKNOWN,
+				type: 'unknown',
+				position: 'end',
+				start: xScale(start.end)
+			};
+		} else {
+			return false;
+		}
+	} else {
+		return false;
+	}
+};
+
+export const parseTotalWidthLegacy = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPEN_UNKNOWN) => {
 	if (!parsedEDTF) return { start: 0, width: 0 };
 	if (parsedEDTF.type === 'Interval') {
 		const start = parsedEDTF.valuesParsed[0];
@@ -143,6 +246,41 @@ export const parseTotalWidth = (parsedEDTF, xScale, openTailWidth = INTERVAL_OPE
 		};
 	}
 };
+export const parseTotalWidth = (formattedEDTF, isInterval, xScale) => {
+	if (!formattedEDTF?.[0] || (isInterval && !formattedEDTF[1])) {
+		return { start: 0, end: 0, width: 0 };
+	}
+	if (isInterval) {
+		const start = formattedEDTF[0];
+		const end = formattedEDTF[1];
+
+		if (start.start === Infinity || start.start === null) {
+			return {
+				start: xScale(end.start) - INTERVAL_OPEN_UNKNOWN,
+				end: xScale(end.end),
+				width: INTERVAL_OPEN_UNKNOWN + (xScale(end.end) - xScale(end.start))
+			};
+		} else if (end.start === Infinity || end.start === null) {
+			return {
+				start: xScale(start.start),
+				end: xScale(start.end) + INTERVAL_OPEN_UNKNOWN,
+				width: INTERVAL_OPEN_UNKNOWN + (xScale(start.end) - xScale(start.start))
+			};
+		} else {
+			return {
+				start: xScale(start.start),
+				end: xScale(end.end),
+				width: xScale(end.end) - xScale(start.start)
+			};
+		}
+	} else {
+		return {
+			start: xScale(formattedEDTF[0].start),
+			end: xScale(formattedEDTF[0].end),
+			width: xScale(formattedEDTF[0].end) - xScale(formattedEDTF[0].start)
+		};
+	}
+};
 
 // Earliest and latest resolvable instant across a flat list of linked events.
 // Unparseable/absent EDTF values are ignored. `beginOfTheBegin`/`endOfTheEnd`
@@ -156,7 +294,7 @@ export const extractEventDateBounds = (linkedEvents) => {
 
 		let mapped;
 		try {
-			mapped = mapEDTF(edtf(event.eventDateEdtf));
+			mapped = mapEDTF(edtf(normalizeTimelineEdtf(event.eventDateEdtf)));
 		} catch {
 			continue;
 		}
@@ -213,3 +351,27 @@ export const computeTimelineScale = ({
 
 	return { domain, hasValidDomain, maxRange, range, finalDomain, finalRange, scale };
 };
+
+
+export function edtfToHumanReadable(edtfDate) {
+	const parsed = safeParseEDTF(edtfDate); // Ensure the date is valid before formatting
+	if (parsed) {
+		const parsedResult = edtfTsParse(parsed.edtf);
+		if (parsedResult.success) {
+			return formatHuman(parsedResult.value);
+		} else {
+			return edtfDate; // fallback to the original string if parsing fails
+		}
+	}
+	return edtfDate; // fallback to the original string if parsing fails
+}
+
+export function safeParseEDTF(dateString) {
+	try {
+		const parsedDate = edtf(normalizeTimelineEdtf(dateString));
+		return parsedDate;
+	} catch {
+		console.warn(`Parsing error for: ${dateString}`);
+		return undefined;
+	}
+}

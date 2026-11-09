@@ -22,7 +22,12 @@
 	let editForm = $state(null);
 
 	const sections = [
-		{ key: 'object-info', label: 'Object info', iconComponent: IconInfoCircle, entityLabel: 'object' },
+		{
+			key: 'object-info',
+			label: 'Object info',
+			iconComponent: IconInfoCircle,
+			entityLabel: 'object'
+		},
 		{
 			key: 'provenance-events',
 			label: 'Provenance events',

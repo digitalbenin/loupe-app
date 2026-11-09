@@ -116,13 +116,13 @@ const EVENT_TYPE_CATEGORY_BY_VALUE = {
 };
 
 export const EVENT_TYPE_CATEGORY_COLORS = {
-	'Change of Ownership': PASTEL_RED,
-	'Custody and Use': PASTEL_GREEN,
-	'Exhibition and Cultural Context': PASTEL_LAVENDER,
-	'Loss, Theft, and Dispossession': PASTEL_ORANGE,
-	'Production and Local Context': PASTEL_YELLOW,
-	'Restitution and Status Changes': PASTEL_BLUE,
-	unknown: PASTEL_GREY
+	'Change of Ownership': '#85ad96',
+	'Custody and Use': '#6a5e73',
+	'Exhibition and Cultural Context': '#dcbfa3',
+	'Loss, Theft, and Dispossession': '#af2f2e',
+	'Production and Local Context': '#a88a8d',
+	'Restitution and Status Changes': '#85ad96',
+	unknown: '#80807d'
 };
 
 export const EVENT_TYPE_CATEGORY_ICONS = {
