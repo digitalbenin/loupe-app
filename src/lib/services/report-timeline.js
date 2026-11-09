@@ -64,14 +64,16 @@ export const BAR_CENTER_Y = BAR_LANE_TOP + TIMELINE.barHeight / 2;
 export const OPEN_TAIL_RATIO = 0.1;
 export const OPEN_TAIL_WIDTH = Math.round(TIMELINE.barAreaWidth * OPEN_TAIL_RATIO);
 
-// A date span narrower than this cannot be drawn as a bar, so it collapses to a
-// round dot (TimeLineSpanDate's `.toosmall`). The app uses 1px because browser
-// painting makes sub-pixel boxes unreliable; vector output has no such limit,
-// so the report keeps drawing thin bars down to half a point. Without this the
-// report turned every single-year date into a 10px dot — visually very
-// different from the app, which shows those as thin bars.
-const MIN_BAR_WIDTH = 0.5;
-const POINT_DOT_RADIUS = 5;
+// TimeLineSpanDate collapses a span up to 3px wide to `.toosmall`: a fixed
+// 3px-wide, full-height bar. TimelineSpanInterval hides its body below the same
+// 3px width. The report mirrors both thresholds so the glyphs match the app.
+const MIN_BAR_WIDTH = 3;
+const POINT_BAR_WIDTH = 3;
+
+// .radius-base / .radius-start / .radius-end on TimeLineSpanDate's span. Only
+// the outer corners are rounded, so a marker meets its interval body squarely.
+const BASE_RADIUS = 3;
+const ENDPOINT_RADIUS = 2;
 
 export const TIMELINE_COLORS = {
 	rowBorder: [213, 214, 208], // #D5D6D0 — .event-row borders
@@ -101,6 +103,12 @@ function usesSimpleViewStyling(value, simpleView) {
 	return Boolean(value?.approximate || value?.uncertain || value?.unspecified);
 }
 
+// TimelineSpanInterval dims the whole body to 50% (`--color-type-opacity`)
+// when both endpoints carry a qualifier.
+function isQualified(value) {
+	return Boolean(value?.approximate || value?.uncertain || value?.unspecified);
+}
+
 // clip-path dart used by open intervals, in absolute bar-area coordinates.
 function openDartPoints(x, y, w, h, position) {
 	if (position === 'start') {
@@ -123,8 +131,8 @@ function openDartPoints(x, y, w, h, position) {
 }
 
 // Endpoint marker (TimeLineSpanDate). Returns how far the flex row advances,
-// which is the marker's own width — a dot overflows its box rather than
-// widening it.
+// which is the marker's own width — a `.toosmall` bar overflows its zero-width
+// box rather than widening it.
 function pushMarker(shapes, { valueParsed, position, x, scale, color, simpleViewStyle }) {
 	// Open/unknown bounds have no coordinate and are never rendered as markers.
 	if (!valueParsed?.start || !valueParsed?.end) return 0;
@@ -135,38 +143,30 @@ function pushMarker(shapes, { valueParsed, position, x, scale, color, simpleView
 	const fill = simpleViewStyle ? blendOnWhite(color, 0.5) : color;
 	const stroke = simpleViewStyle ? color : null;
 
-	if (tooSmall) {
-		// Half a dot at an interval end, so it does not overlap the interval.
-		const clip =
-			position === 'start'
-				? {
-					kind: 'rect',
-					x: x - POINT_DOT_RADIUS,
-					y: BAR_LANE_TOP,
-					w: POINT_DOT_RADIUS,
-					h: TIMELINE.barHeight
-				}
-				: position === 'end'
-					? {
-						kind: 'rect',
-						x,
-						y: BAR_LANE_TOP,
-						w: POINT_DOT_RADIUS,
-						h: TIMELINE.barHeight
-					}
-					: null;
+	// radius-start / radius-end round only the corners facing away from the
+	// interval body; a standalone date uses radius-base on all four.
+	const radius =
+		position === 'start'
+			? [ENDPOINT_RADIUS, 0, 0, ENDPOINT_RADIUS]
+			: position === 'end'
+				? [0, ENDPOINT_RADIUS, ENDPOINT_RADIUS, 0]
+				: [BASE_RADIUS, BASE_RADIUS, BASE_RADIUS, BASE_RADIUS];
 
+	if (tooSmall) {
+		// `.toosmall` — a fixed 3px bar. A start marker is shifted left so it
+		// ends at the interval instead of overlapping it, and the zero-width
+		// wrapper consumes nothing in the row.
 		shapes.push({
-			kind: 'circle',
-			cx: x,
-			cy: BAR_CENTER_Y,
-			// A 1px border is drawn inside the 10px box.
-			r: stroke ? POINT_DOT_RADIUS - 0.5 : POINT_DOT_RADIUS,
+			kind: 'rect',
+			x: position === 'start' ? x - POINT_BAR_WIDTH : x,
+			y: BAR_LANE_TOP,
+			w: POINT_BAR_WIDTH,
+			h: TIMELINE.barHeight,
 			color: fill,
 			stroke,
-			clip
+			radius
 		});
-		return Number.isFinite(width) ? width : 0;
+		return 0;
 	}
 
 	shapes.push({
@@ -176,19 +176,23 @@ function pushMarker(shapes, { valueParsed, position, x, scale, color, simpleView
 		w: width,
 		h: TIMELINE.barHeight,
 		color: fill,
-		stroke
+		stroke,
+		radius
 	});
 	return width;
 }
 
 // Interval body (TimelineSpanInterval): solid when both ends are known, a dart
-// for open ends, a fade for unknown ends. Returns the width it consumed.
-function pushInterval(shapes, { intervalWidth, x, color }) {
+// for open ends, a fade for unknown ends. A defined body is tinted to 50% when
+// both ends are qualified. Returns the width it consumed.
+function pushInterval(shapes, { intervalWidth, x, color, dimmed }) {
 	if (!intervalWidth) return 0;
 
 	const width = intervalWidth.width;
 	if (!Number.isFinite(width)) return 0;
-	if (width < 1) return Math.max(0, width); // wrapper present, body hidden
+	// The wrapper keeps its width, but `{#if intervalWidth.width >= 3}` hides
+	// the body and its separators below 3px.
+	if (width < MIN_BAR_WIDTH) return Math.max(0, width);
 
 	const { type, position } = intervalWidth;
 	const y = BAR_LANE_TOP;
@@ -208,7 +212,16 @@ function pushInterval(shapes, { intervalWidth, x, color }) {
 			position === 'start' ? [TIMELINE_COLORS.white, color] : [color, TIMELINE_COLORS.white];
 		shapes.push({ kind: 'gradient', x, y, w: width, h: height, from, to });
 	} else {
-		shapes.push({ kind: 'rect', x, y, w: width, h: height, color });
+		// `.defined` paints at --color-type-opacity, i.e. 0.5 when both ends
+		// are qualified. Open/unknown tails above always stay opaque.
+		shapes.push({
+			kind: 'rect',
+			x,
+			y,
+			w: width,
+			h: height,
+			color: dimmed ? blendOnWhite(color, 0.5) : color
+		});
 	}
 
 	// `border-start border-end border-white` — 1px separators painted over the
@@ -246,6 +259,7 @@ function buildBarShapes({ event, parsedEDTF, intervalWidth, totalWidth, scale, s
 	if (parsedEDTF.type === 'Interval') {
 		const [startValue, endValue] = parsedEDTF.values;
 		const [startParsed, endParsed] = parsedEDTF.valuesParsed;
+		const dimmed = isQualified(startValue) && isQualified(endValue);
 
 		if (startValue && startValue !== Infinity) {
 			x += pushMarker(shapes, {
@@ -258,7 +272,7 @@ function buildBarShapes({ event, parsedEDTF, intervalWidth, totalWidth, scale, s
 			});
 		}
 
-		x += pushInterval(shapes, { intervalWidth, x, color });
+		x += pushInterval(shapes, { intervalWidth, x, color, dimmed });
 
 		if (endValue && endValue !== Infinity) {
 			pushMarker(shapes, {
