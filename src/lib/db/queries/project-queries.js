@@ -393,13 +393,15 @@ async function enrichObjectsWithEvents(rows, projectId) {
 
 	const refTitleMap = new Map();
 	const refMediaMap = new Map();
+	const refLinkMap = new Map();
 	if (referencedRefIds.size > 0) {
-		const refRows = await db.select({ id: references.id, title: references.title, media: references.media })
+		const refRows = await db.select({ id: references.id, title: references.title, media: references.media, link: references.link })
 			.from(references)
 			.where(and(eq(references.projectId, projectId), inArray(references.id, [...referencedRefIds])));
 		for (const r of refRows) {
 			refTitleMap.set(r.id, r.title);
 			refMediaMap.set(r.id, r.media);
+			refLinkMap.set(r.id, r.link);
 		}
 	}
 
@@ -421,7 +423,7 @@ async function enrichObjectsWithEvents(rows, projectId) {
 			ev.intermediateActors = actorGroups.find(g => g.key === 'intermediate')?.actors ?? [];
 			ev.object = { id, title: obj.title, media: obj.media, ownerName: obj.ownerName };
 			ev.objects = [ev.object];
-			ev.references = (ev.referenceIds ?? []).map(rid => ({ id: rid, title: refTitleMap.get(rid) ?? rid, media: refMediaMap.get(rid) ?? [] }));
+			ev.references = (ev.referenceIds ?? []).map(rid => ({ id: rid, title: refTitleMap.get(rid) ?? rid, link: refLinkMap.get(rid) ?? '', media: refMediaMap.get(rid) ?? [] }));
 		}
 		linkedEvents.sort(compareObjectEventSortOrder);
 		resultObjects.push({ ...obj, linkedEvents });

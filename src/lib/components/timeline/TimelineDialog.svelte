@@ -10,7 +10,8 @@
 		IconArrowRight,
 		IconArrowBarToRight,
 		IconArrowBarRight,
-		IconArrowsLeftRight
+		IconArrowsLeftRight,
+		IconExternalLink
 	} from '@tabler/icons-svelte';
 	import { edtfToHumanReadable } from './timelineUtils.js';
 	import { buildProvenanceSentenceParts } from '$lib/utils/event-sentences-new.js';
@@ -175,10 +176,22 @@
 						<div
 							class="border-bottom py-2 mb-2 d-flex align-items-center gap-3 justify-content-between"
 						>
-							<div>
+							<div class="d-flex align-items-center gap-1 min-w-0">
 								<a href={resolve(`/projects/${page.params.projectId}/references/${reference.id}`)}
 									>{reference.title}</a
 								>
+								{#if reference.link}
+									<a
+										href={reference.link}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="d-inline-flex align-items-center flex-shrink-0 text-reset"
+										aria-label="Open external link for {reference.title}"
+										title="Open external link"
+									>
+										<IconExternalLink size={16} />
+									</a>
+								{/if}
 							</div>
 							{#if reference.media && reference.media.length > 0}
 								<div class="flex-shrink-0">
