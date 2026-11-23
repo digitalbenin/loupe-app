@@ -32,7 +32,7 @@ import {
 	normalizeMediaEntries,
 	readAssetIfExists
 } from '$lib/services/assets.js';
-import { sanitizeFileNameSegment } from '$lib/services/project-backup.js';
+import { sanitizeFileNameSegment } from '$lib/utils/file-name.js';
 
 export const REPORT_BRANDING = 'Report produced using Loupe: www.loupe.com';
 
@@ -228,7 +228,7 @@ function getImageDimensions(dataUrl) {
 	});
 }
 
-async function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, imageDataUrl) {
+function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, image) {
 	let y = MARGIN_TOP;
 	y = drawSectionHeader(doc, fontsLoaded, MARGIN_X, y, 'OBJECT INFO');
 	y += 16;
@@ -237,32 +237,23 @@ async function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, imageData
 	const imageX = MARGIN_X + tableWidth + 12;
 	const rows = buildInfoRows(record, ownerName);
 
-	if (imageDataUrl) {
-		// Derive the format from the actual data URL MIME type — jsPDF only
-		// supports PNG/JPEG (WebP in some builds), so anything else must have
-		// been normalized to JPEG by resolveFirstImageDataUrl.
-		const mime = String(imageDataUrl).split(';')[0].split(':')[1] ?? '';
-		const format = mime === 'image/png' ? 'PNG' : 'JPEG';
+	let hasImage = false;
+	if (image) {
+		const { data, format, alias, width = 170, height = 170 } = image;
+		const scale = 170 / Math.max(width, height);
+		const drawW = width * scale;
+		const drawH = height * scale;
+		const offsetX = imageX + (170 - drawW) / 2;
+		const offsetY = y + (170 - drawH) / 2;
+
 		try {
-			// Fit the image into the 170×170 box preserving aspect ratio
-			// (contain), centered in the box.
-			let drawW = 170;
-			let drawH = 170;
-			const dims = await getImageDimensions(imageDataUrl);
-			if (dims?.width && dims?.height) {
-				const scale = Math.min(170 / dims.width, 170 / dims.height);
-				drawW = dims.width * scale;
-				drawH = dims.height * scale;
-			}
-			const offsetX = imageX + (170 - drawW) / 2;
-			const offsetY = y + (170 - drawH) / 2;
-			doc.addImage(imageDataUrl, format, offsetX, offsetY, drawW, drawH, undefined, 'FAST');
+			doc.addImage(data, format, offsetX, offsetY, drawW, drawH, alias, 'FAST');
+			hasImage = true;
 		} catch {
-			// Unreadable image — fall through to placeholder box.
+			// Unreadable image.
 		}
-	} else {
-		// No embeddable image (remote/CORS-blocked, or none) — draw the empty
-		// 170×170 placeholder box from the Figma design.
+	}
+	if (!hasImage) {
 		doc.setDrawColor(GRAY_500[0], GRAY_500[1], GRAY_500[2]);
 		doc.setLineWidth(1);
 		doc.setFillColor(245, 245, 243); // $gray-200
@@ -784,13 +775,13 @@ async function normalizeImageBlobForPdf(blob) {
 	}
 }
 
-async function resolveImageEntryDataUrl(entry) {
+async function readReportImageBlob(entry, fetchOptions) {
 	const url = getMediaUrl(entry);
 	if (!url) return null;
 
 	let blob;
 	if (isRemoteMedia(entry)) {
-		const response = await fetch(url, { mode: 'cors' });
+		const response = await fetch(url, { mode: 'cors', ...fetchOptions });
 		if (!response.ok) return null;
 		blob = await response.blob();
 	} else {
@@ -802,7 +793,7 @@ async function resolveImageEntryDataUrl(entry) {
 			const sourceUrl = getMediaSourceUrl(entry);
 			if (!sourceUrl) return null;
 
-			const response = await fetch(sourceUrl, { mode: 'cors' });
+			const response = await fetch(sourceUrl, { mode: 'cors', ...fetchOptions });
 			if (!response.ok) return null;
 			blob = await response.blob();
 		} else {
@@ -810,22 +801,22 @@ async function resolveImageEntryDataUrl(entry) {
 		}
 	}
 
-	return await blobToDataUrl(await normalizeImageBlobForPdf(blob));
+	return blob;
 }
 
 // A media list can hold several candidates for the same picture — the sample
 // seed stores a local copy first and the original remote URL after it. Try each
 // in order so a missing local file, or a host that refuses CORS, still resolves
 // to something embeddable instead of dropping the image entirely.
-async function resolveFirstImageDataUrl(record) {
+async function resolveFirstReportImage(record, prepareImage, fetchOptions) {
 	const entries = normalizeMediaEntries(record?.media ?? []);
 
 	for (const entry of entries) {
 		if (!isImageMediaEntry(entry)) continue;
 
 		try {
-			const dataUrl = await resolveImageEntryDataUrl(entry);
-			if (dataUrl) return dataUrl;
+			const blob = await readReportImageBlob(entry, fetchOptions?.());
+			if (blob) return await prepareImage(blob);
 		} catch {
 			// Unusable candidate — fall through to the next one.
 		}
@@ -834,13 +825,48 @@ async function resolveFirstImageDataUrl(record) {
 	return null;
 }
 
-export async function renderObjectReportPdf({ record, ownerName, imageDataUrl, linkedEvents }) {
+export function resolveCombinedReportImage(record) {
+	return resolveFirstReportImage(
+		record,
+		async (blob) => {
+			const bitmap = await createImageBitmap(blob);
+			try {
+				// A 170 pt image box needs about 720 pixels at 300 dpi.
+				const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
+				const width = Math.max(1, Math.round(bitmap.width * scale));
+				const height = Math.max(1, Math.round(bitmap.height * scale));
+				const canvas = new OffscreenCanvas(width, height);
+				const context = canvas.getContext('2d', { alpha: false });
+				context.fillStyle = '#ffffff';
+				context.fillRect(0, 0, width, height);
+				context.drawImage(bitmap, 0, 0, width, height);
+
+				const jpeg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+				return {
+					data: new Uint8Array(await jpeg.arrayBuffer()),
+					format: 'JPEG',
+					alias: record.id,
+					width: bitmap.width,
+					height: bitmap.height
+				};
+			} finally {
+				bitmap.close();
+			}
+		},
+		() => ({ signal: AbortSignal.timeout?.(8000) })
+	);
+}
+
+export async function createObjectReportDocument() {
 	const { jsPDF } = await import('jspdf');
 	const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
 	const fontsLoaded = await loadFonts(doc);
+	return { doc, fontsLoaded };
+}
 
+export function drawObjectReport({ doc, fontsLoaded }, { record, ownerName, image, linkedEvents }) {
 	// Page 1 — object metadata (mandatory break after).
-	await drawObjectInfoPage(doc, fontsLoaded, record, ownerName, imageDataUrl);
+	drawObjectInfoPage(doc, fontsLoaded, record, ownerName, image);
 
 	if (linkedEvents.length > 0) {
 		// Page 2 — timeline chart + as many event cards as fit.
@@ -888,13 +914,30 @@ export async function renderObjectReportPdf({ record, ownerName, imageDataUrl, l
 			y += layout.height + 16;
 		}
 	}
+}
 
-	return doc;
+export async function renderObjectReportPdf({ record, ownerName, imageDataUrl, linkedEvents }) {
+	const report = await createObjectReportDocument();
+	let image;
+
+	if (imageDataUrl) {
+		const dimensions = await getImageDimensions(imageDataUrl);
+		image = {
+			data: imageDataUrl,
+			format: imageDataUrl.startsWith('data:image/png;') ? 'PNG' : 'JPEG',
+			...dimensions
+		};
+	}
+
+	drawObjectReport(report, { record, ownerName, image, linkedEvents });
+	return report.doc;
 }
 
 export async function downloadObjectReport({ record, linkedEvents, selectOptions }) {
 	const ownerName = resolveOwnerName(record, selectOptions);
-	const imageDataUrl = await resolveFirstImageDataUrl(record);
+	const imageDataUrl = await resolveFirstReportImage(record, async (blob) =>
+		blobToDataUrl(await normalizeImageBlobForPdf(blob))
+	);
 	const doc = await renderObjectReportPdf({
 		record,
 		ownerName,

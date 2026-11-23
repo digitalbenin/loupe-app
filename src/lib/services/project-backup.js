@@ -12,17 +12,10 @@ import {
 	importProjectBackup as apiImportProjectBackup
 } from '$lib/api/backup.js';
 import { now } from '$lib/utils/payload.js';
+import { sanitizeFileNameSegment } from '$lib/utils/file-name.js';
 import { isRecord } from './assets.js';
 
-export function sanitizeFileNameSegment(value) {
-	const normalized = String(value ?? '')
-		.trim()
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '');
-
-	return normalized || 'project';
-}
+export { sanitizeFileNameSegment };
 
 function buildBackupFileName(projectTitle) {
 	const dateStamp = now().slice(0, 10);

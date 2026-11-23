@@ -12,7 +12,8 @@
 		onClearSearch = () => {},
 		onCreate = () => {},
 		importLabel = '',
-		onImport = null
+		onImport = null,
+		actions
 	} = $props();
 
 	const countLabel = $derived(
@@ -31,7 +32,8 @@
 			borderClass="border-white"
 			onInput={onSearchInput}
 		/>
-		<div class="d-flex gap-2 justify-content-md-end">
+		<div class="d-flex flex-wrap gap-2 justify-content-md-end">
+			{@render actions?.()}
 			{#if onImport}
 				<BaseButton
 					class="btn btn-sm btn-primary"

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 
 	import BasePagination from '$lib/components/base/BasePagination.svelte';
+	import CombinedObjectReportDialog from '$lib/components/objects/CombinedObjectReportDialog.svelte';
 	import { getFieldOptionLabel } from '$lib/config/entities.js';
 	import { formatEdtfValueForDisplay } from '$lib/utils/edtf.js';
 	import DeleteEntitiesDialog from '$lib/components/shared/DeleteEntitiesDialog.svelte';
@@ -249,7 +250,15 @@
 	importLabel="Import data"
 	onImport={() =>
 		goto(resolve(`/projects/${data.projectId}/actions/entities?entity=${data.entity}`))}
-/>
+>
+	{#snippet actions()}
+		{#if data.entity === 'objects'}
+			{#key data.projectId}
+				<CombinedObjectReportDialog projectId={data.projectId} projectTitle={data.project.title} />
+			{/key}
+		{/if}
+	{/snippet}
+</EntityListHeader>
 
 {#if data.listError}
 	<div class="alert alert-danger mx-4">{data.listError}</div>

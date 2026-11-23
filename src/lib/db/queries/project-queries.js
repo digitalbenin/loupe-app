@@ -787,6 +787,13 @@ export async function getRelatedRecords(entity, id, projectId) {
 		return entity === 'object-events' ? null : [];
 	}
 
+	const enriched = await enrichLinkedRows(db, projectId, relationRows);
+	if (entity === 'objects') return enriched.sort(compareObjectEventSortOrder);
+	if (entity === 'object-events') return enriched[0] ?? null;
+	return enriched;
+}
+
+async function enrichLinkedRows(db, projectId, relationRows) {
 	// Collect only the IDs actually referenced by these relation rows.
 	const objectIds = new Set();
 	const eventIds = new Set();
@@ -838,11 +845,60 @@ export async function getRelatedRecords(entity, id, projectId) {
 		referenceRows: buildRowMap(referenceRows)
 	};
 
-	const enriched = relationRows.map((row) => enrichRelationRow(row, maps));
+	return relationRows.map((row) => enrichRelationRow(row, maps));
+}
 
-	if (entity === 'objects') return enriched.sort(compareObjectEventSortOrder);
-	if (entity === 'object-events') return enriched[0] ?? null;
-	return enriched;
+export async function listProjectObjectReportIds(projectId) {
+	const db = await getDb();
+	const rows = await db
+		.select({ id: objects.id })
+		.from(objects)
+		.where(eq(objects.projectId, projectId))
+		.orderBy(asc(objects.title), asc(objects.id));
+	return rows.map(({ id }) => id);
+}
+
+export async function getProjectObjectReportBatch(projectId, ids) {
+	const db = await getDb();
+	const [records, relationRows] = await Promise.all([
+		db
+			.select({
+				record: {
+					id: objects.id,
+					title: objects.title,
+					inventoryNumber: objects.inventoryNumber,
+					link: objects.link,
+					metadata: objects.metadata,
+					media: objects.media
+				},
+				owner: { id: actors.id, name: actors.name }
+			})
+			.from(objects)
+			.leftJoin(actors, and(eq(actors.id, objects.ownerId), eq(actors.projectId, projectId)))
+			.where(and(eq(objects.projectId, projectId), inArray(objects.id, ids))),
+		db
+			.select()
+			.from(objectEvents)
+			.where(and(eq(objectEvents.projectId, projectId), inArray(objectEvents.objectId, ids)))
+	]);
+
+	const linkedEventsById = new Map();
+	for (const event of await enrichLinkedRows(db, projectId, relationRows)) {
+		const linkedEvents = linkedEventsById.get(event.objectId) ?? [];
+		linkedEvents.push(event);
+		linkedEventsById.set(event.objectId, linkedEvents);
+	}
+	const recordsById = new Map(records.map((row) => [row.record.id, row]));
+
+	return ids.map((id) => {
+		const row = recordsById.get(id);
+		if (!row) throw new Error('An object was removed during export. Try generating the PDF again.');
+		return {
+			record: row.record,
+			ownerName: row.owner?.name || row.owner?.id || '',
+			linkedEvents: (linkedEventsById.get(id) ?? []).sort(compareObjectEventSortOrder)
+		};
+	});
 }
 
 export async function searchProjectAssets(projectId) {
