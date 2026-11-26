@@ -1,7 +1,7 @@
 // Object PDF report generation — VECTOR layout engine.
 //
 // Everything is drawn as REAL text/vector primitives in jsPDF with an embedded
-// Inter TTF: metadata rows, section headers, event cards, footers, lines and
+// Inter TTF: metadata rows, section headers, event cards, lines and
 // rectangles. The provenance timeline is vector too — its text is selectable
 // and the bars stay crisp at any zoom. The geometry for it lives in
 // report-timeline.js and shares the app timeline's date → x scale (see
@@ -34,15 +34,12 @@ import {
 } from '$lib/services/assets.js';
 import { sanitizeFileNameSegment } from '$lib/utils/file-name.js';
 
-export const REPORT_BRANDING = 'Report produced using Loupe: www.loupe.com';
-
 // --- Page geometry (A4 in pt; 1 design px == 1 pt) --------------------------
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN_X = 30;
 const MARGIN_TOP = 27;
 const CONTENT_WIDTH = 535;
-const FOOTER_Y = PAGE_HEIGHT - 25;
 const BOTTOM_LIMIT = PAGE_HEIGHT - 45;
 
 // --- Design tokens (from src/app.scss primitives) ---------------------------
@@ -135,14 +132,6 @@ function drawSectionHeader(doc, fontsLoaded, x, y, label) {
 	doc.text(label, x, y + 10, { baseline: 'top', lineHeightFactor: LINE_HEIGHT_1_2 });
 	setCharSpace(doc, 0);
 	return y + 10 + 12;
-}
-
-function drawFooter(doc, fontsLoaded) {
-	setTextStyle(doc, fontsLoaded, { size: 8, color: BLACK });
-	doc.text(`${REPORT_BRANDING} · ${new Date().toISOString().slice(0, 10)}`, MARGIN_X, FOOTER_Y, {
-		baseline: 'top',
-		lineHeightFactor: LINE_HEIGHT_1_2
-	});
 }
 
 // Metadata table: rows with a #D5D6D0 top rule, 126px label column, wrapped
@@ -261,7 +250,6 @@ function drawObjectInfoPage(doc, fontsLoaded, record, ownerName, image) {
 	}
 
 	drawMetadataRows(doc, fontsLoaded, MARGIN_X, y, rows, { width: tableWidth });
-	drawFooter(doc, fontsLoaded);
 }
 
 // --- Event cards (vector) ----------------------------------------------------
@@ -874,13 +862,11 @@ export function drawObjectReport({ doc, fontsLoaded }, { record, ownerName, imag
 		let y = MARGIN_TOP;
 		y = drawSectionHeader(doc, fontsLoaded, MARGIN_X, y, 'PROVENANCE TIMELINE');
 		y += 14;
-		drawFooter(doc, fontsLoaded);
 
 		// The timeline paginates row by row; continuation pages repeat the
 		// section header and axis via `breakPage`.
 		y = drawTimeline(doc, fontsLoaded, linkedEvents, y, () => {
 			doc.addPage();
-			drawFooter(doc, fontsLoaded);
 			const headerY = drawSectionHeader(
 				doc,
 				fontsLoaded,
@@ -901,7 +887,6 @@ export function drawObjectReport({ doc, fontsLoaded }, { record, ownerName, imag
 				doc.addPage();
 				y = MARGIN_TOP;
 				eventsHeaderDrawn = false;
-				drawFooter(doc, fontsLoaded);
 			}
 
 			if (!eventsHeaderDrawn) {
