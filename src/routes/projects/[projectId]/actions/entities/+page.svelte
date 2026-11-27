@@ -3,10 +3,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
+		IconAlertCircle,
 		IconArrowRight,
 		IconArrowLeft,
 		IconDatabase,
-		IconFileImport
+		IconFileImport,
+		IconMoodCheck
 	} from '@tabler/icons-svelte';
 	import ActionFooter from '$lib/components/shared/ActionFooter.svelte';
 	import EntityPageHeader from '$lib/components/shared/EntityPageHeader.svelte';
@@ -27,6 +29,7 @@
 	let parseResult = $state(null);
 	let parseError = $state('');
 	let parsing = $state(false);
+	let validationId = 0;
 
 	let importTrigger = $state(null);
 	let importing = $state(false);
@@ -50,8 +53,10 @@
 	const selectedImportEntityLabel = $derived(selectedImportDefinition?.label?.toLowerCase() ?? '');
 
 	function resetImportResults() {
+		validationId += 1;
 		parseResult = null;
 		parseError = '';
+		parsing = false;
 	}
 
 	function handleSelectEntity(entity) {
@@ -60,37 +65,25 @@
 		resetImportResults();
 	}
 
-	function handleFileChange(event) {
-		selectedFile = event.currentTarget.files?.[0] ?? null;
+	async function handleFileSelect(file) {
+		selectedFile = file;
 		resetImportResults();
-	}
+		if (!file || !selectedEntity) return;
 
-	async function handlePreview() {
-		if (parsing) return;
-
-		if (!selectedEntity) {
-			parseError = 'Choose which entity you want to import first.';
-			return;
-		}
-
-		if (!selectedFile) {
-			parseError = 'Choose a CSV file before continuing.';
-			return;
-		}
-
+		const requestId = validationId;
+		const entity = selectedEntity;
 		parsing = true;
-		resetImportResults();
 
 		try {
-			const source = await selectedFile.text();
-			parseResult = parseEntityImportCsv(selectedEntity, source);
-			currentStep = 2;
+			const source = await file.text();
+			if (requestId !== validationId) return;
+			parseResult = parseEntityImportCsv(entity, source);
 		} catch (error) {
-			parseResult = null;
-			parseError = error instanceof Error ? error.message : String(error);
-			currentStep = 2;
+			if (requestId === validationId) {
+				parseError = error instanceof Error ? error.message : String(error);
+			}
 		} finally {
-			parsing = false;
+			if (requestId === validationId) parsing = false;
 		}
 	}
 
@@ -110,6 +103,7 @@
 	}
 
 	function goToUploadStep() {
+		importError = '';
 		currentStep = 1;
 	}
 
@@ -160,11 +154,10 @@
 				<ImportUploadStep
 					definition={selectedImportDefinition}
 					{parseError}
+					{parseResult}
 					{parsing}
 					{selectedFile}
-					onFileChange={handleFileChange}
-					onPreview={handlePreview}
-					onBack={goToEntityStep}
+					onFileSelect={handleFileSelect}
 				/>
 			</div>
 		{:else if currentStep === 2 && parseResult}
@@ -184,7 +177,7 @@
 	</div>
 </div>
 
-<ActionFooter>
+<ActionFooter rightClass="gap-3">
 	{#snippet left()}
 		{#if currentStep > 0}
 			<button
@@ -209,6 +202,22 @@
 		{/if}
 	{/snippet}
 	{#snippet right()}
+		{#if currentStep === 2}
+			{#if importSuccess}
+				<div class="d-flex align-items-center gap-1" role="status">
+					<IconMoodCheck size={16} stroke={1.5} class="text-success flex-shrink-0" />
+					<span class="small text-success">
+						Imported {importSuccess.count}
+						{selectedImportEntityLabel} successfully.
+					</span>
+				</div>
+			{:else if importError}
+				<div class="d-flex align-items-center gap-1" role="alert">
+					<IconAlertCircle size={16} stroke={1.5} class="text-danger flex-shrink-0" />
+					<span class="small text-danger import-error">Import failed. {importError}</span>
+				</div>
+			{/if}
+		{/if}
 		{#if currentStep === 0}
 			<button
 				type="button"
@@ -223,21 +232,16 @@
 			<button
 				type="button"
 				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
-				disabled={!selectedFile || parsing}
-				onclick={handlePreview}
+				disabled={parsing || !parseResult?.records.length}
+				onclick={goToNextStep}
 			>
-				{#if parsing}
-					<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-					<span>Reading CSV...</span>
-				{:else}
-					<span>Next</span>
-					<IconArrowRight size={16} />
-				{/if}
+				<span>Next</span>
+				<IconArrowRight size={16} />
 			</button>
 		{:else if currentStep === 2 && importSuccess}
 			<button
 				type="button"
-				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+				class="btn btn-primary btn-sm d-flex align-items-center gap-2 flex-shrink-0"
 				onclick={handleOpenList}
 			>
 				<IconDatabase size={16} />
@@ -246,7 +250,7 @@
 		{:else if currentStep === 2}
 			<button
 				type="button"
-				class="btn btn-primary btn-sm d-flex align-items-center gap-2"
+				class="btn btn-primary btn-sm d-flex align-items-center gap-2 flex-shrink-0"
 				disabled={importing}
 				onclick={() => importTrigger?.()}
 			>
@@ -261,3 +265,11 @@
 		{/if}
 	{/snippet}
 </ActionFooter>
+
+<style>
+	.import-error {
+		max-height: 8rem;
+		overflow: auto;
+		overflow-wrap: anywhere;
+	}
+</style>

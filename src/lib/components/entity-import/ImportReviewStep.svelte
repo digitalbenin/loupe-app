@@ -135,14 +135,4 @@
 			</tbody>
 		</table>
 	</div>
-
-	{#if importError}
-		<div class="alert alert-danger mb-0">{importError}</div>
-	{/if}
-
-	{#if importSuccess}
-		<div class="alert alert-success mb-0">
-			Imported {importSuccess.count} {entityLabel} successfully.
-		</div>
-	{/if}
 </div>

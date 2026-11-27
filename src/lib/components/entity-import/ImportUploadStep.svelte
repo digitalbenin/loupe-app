@@ -5,15 +5,16 @@
 	let {
 		definition = null,
 		parseError = '',
+		parseResult = null,
 		parsing = false,
 		selectedFile = null,
-		onFileChange = () => {},
-		onPreview = () => {},
-		onBack = () => {}
+		onFileSelect = () => {}
 	} = $props();
 
 	const entityLabel = $derived(definition?.label?.toLowerCase() ?? '');
 	const entity = $derived(definition?.entity ?? '');
+	const rowCount = $derived(parseResult?.records.length ?? 0);
+	const rowErrors = $derived(parseResult?.rowErrors ?? []);
 
 	function handleDownloadSample(e) {
 		e.preventDefault();
@@ -29,7 +30,7 @@
 
 	function handleFilesDrop(files) {
 		if (files?.length) {
-			onFileChange({ currentTarget: { files: [files[0]] } });
+			onFileSelect(files[0]);
 		}
 	}
 </script>
@@ -83,11 +84,42 @@
 		{#if selectedFile}
 			<div class="d-flex align-items-center gap-2 p-2 border rounded">
 				<span class="small">{selectedFile.name}</span>
+				<button
+					type="button"
+					class="btn btn-outline-secondary btn-sm"
+					onclick={() => onFileSelect(null)}>Remove file</button
+				>
 			</div>
 		{/if}
 	</MediaUploadSection>
 
-	{#if parseError}
-		<div class="alert alert-danger mb-0">{parseError}</div>
+	{#if parsing}
+		<div class="alert alert-info mb-0" role="status">Checking CSV…</div>
+	{:else if parseError}
+		<div class="alert alert-danger mb-0" role="alert">
+			<strong>CSV could not be imported.</strong>
+			{parseError}
+		</div>
+	{:else if parseResult}
+		<div
+			class="alert alert-{!rowCount ? 'danger' : rowErrors.length ? 'warning' : 'success'} mb-0"
+			role={rowCount ? 'status' : 'alert'}
+		>
+			{#if rowCount}
+				<strong>{rowCount} {rowCount === 1 ? 'row' : 'rows'} ready to import.</strong>
+			{:else}
+				<strong>No rows can be imported.</strong>
+			{/if}
+			{#if rowErrors.length}
+				<details class="mt-2" open={!rowCount}>
+					<summary>{rowErrors.length} {rowErrors.length === 1 ? 'row' : 'rows'} skipped</summary>
+					<ul class="mb-0 ps-3">
+						{#each rowErrors as rowError (rowError)}
+							<li>{rowError}</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		</div>
 	{/if}
 </div>
