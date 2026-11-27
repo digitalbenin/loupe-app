@@ -8,6 +8,8 @@ import {
 	parseObjectEventActorRoleFilter
 } from '$lib/utils/object-event-actor-filters.js';
 
+import { compareObjectEventsChronologically } from '$lib/utils/object-event-chronology.js';
+
 import { getDb } from '../client.js';
 import { actors, events, objectEvents, objects, projects, references } from '../schema.js';
 import {
@@ -262,7 +264,7 @@ export async function queryProjectObjectsWithEventsPage(projectId, options = {})
 		.where(and(...objConds, eq(objectEvents.projectId, projectId), eq(events.projectId, projectId), ...mainQueryEventConds));
 	const totalEventCount = Number(eventCountResult?.count ?? 0);
 
-	const { resultObjects } = await enrichObjectsWithEvents(rows, projectId);
+	const { resultObjects } = await enrichObjectsWithEvents(rows, projectId, compareObjectEventsChronologically);
 
 	const hasMore = (offset + pageSize) < totalCount;
 	return { items: resultObjects, totalCount, totalEventCount, page, pageSize, hasMore };
@@ -331,7 +333,7 @@ export async function queryProjectObjectsWithEvents(projectId, options = {}) {
 // Shared enrichment: raw SQL rows → enriched objects with resolved names
 // ---------------------------------------------------------------------------
 
-async function enrichObjectsWithEvents(rows, projectId) {
+async function enrichObjectsWithEvents(rows, projectId, compareEvents = compareObjectEventSortOrder) {
 	const db = await getDb();
 	const objectRowMap = new Map();
 	const linkedEventsByObjectId = new Map();
@@ -425,7 +427,7 @@ async function enrichObjectsWithEvents(rows, projectId) {
 			ev.objects = [ev.object];
 			ev.references = (ev.referenceIds ?? []).map(rid => ({ id: rid, title: refTitleMap.get(rid) ?? rid, link: refLinkMap.get(rid) ?? '', media: refMediaMap.get(rid) ?? [] }));
 		}
-		linkedEvents.sort(compareObjectEventSortOrder);
+		linkedEvents.sort(compareEvents);
 		resultObjects.push({ ...obj, linkedEvents });
 	}
 

@@ -13,6 +13,7 @@
 	import ObjectEventLinkDialog from '$lib/components/shared/ObjectEventLinkDialog.svelte';
 	import { OBJECT_EVENT_ACTOR_ROLES } from '$lib/config/object-event-actors.js';
 	import { getGeneratedObjectEventSentence } from '$lib/utils/event-sentences.js';
+	import { compareObjectEventsChronologically } from '$lib/utils/object-event-chronology.js';
 	import ObjectEventInfoPanel from './ObjectEventInfoPanel.svelte';
 	import ObjectTimelineRow from './ObjectTimelineRow.svelte';
 
@@ -35,28 +36,8 @@
 	let copyStatus = $state('idle');
 	let copyResetTimeoutId = $state(null);
 
-	function getChronologicalTime(link, field) {
-		const value = link?.[field];
-		const time = value ? new Date(value).getTime() : Number.NaN;
-		return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
-	}
-
-	function compareChronologicalTime(left, right, field) {
-		const leftTime = getChronologicalTime(left, field);
-		const rightTime = getChronologicalTime(right, field);
-		return leftTime === rightTime ? 0 : leftTime < rightTime ? -1 : 1;
-	}
-
-	const chronologicalLinkedEvents = $derived.by(() =>
-		[...linkedEvents].sort((left, right) => {
-			const endDifference = compareChronologicalTime(left, right, 'eventDateFilterEnd');
-			if (endDifference !== 0) return endDifference;
-
-			const startDifference = compareChronologicalTime(left, right, 'eventDateFilterStart');
-			if (startDifference !== 0) return startDifference;
-
-			return String(left.id).localeCompare(String(right.id));
-		})
+	const chronologicalLinkedEvents = $derived(
+		[...linkedEvents].sort(compareObjectEventsChronologically)
 	);
 
 	// Same timeline store as the interactive view: EDTF-derived domain, D3
