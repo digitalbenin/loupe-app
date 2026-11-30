@@ -145,32 +145,51 @@ function drawMetadataRows(
 	{ width = CONTENT_WIDTH, labelWidth = 126, gap = 10, rowMinHeight = 25 } = {}
 ) {
 	const valueWidth = width - labelWidth - gap;
+	const padding = 6;
+	const lineHeight = Math.round(10 * LINE_HEIGHT_1_5);
+	const getRowHeight = (count) => Math.max(rowMinHeight, 2 * padding + count * lineHeight);
+	const fullPageRoom = BOTTOM_LIMIT - y;
+
 	for (const row of rows) {
-		// Measure with the exact font that will render the value so wrapping
-		// matches the drawn text (jsPDF measures with the active font).
 		setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
 		const lines = doc.splitTextToSize(String(row.value ?? '') || ' ', valueWidth);
-		const lineCount = Math.max(1, lines.length);
-		const rowHeight = Math.max(rowMinHeight, 6 + lineCount * Math.round(10 * LINE_HEIGHT_1_5) + 6);
+		const rowHeight = getRowHeight(lines.length);
 
-		drawLine(doc, x, y, x + width, y);
-		setTextStyle(doc, fontsLoaded, { size: 10, color: GRAY_800 });
-		doc.text(String(row.label ?? ''), x, y + 6, {
-			baseline: 'top',
-			lineHeightFactor: LINE_HEIGHT_1_2
-		});
-		setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
-		doc.text(lines, x + labelWidth + gap, y + 6, {
-			baseline: 'top',
-			lineHeightFactor: LINE_HEIGHT_1_5
-		});
+		for (let offset = 0; offset < lines.length; ) {
+			const room = BOTTOM_LIMIT - y;
+			// Keep rows together when they fit on a fresh page. Split longer
+			// values at wrapped line boundaries and repeat their label.
+			if (
+				room < getRowHeight(1) ||
+				(offset === 0 && rowHeight > room && rowHeight <= fullPageRoom)
+			) {
+				doc.addPage();
+				y = drawSectionHeader(doc, fontsLoaded, x, MARGIN_TOP, 'OBJECT INFO (CONTINUED)') + 16;
+			}
 
-		y += rowHeight;
+			const availableLines = Math.floor((BOTTOM_LIMIT - y - 2 * padding) / lineHeight);
+			const pageLines = lines.slice(offset, offset + availableLines);
+
+			drawLine(doc, x, y, x + width, y);
+			setTextStyle(doc, fontsLoaded, { size: 10, color: GRAY_800 });
+			doc.text(String(row.label ?? ''), x, y + padding, {
+				baseline: 'top',
+				lineHeightFactor: LINE_HEIGHT_1_2
+			});
+			setTextStyle(doc, fontsLoaded, { size: 10, color: row.valueColor ?? BODY });
+			doc.text(pageLines, x + labelWidth + gap, y + padding, {
+				baseline: 'top',
+				lineHeightFactor: LINE_HEIGHT_1_5
+			});
+
+			y += getRowHeight(pageLines.length);
+			offset += pageLines.length;
+		}
 	}
 	return y;
 }
 
-// --- Object info (page 1) ----------------------------------------------------
+// --- Object info ----------------------------------------------------
 
 function buildInfoRows(record, ownerName) {
 	const rows = [
@@ -853,11 +872,11 @@ export async function createObjectReportDocument() {
 }
 
 export function drawObjectReport({ doc, fontsLoaded }, { record, ownerName, image, linkedEvents }) {
-	// Page 1 — object metadata (mandatory break after).
+	// Object metadata, followed by a mandatory break before the timeline.
 	drawObjectInfoPage(doc, fontsLoaded, record, ownerName, image);
 
 	if (linkedEvents.length > 0) {
-		// Page 2 — timeline chart + as many event cards as fit.
+		// Start the timeline on a fresh page.
 		doc.addPage();
 		let y = MARGIN_TOP;
 		y = drawSectionHeader(doc, fontsLoaded, MARGIN_X, y, 'PROVENANCE TIMELINE');

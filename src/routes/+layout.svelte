@@ -1,7 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
-	import favicon from '$lib/assets/favicon.svg';
+	import { asset, resolve } from '$app/paths';
 	import { subscribeToStorageReset } from '$lib/reset-sync.js';
 
 	import '../app.scss';
@@ -33,7 +32,7 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" type="image/svg+xml" href={asset('/loupe_logo.svg')} />
 </svelte:head>
 
 <div class="min-vh-100 bg-body-tertiary">

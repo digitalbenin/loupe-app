@@ -1,4 +1,4 @@
-import edtf from 'edtf';
+import edtf, { parse } from 'edtf';
 
 export const EDTF_INTERVAL_OPTIONS = {
 	level: 1,
@@ -7,6 +7,24 @@ export const EDTF_INTERVAL_OPTIONS = {
 
 export const EDTF_INTERVAL_TIME_REASON = 'Time of day is excluded for EDTF intervals at level 1.';
 export const EDTF_SINGLE_TIME_REASON = 'Time is available only for exact single dates with day precision.';
+
+// Identical endpoints represent the same span as the endpoint itself.
+export function normalizeTimelineEdtf(value) {
+	if (typeof value !== 'string') return value;
+	const parts = value.split('/');
+	return parts.length === 2 && parts[0] && parts[0] === parts[1] ? parts[0] : value;
+}
+
+export function parseTimelineEdtf(value) {
+	if (!value) return null;
+
+	try {
+		const parsed = parse(normalizeTimelineEdtf(value));
+		return { parsed, date: edtf(parsed) };
+	} catch {
+		return null;
+	}
+}
 
 const EMPTY_VALUE_SUMMARY = 'No EDTF value set';
 const EMPTY_INTERVAL_SUMMARY = 'No EDTF period set';

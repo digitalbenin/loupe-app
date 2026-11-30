@@ -187,6 +187,7 @@ async function createClient() {
 		// Ignore if enum already exists
 	}
 
+	await client.exec("ALTER TYPE event_type ADD VALUE IF NOT EXISTS 'deaccessioned';");
 	await client.exec(bootstrapSql);
 	await client.exec(createObjectEventsTableSql);
 

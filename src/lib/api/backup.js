@@ -391,6 +391,7 @@ export async function buildProjectBackup(projectId) {
 export function importProjectBackup(backup, options = {}) {
 	return wrapDbCall(async () => {
 		const importRows = buildImportedRows(backup);
+		await options.prepareAssets?.(importRows);
 		return await insertImportedRows(importRows, options);
 	});
 }

@@ -1,47 +1,59 @@
-import { schemePastel1, schemePastel2, schemeCategory10 } from 'd3-scale-chromatic';
-
 export const EVENT_TYPE_OPTIONS = [
-	{ title: 'Auction', value: 'auction' },
-	{ title: 'Barter', value: 'barter' },
-	{ title: 'Bequest', value: 'bequest' },
-	{ title: 'Catalogued for auction', value: 'catalogued-for-auction' },
-	{ title: 'Celebration', value: 'celebration' },
-	{ title: 'Ceremony', value: 'ceremony' },
-	{ title: 'Collected', value: 'collected' },
-	{ title: 'Collection', value: 'collection' },
-	{ title: 'Colonial exhibition', value: 'colonial-exhibition' },
-	{ title: 'Commission', value: 'commission' },
-	{ title: 'Confiscated', value: 'confiscated' },
-	{ title: 'Damage', value: 'damage' },
-	{ title: 'Destroyed', value: 'destroyed' },
-	{ title: 'Donation', value: 'donation' },
-	{ title: 'Endowment', value: 'endowment' },
-	{ title: 'Exchange', value: 'exchange' },
-	{ title: 'Exhibition', value: 'exhibition' },
-	{ title: 'Fair', value: 'fair' },
-	{ title: 'Field collected', value: 'field-collected' },
-	{ title: 'Gift', value: 'gift' },
-	{ title: 'Inheritance', value: 'inheritance' },
-	{ title: 'Loan', value: 'loan' },
-	{ title: 'Long-term loan', value: 'long-term-loan' },
-	{ title: 'Looted', value: 'looted' },
-	{ title: 'Lost', value: 'lost' },
-	{ title: 'Masquerade', value: 'masquerade' },
-	{ title: 'Production', value: 'production' },
-	{ title: 'Promised gift', value: 'promised-gift' },
-	{ title: 'Purchase', value: 'purchase' },
-	{ title: 'Rental', value: 'rental' },
-	{ title: 'Recovered', value: 'recovered' },
-	{ title: 'Rehoused', value: 'rehoused' },
-	{ title: 'Restitution', value: 'restitution' },
-	{ title: 'Return of loan', value: 'return-of-loan' },
-	{ title: 'Sacred use', value: 'sacred-use' },
-	{ title: 'Sale', value: 'sale' },
-	{ title: 'Sequestered', value: 'sequestered' },
-	{ title: 'Stolen', value: 'stolen' },
-	{ title: 'Transfer', value: 'transfer' },
-	{ title: 'Unknown', value: 'unknown' }
+	{ title: 'Auction', value: 'auction', category: 'change' },
+	{ title: 'Barter', value: 'barter', category: 'change' },
+	{ title: 'Bequest', value: 'bequest', category: 'change' },
+	{ title: 'Catalogued for auction', value: 'catalogued-for-auction', category: 'display' },
+	{ title: 'Celebration', value: 'celebration', category: 'display' },
+	{ title: 'Ceremony', value: 'ceremony', category: 'display' },
+	{ title: 'Collected', value: 'collected', category: 'change' },
+	{ title: 'Collection', value: 'collection', category: 'display' },
+	{ title: 'Colonial exhibition', value: 'colonial-exhibition', category: 'display' },
+	{ title: 'Commission', value: 'commission', category: 'production' },
+	{ title: 'Confiscation', value: 'confiscated', category: 'loss' },
+	{ title: 'Damage', value: 'damage', category: 'loss' },
+	{ title: 'Deaccession', value: 'deaccessioned', category: 'change' },
+	{ title: 'Destruction', value: 'destroyed', category: 'loss' },
+	{ title: 'Donation', value: 'donation', category: 'change' },
+	{ title: 'Endowment', value: 'endowment', category: 'change' },
+	{ title: 'Exchange', value: 'exchange', category: 'change' },
+	{ title: 'Exhibition', value: 'exhibition', category: 'display' },
+	{ title: 'Fair', value: 'fair', category: 'display' },
+	{ title: 'Field collection', value: 'field-collected', category: 'change' },
+	{ title: 'Gift', value: 'gift', category: 'change' },
+	{ title: 'Inheritance', value: 'inheritance', category: 'change' },
+	{ title: 'Loan', value: 'loan', category: 'display' },
+	{ title: 'Long-term loan', value: 'long-term-loan', category: 'display' },
+	{ title: 'Loot', value: 'looted', category: 'loss' },
+	{ title: 'Loss', value: 'lost', category: 'loss' },
+	{ title: 'Masquerade', value: 'masquerade', category: 'display' },
+	{ title: 'Production', value: 'production', category: 'production' },
+	{ title: 'Promise of gift', value: 'promised-gift', category: 'display' },
+	{ title: 'Purchase', value: 'purchase', category: 'change' },
+	{ title: 'Rental', value: 'rental', category: 'display' },
+	{ title: 'Recovery', value: 'recovered', category: 'change' },
+	{ title: 'Rehousing', value: 'rehoused', category: 'display' },
+	{ title: 'Restitution', value: 'restitution', category: 'restitution' },
+	{ title: 'Return of loan', value: 'return-of-loan', category: 'display' },
+	{ title: 'Sacred use', value: 'sacred-use', category: 'display' },
+	{ title: 'Sale', value: 'sale', category: 'change' },
+	{ title: 'Sequester', value: 'sequestered', category: 'display' },
+	{ title: 'Theft', value: 'stolen', category: 'loss' },
+	{ title: 'Transfer', value: 'transfer', category: 'display' },
+	{ title: 'Unknown', value: 'unknown', category: 'unknown' }
 ];
+
+export const LEGACY_EVENT_TYPE_LABELS = {
+	Confiscated: 'confiscated',
+	Destroyed: 'destroyed',
+	'Field collected': 'field-collected',
+	Looted: 'looted',
+	Lost: 'lost',
+	'Promised gift': 'promised-gift',
+	Recovered: 'recovered',
+	Rehoused: 'rehoused',
+	Sequestered: 'sequestered',
+	Stolen: 'stolen'
+};
 
 export const EVENT_TYPE_VALUES = EVENT_TYPE_OPTIONS.map(({ value }) => value);
 
@@ -55,165 +67,49 @@ export const EVENT_TYPE_LABELS = Object.fromEntries(
 );
 
 export const EVENT_TYPE_CATEGORY_VALUES = [
-	'Change of Ownership',
-	'Custody and Use',
-	'Exhibition and Cultural Context',
-	'Loss, Theft, and Dispossession',
-	'Production and Local Context',
-	'Restitution and Status Changes',
+	'change',
+	'display',
+	'production',
+	'loss',
+	'restitution',
 	'unknown'
 ];
 
-const PASTEL_RED = schemeCategory10[0];
-const PASTEL_BLUE = schemeCategory10[1];
-const PASTEL_GREEN = schemeCategory10[2];
-const PASTEL_YELLOW = schemeCategory10[3]
-const PASTEL_ORANGE = schemeCategory10[4];
-const PASTEL_LAVENDER = schemeCategory10[5];
-const PASTEL_GREY = schemeCategory10[7]
-
-const EVENT_TYPE_CATEGORY_BY_VALUE = {
-	looted: 'Loss, Theft, and Dispossession',
-	'field-collected': 'Loss, Theft, and Dispossession',
-	confiscated: 'Loss, Theft, and Dispossession',
-	damage: 'Loss, Theft, and Dispossession',
-	destroyed: 'Loss, Theft, and Dispossession',
-	sequestered: 'Loss, Theft, and Dispossession',
-	stolen: 'Loss, Theft, and Dispossession',
-	restitution: 'Restitution and Status Changes',
-	recovered: 'Restitution and Status Changes',
-	inheritance: 'Change of Ownership',
-	gift: 'Change of Ownership',
-	donation: 'Change of Ownership',
-	bequest: 'Change of Ownership',
-	endowment: 'Change of Ownership',
-	'promised-gift': 'Change of Ownership',
-	purchase: 'Change of Ownership',
-	sale: 'Change of Ownership',
-	auction: 'Change of Ownership',
-	commission: 'Change of Ownership',
-	exchange: 'Change of Ownership',
-	barter: 'Change of Ownership',
-	'catalogued-for-auction': 'Change of Ownership',
-	fair: 'Change of Ownership',
-	loan: 'Custody and Use',
-	'long-term-loan': 'Custody and Use',
-	exhibition: 'Exhibition and Cultural Context',
-	collection: 'Exhibition and Cultural Context',
-	rehoused: 'Custody and Use',
-	transfer: 'Custody and Use',
-	collected: 'Exhibition and Cultural Context',
-	'colonial-exhibition': 'Exhibition and Cultural Context',
-	rental: 'Custody and Use',
-	'return-of-loan': 'Custody and Use',
-	unknown: 'unknown',
-	lost: 'Loss, Theft, and Dispossession',
-	production: 'Production and Local Context',
-	'sacred-use': 'Production and Local Context',
-	ceremony: 'Production and Local Context',
-	celebration: 'Production and Local Context',
-	masquerade: 'Production and Local Context'
-};
+const EVENT_TYPE_CATEGORY_BY_VALUE = new Map(
+	EVENT_TYPE_OPTIONS.map(({ value, category }) => [value, category])
+);
 
 export const EVENT_TYPE_CATEGORY_COLORS = {
-	'Change of Ownership': '#85ad96',
-	'Custody and Use': '#6a5e73',
-	'Exhibition and Cultural Context': '#dcbfa3',
-	'Loss, Theft, and Dispossession': '#af2f2e',
-	'Production and Local Context': '#a88a8d',
-	'Restitution and Status Changes': '#85ad96',
+	change: '#6a5e73',
+	display: '#dcbfa3',
+	production: '#a88a8d',
+	loss: '#af2f2e',
+	restitution: '#85ad96',
 	unknown: '#80807d'
 };
 
 export const EVENT_TYPE_CATEGORY_ICONS = {
-	'Change of Ownership': 'currency-dollar',
-	'Custody and Use': 'person-bounding-box',
-	'Exhibition and Cultural Context': 'card-image',
-	'Loss, Theft, and Dispossession': 'x-octagon',
-	'Production and Local Context': 'shop',
-	'Restitution and Status Changes': 'arrow-clockwise',
+	change: 'currency-dollar',
+	display: 'card-image',
+	production: 'shop',
+	loss: 'x-octagon',
+	restitution: 'arrow-clockwise',
 	unknown: 'question-diamond'
 };
 
 export function getEventTypeCategory(type) {
-	const normalizedType = String(type ?? '').trim().toLowerCase();
-
-	if (!normalizedType) {
-		return 'unknown';
-	}
-
-	if (EVENT_TYPE_CATEGORY_BY_VALUE[normalizedType]) {
-		return EVENT_TYPE_CATEGORY_BY_VALUE[normalizedType];
-	}
-
-	if (
-		normalizedType.includes('loot')
-		|| normalizedType.includes('confisc')
-		|| normalizedType.includes('sequest')
-		|| normalizedType.includes('stol')
-		|| normalizedType.includes('damage')
-		|| normalizedType.includes('destroy')
-	) {
-		return 'dispossession';
-	}
-
-	if (normalizedType.includes('restitut') || normalizedType.includes('recover')) {
-		return 'restitution';
-	}
-
-	if (
-		normalizedType.includes('inherit')
-		|| normalizedType.includes('gift')
-		|| normalizedType.includes('donat')
-		|| normalizedType.includes('bequest')
-		|| normalizedType.includes('endow')
-	) {
-		return 'non-monetary-transfer';
-	}
-
-	if (
-		normalizedType.includes('auction')
-		|| normalizedType.includes('purchase')
-		|| normalizedType.includes('sale')
-		|| normalizedType.includes('commission')
-		|| normalizedType.includes('exchange')
-		|| normalizedType.includes('barter')
-		|| normalizedType.includes('fair')
-	) {
-		return 'transaction';
-	}
-
-	if (
-		normalizedType.includes('loan')
-		|| normalizedType.includes('exhibit')
-		|| normalizedType.includes('collection')
-		|| normalizedType.includes('collect')
-		|| normalizedType.includes('rehous')
-		|| normalizedType.includes('transfer')
-		|| normalizedType.includes('rental')
-	) {
-		return 'circulation';
-	}
-
-	if (
-		normalizedType.includes('production')
-		|| normalizedType.includes('sacred')
-		|| normalizedType.includes('ceremon')
-		|| normalizedType.includes('celebr')
-		|| normalizedType.includes('masquer')
-	) {
-		return 'origin-use';
-	}
-
-	return 'unknown';
+	const value = String(type ?? '')
+		.trim()
+		.toLowerCase();
+	return EVENT_TYPE_CATEGORY_BY_VALUE.get(value) ?? 'unknown';
 }
 
 export function getEventTypeColor(type) {
-	return EVENT_TYPE_CATEGORY_COLORS[getEventTypeCategory(type)] ?? EVENT_TYPE_CATEGORY_COLORS.unknown;
+	return EVENT_TYPE_CATEGORY_COLORS[getEventTypeCategory(type)];
 }
 
 export function getEventTypeIcon(type) {
-	return EVENT_TYPE_CATEGORY_ICONS[EVENT_TYPE_CATEGORY_BY_VALUE[type]]
+	return EVENT_TYPE_CATEGORY_ICONS[getEventTypeCategory(type)];
 }
 
 function hexToRgb(hex) {
@@ -222,7 +118,6 @@ function hexToRgb(hex) {
 	const value = Number.parseInt(normalized, 16);
 	return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
-
 
 export function getEventTypeBadgeStyle(type) {
 	const color = getEventTypeColor(type);

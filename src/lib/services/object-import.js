@@ -1,4 +1,4 @@
-import { EVENT_TYPE_OPTIONS, EVENT_TYPE_VALUES } from '$lib/config/event-types.js';
+import { EVENT_TYPE_OPTIONS, EVENT_TYPE_VALUES, LEGACY_EVENT_TYPE_LABELS } from '$lib/config/event-types.js';
 import { getEntityConfig } from '$lib/config/entities.js';
 import { createRecords } from '$lib/db/queries.js';
 import { normalizeMediaEntries } from '$lib/services/assets.js';
@@ -17,10 +17,10 @@ const RESERVED_HEADERS = new Set([
 ]);
 
 const EVENT_TYPE_LOOKUP = new Map(
-	EVENT_TYPE_OPTIONS.flatMap(({ title, value }) => [
-		[value.toLowerCase(), value],
-		[title.toLowerCase(), value]
-	])
+	[
+		...Object.entries(LEGACY_EVENT_TYPE_LABELS),
+		...EVENT_TYPE_OPTIONS.flatMap(({ title, value }) => [[value, value], [title, value]])
+	].map(([label, value]) => [label.toLowerCase(), value])
 );
 
 const DROP_EXTRA_HEADERS_ENTITIES = new Set(['actors', 'events', 'references']);

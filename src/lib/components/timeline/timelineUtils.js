@@ -1,21 +1,14 @@
-import edtf, { parse } from 'edtf';
+import edtf from 'edtf';
 import { parse as edtfTsParse, formatHuman } from '@edtf-ts/core';
 import { extent } from 'd3-array';
 import { scaleTime } from 'd3-scale';
+import { normalizeTimelineEdtf, parseTimelineEdtf } from '$lib/utils/edtf.js';
 import { getDateFromDateTime, mapEDTF } from '$lib/utils/timeline.js';
 
 export const OBJECT_PREVIEW_WIDTH = 275;
 export const EVENT_SPAN_HEIGHT = 20;
 export const INTERVAL_OPEN_UNKNOWN = 100;
 export const MARGIN = 24;
-
-// The EDTF parser rejects an interval with identical endpoints. It denotes
-// the same span as the endpoint itself, including its precision/qualifiers.
-export const normalizeTimelineEdtf = (value) => {
-	if (typeof value !== 'string') return value;
-	const parts = value.split('/');
-	return parts.length === 2 && parts[0] && parts[0] === parts[1] ? parts[0] : value;
-};
 
 export const isInterval = (edtfDate) =>
 	typeof edtfDate === 'object' && edtfDate !== null && ('lower' in edtfDate || 'upper' in edtfDate);
@@ -63,22 +56,17 @@ export const formatParsedEdtfDate = (edtfDate) => {
 };
 
 export const parseEdtfDate = (event) => {
-	if (!event?.eventDateEdtf) return null;
-	let parsed, partsedEdtf;
-	try {
-		const value = normalizeTimelineEdtf(event.eventDateEdtf);
-		parsed = parse(value);
-		partsedEdtf = edtf(value);
-	} catch {
-		return null;
-	}
+	const result = parseTimelineEdtf(event?.eventDateEdtf);
+	if (!result) return null;
+
+	const { parsed, date } = result;
 	if (parsed.type === 'Date') {
 		return {
 			...parsed,
 			valuesParsed: [
 				{
-					start: getDateFromDateTime(partsedEdtf.min),
-					end: getDateFromDateTime(partsedEdtf.max)
+					start: getDateFromDateTime(date.min),
+					end: getDateFromDateTime(date.max)
 				}
 			]
 		};
@@ -88,30 +76,30 @@ export const parseEdtfDate = (event) => {
 			valuesParsed: [
 				{
 					start:
-						partsedEdtf.lower === Infinity
+						date.lower === Infinity
 							? Infinity
-							: partsedEdtf.lower?.min
-								? getDateFromDateTime(partsedEdtf.lower?.min)
+							: date.lower?.min
+								? getDateFromDateTime(date.lower?.min)
 								: null,
 					end:
-						partsedEdtf.lower === Infinity
+						date.lower === Infinity
 							? Infinity
-							: partsedEdtf.lower?.max
-								? getDateFromDateTime(partsedEdtf.lower?.max)
+							: date.lower?.max
+								? getDateFromDateTime(date.lower?.max)
 								: null
 				},
 				{
 					start:
-						partsedEdtf.upper === Infinity
+						date.upper === Infinity
 							? Infinity
-							: partsedEdtf.upper?.min
-								? getDateFromDateTime(partsedEdtf.upper?.min)
+							: date.upper?.min
+								? getDateFromDateTime(date.upper?.min)
 								: null,
 					end:
-						partsedEdtf.upper === Infinity
+						date.upper === Infinity
 							? Infinity
-							: partsedEdtf.upper?.max
-								? getDateFromDateTime(partsedEdtf.upper?.max)
+							: date.upper?.max
+								? getDateFromDateTime(date.upper?.max)
 								: null
 				}
 			]
