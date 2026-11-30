@@ -94,7 +94,7 @@
 	{#snippet content()}
 		<div class="py-4 pe-4 ps-0 d-flex flex-column gap-5">
 			<section id="object-info" class="scroll-mt-3">
-				<p class="mb-0 small lh-sm text-uppercase text-body" style="letter-spacing: 0.24px;">
+				<p class="mb-3 small lh-sm text-uppercase text-body" style="letter-spacing: 0.24px;">
 					Object info
 				</p>
 				<EntityEditForm
