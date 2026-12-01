@@ -226,12 +226,15 @@
 
 	{#if variant !== 'modal'}
 		<div class="pt-3 flex-shrink-0">
-			<button
+			<a
 				class="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center gap-2 w-100"
+				href="https://github.com/digitalbenin/loupe-app/wiki"
+				target="_blank"
+				rel="noopener noreferrer"
 			>
 				<IconHelp size={14} />
 				Help
-			</button>
+			</a>
 		</div>
 	{/if}
 </aside>
